@@ -204,8 +204,8 @@ describe('GrApi', () => {
       const thingCall = fetchSpy.mock.calls.find((call) => String(call[0]).includes('/thing?id='));
       expect(thingCall?.[0]).toBe('https://boardgamegeek.com/xmlapi2/thing?id=401,101,201,301&stats=1');
 
-      expect(result.threadTitle).toEqual(['Rec Thread']);
-      expect(result.geekListTitle).toEqual(['Top List']);
+      expect(result.threadTitle).toBe('Rec Thread');
+      expect(result.geekListTitle).toBe('Top List');
       expect(result.games.map((g) => g.gameId)).toEqual([401, 101, 201, 301]);
 
       const owned = result.games.find((g) => g.gameId === 101)!;

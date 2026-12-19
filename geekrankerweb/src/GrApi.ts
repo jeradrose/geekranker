@@ -4,6 +4,9 @@ import { BggCollection } from "./BggApiCollection";
 import { Game, GameExpiration, GetRankingsResponse, PlayerCountStats, UserStats } from "./models";
 import { ApiState, SetApiState } from "./Utilities";
 
+const firstString = (value: string | string[] | undefined): string =>
+  Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
+
 export const getRankings = async (
   usernames: string[],
   gameIds: number[],
@@ -40,12 +43,13 @@ export const getRankings = async (
 
     const thread = await getBggThread(threadId, apiState, setApiState);
     if (thread) {
-      response.threadTitle = thread.subject;
+      response.threadTitle = firstString(thread.subject);
       const regexp = /boardgamegeek\.com\/boardgame\/([0-9]*)/g;
+      const articles = thread.articles?.[0]?.article ?? [];
       threadGameIds.push(
         ...new Set(
-          [...thread.articles[0].article.flatMap(a =>
-            [...a.body[0].matchAll(regexp)].map(m => parseInt(m[1]))
+          [...articles.flatMap(a =>
+            [...(a.body?.[0] ?? "").matchAll(regexp)].map(m => parseInt(m[1]))
           )]
         )
       );
@@ -58,12 +62,13 @@ export const getRankings = async (
     setApiState({ currentlyLoading: 'geeklist' });
     const geekList = await getBggGeekList(geekListId, apiState, setApiState);
     if (geekList) {
-      response.geekListTitle = geekList.title;
+      response.geekListTitle = firstString(geekList.title);
 
+      const items = geekList.item ?? [];
       geekListGameIds.push(
         ...new Set([
-          ...geekList.item
-            .filter(i => i.$.objecttype === "thing" && i.$.subtype === "boardgame")
+          ...items
+            .filter(i => i.$?.objecttype === "thing" && i.$?.subtype === "boardgame")
             .map(i => parseInt(i.$.objectid))
         ])
       );
@@ -234,31 +239,33 @@ export const getUsers = async (usernames: string[], gameExpirations: GameExpirat
 }
 
 const bggGameToGrGame = (bggGame: BggGame): Game => {
+  const ratings = bggGame.statistics?.[0]?.ratings?.[0];
+  const pollResults = bggGame.poll?.find(p => p.$?.name === "suggested_numplayers")?.results ?? [];
+
   const game: Game = {
     gameId: parseInt(bggGame.$.id.toString()),
-    name: bggGame.name.find(n => n.$.type === "primary")?.$.value || "",
-    imageUrl: bggGame.thumbnail,
+    name: bggGame.name?.find(n => n.$?.type === "primary")?.$.value || "",
+    imageUrl: firstString(bggGame.thumbnail),
     grIndex: 0,
     grIndexRank: 0,
-    geekRating: parseFloat(bggGame.statistics[0].ratings[0].bayesaverage[0].$.value),
+    geekRating: parseFloat(ratings?.bayesaverage?.[0]?.$?.value ?? "0") || 0,
     geekRatingRank: 0,
-    avgPlayerRating: parseFloat(bggGame.statistics[0].ratings[0].average[0].$.value),
+    avgPlayerRating: parseFloat(ratings?.average?.[0]?.$?.value ?? "0") || 0,
     avgPlayerRatingRank: 0,
     avgUserRating: 0,
     avgUserRatingRank: 0,
-    avgWeight: parseFloat(bggGame.statistics[0].ratings[0].averageweight[0].$.value),
+    avgWeight: parseFloat(ratings?.averageweight?.[0]?.$?.value ?? "0") || 0,
     avgWeightRank: 0,
-    minPlayTime: parseInt(bggGame.minplaytime[0].$.value),
-    maxPlayTime: parseInt(bggGame.maxplaytime[0].$.value),
+    minPlayTime: parseInt(bggGame.minplaytime?.[0]?.$?.value ?? "0") || 0,
+    maxPlayTime: parseInt(bggGame.maxplaytime?.[0]?.$?.value ?? "0") || 0,
     isExpansion: bggGame.$.type === "boardgameexpansion",
-    playerCountStats: bggGame
-      .poll
-      .find(p => p.$.name === "suggested_numplayers")?.results
-      .filter(r => !isNaN(parseInt(r.$.numplayers)) && parseInt(r.$.numplayers) > 0 && r.$.numplayers.indexOf("+") === -1)
+    playerCountStats: pollResults
+      .filter(r => r.$?.numplayers && !isNaN(parseInt(r.$.numplayers)) && parseInt(r.$.numplayers) > 0 && r.$.numplayers.indexOf("+") === -1)
       .map(r => {
-        const bestVotes = parseInt(r.result.find(r2 => r2.$.value === "Best")?.$.numvotes || "0");
-        const recommendedVotes = parseInt(r.result.find(r2 => r2.$.value === "Recommended")?.$.numvotes || "0");
-        const notRecommendedVotes = parseInt(r.result.find(r2 => r2.$.value === "Not Recommended")?.$.numvotes || "0");
+        const results = r.result ?? [];
+        const bestVotes = parseInt(results.find(r2 => r2.$?.value === "Best")?.$?.numvotes || "0");
+        const recommendedVotes = parseInt(results.find(r2 => r2.$?.value === "Recommended")?.$?.numvotes || "0");
+        const notRecommendedVotes = parseInt(results.find(r2 => r2.$?.value === "Not Recommended")?.$?.numvotes || "0");
         const totalVotes = bestVotes + recommendedVotes + notRecommendedVotes;
 
         const stats: PlayerCountStats = {
@@ -278,12 +285,11 @@ const bggGameToGrGame = (bggGame: BggGame): Game => {
 
         return stats;
       })
-      .filter(r => r.notRecommendedPercent < 0.9 && r.totalVotes)
-      || [],
+      .filter(r => r.notRecommendedPercent < 0.9 && r.totalVotes),
     userStats: [],
     threadSequence: 0,
     geekListSequence: 0,
-    yearPublished: parseInt(bggGame.yearpublished[0].$.value),
+    yearPublished: parseInt(bggGame.yearpublished?.[0]?.$?.value ?? "0") || 0,
   };
 
   return game;
