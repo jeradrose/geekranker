@@ -513,14 +513,14 @@ function App() {
       case QueryParams.ShowThreadSequence: return false;
       case QueryParams.ShowGeekListSequence: return false;
       case QueryParams.ShowGrIndex: return false;
-      case QueryParams.ShowUserRating: return false;
-      case QueryParams.ShowPlayerRating: return false;
-      case QueryParams.ShowGeekRating: return false;
+      case QueryParams.ShowUserRating: return true;
+      case QueryParams.ShowPlayerRating: return true;
+      case QueryParams.ShowGeekRating: return true;
       case QueryParams.ShowPlayerCount: return true;
       case QueryParams.ShowWeight: return true;
       case QueryParams.ShowTime: return true;
       case QueryParams.ShowYear: return true;
-      case QueryParams.ShowIndividualUserRatings: return false;
+      case QueryParams.ShowIndividualUserRatings: return tab === 'user';
       case QueryParams.IncludeOwned: return tab === 'user';
       case QueryParams.IncludeWishlisted: return tab === 'user';
       case QueryParams.IncludeRated: return tab === 'user';
@@ -534,7 +534,7 @@ function App() {
       case QueryParams.IdealYear: return true;
       case QueryParams.ScoreUserRating: return true;
       case QueryParams.ScorePlayerRating: return true;
-      case QueryParams.ScoreGeekRating: return false;
+      case QueryParams.ScoreGeekRating: return true;
     }
   }
 
