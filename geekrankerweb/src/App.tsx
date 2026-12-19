@@ -945,12 +945,14 @@ function App() {
     getApiData();
   }, [tab, activeUsernamesKey, activeGameIdsKey, activeThreadId, activeGeekListId, activeIncludeOwned, activeIncludeWishlisted, activeIncludeRated]);
 
+  const filteredGamesCount = getFilteredGames().length;
+
   useEffect(() => {
-    const maxPage = Math.trunc(getFilteredGames().length / gamesPerPage) + 1;
+    const maxPage = Math.max(1, Math.ceil(filteredGamesCount / gamesPerPage));
     if (page > maxPage) {
       setPage(maxPage);
     }
-  }, [gamesPerPage]);
+  }, [gamesPerPage, filteredGamesCount, page]);
 
   useEffect(() => {
     localStorage.setItem("singleColumnView", singleColumnView.toString());

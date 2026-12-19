@@ -526,7 +526,7 @@ function GameRanker({
         </div>
         {games.length > 0 &&
           <Pagination
-            count={Math.trunc(games.length / gamesPerPage) + 1}
+            count={Math.max(1, Math.ceil(games.length / gamesPerPage))}
             color="primary"
             page={page}
             onChange={(_, value) => setPage(value)}
