@@ -106,7 +106,9 @@ export const getStringQueryParam = (queryParam: QueryParams): string => {
 
 export const getNumberQueryParam = (queryParam: QueryParams): number => {
   const param = getQueryParam(queryParam);
-  return !param ? defaultQueryValues[queryParam] as number : parseInt(param);
+  if (!param) return defaultQueryValues[queryParam] as number;
+  const parsed = parseFloat(param);
+  return isNaN(parsed) ? defaultQueryValues[queryParam] as number : parsed;
 }
 
 export const getNumberArrayQueryParam = (queryParam: QueryParams): number[] => {
