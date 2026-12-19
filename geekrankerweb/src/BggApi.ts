@@ -44,9 +44,9 @@ export const getBggGeekList = async (geekListId: number, apiState: ApiState, set
 const delay = (t: number): Promise<void> =>
   new Promise(resolve => setTimeout(resolve, t));
 
-// Build Authorization header if a token is configured. CRA exposes env vars prefixed with REACT_APP_.
+// Build Authorization header if a token is configured. Vite exposes env vars matching envPrefix (REACT_APP_ / VITE_).
 const getAuthHeaders = (): HeadersInit | undefined => {
-  const token = process.env.REACT_APP_BGG_TOKEN;
+  const token = import.meta.env.REACT_APP_BGG_TOKEN;
   if (token && token.trim().length > 0) {
     return { Authorization: `Bearer ${token}` };
   }
@@ -57,7 +57,7 @@ const getAuthHeaders = (): HeadersInit | undefined => {
 // The proxy is expected to accept a query param "url" that contains the full BGG URL to fetch.
 // Example proxy endpoint: https://your-proxy.example.com/bgg?url=<encoded-bgg-url>
 const rewriteUrlForProxy = (originalUrl: string): { url: string; useProxy: boolean } => {
-  const proxyBase = process.env.REACT_APP_BGG_PROXY_URL;
+  const proxyBase = import.meta.env.REACT_APP_BGG_PROXY_URL;
   if (proxyBase && proxyBase.trim().length > 0) {
     const separator = proxyBase.includes("?") ? "&" : "?";
     return { url: `${proxyBase}${separator}url=${encodeURIComponent(originalUrl)}`, useProxy: true };
