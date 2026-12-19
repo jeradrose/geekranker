@@ -678,7 +678,7 @@ function App() {
   };
 
   const getGamesSortedByUserRatings = (username: string): Game[] =>
-    getFilteredGames().sort((a, b) => (getGameUserRating(username, b) || 10) - (getGameUserRating(username, a) || 10));
+    getFilteredGames().sort((a, b) => (getGameUserRating(username, b) || 0) - (getGameUserRating(username, a) || 0));
 
   const getAvgUserRatings = (game: Game): number | undefined => {
     const totalRatings = game.userStats.filter(us => us.rating).length;
@@ -702,7 +702,7 @@ function App() {
                     (sort === 'time') ? getFilteredGames().sort((a, b) => b.maxPlayTime - a.maxPlayTime) :
                       (sort === 'year') ? getFilteredGames().sort((a, b) => b.yearPublished - a.yearPublished) :
                         (sort === 'gr-index') ? getFilteredGames().sort((a, b) => b.grIndex - a.grIndex) :
-                          (sort === 'user-rating') ? getFilteredGames().sort((a, b) => (getAvgUserRatings(b) || 10) - (getAvgUserRatings(a) || 10)) :
+                          (sort === 'user-rating') ? getFilteredGames().sort((a, b) => (getAvgUserRatings(b) || 0) - (getAvgUserRatings(a) || 0)) :
                             (sort as string).startsWith('user-') ? getGamesSortedByUserRatings(sort.split("-")[1]) :
                               getFilteredGames();
 
