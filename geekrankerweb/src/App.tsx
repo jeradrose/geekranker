@@ -928,7 +928,7 @@ function App() {
   }, [tab, includeOwned, includeWishlisted, includeRated, includeBase, includeExpansion, gameIdFilter])
 
   useEffect(() => {
-    setGameIdsInput(usernames.join(' '));
+    setUsernamesInput(usernames.map(u => u.indexOf(' ') >= 0 ? `"${u}"` : u).join(' '));
   }, [usernames]);
 
   useEffect(() => {
