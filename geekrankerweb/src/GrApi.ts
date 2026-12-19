@@ -87,7 +87,12 @@ export const getRankings = async (
 
   response.games = games;
 
-  setApiState({});
+  setApiState(prev => {
+    const next: ApiState = {};
+    if (prev.usernamesNotFound) next.usernamesNotFound = prev.usernamesNotFound;
+    if (prev.isNotFound) next.isNotFound = prev.isNotFound;
+    return next;
+  });
 
   return response;
 }
@@ -196,7 +201,7 @@ export const getUsers = async (usernames: string[], gameExpirations: GameExpirat
 
         if (!response.item || !response.item.length) {
 
-          setApiState({ ...apiState, usernamesNotFound: [...apiState.usernamesNotFound || [], u] });
+          setApiState(prev => ({ ...prev, usernamesNotFound: [...(prev.usernamesNotFound || []), u] }));
           return [];
         } else {
           return bggCollectionToUserStats(response, u);

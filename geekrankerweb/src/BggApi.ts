@@ -10,11 +10,11 @@ export const getBggGames = async (gameIds: number[], apiState: ApiState, setApiS
 
   const response = await fetchFromBgg<BggGamesResult>(url, apiState, setApiState);
 
-  if (!response.items.item || !response.items.item.length) {
+  if (!response?.items?.item || !response.items.item.length) {
     setApiState(prev => ({ ...prev, isNotFound: true }));
   }
 
-  return response.items.item;
+  return response?.items?.item;
 }
 
 export const getBggCollection = async (username: string, apiState: ApiState, setApiState: SetApiState): Promise<BggCollection> => {
@@ -22,11 +22,11 @@ export const getBggCollection = async (username: string, apiState: ApiState, set
 
   const response = await fetchFromBgg<BggCollectionResult>(url, apiState, setApiState);
 
-  if (!response.items.item || !response.items.item.length) {
+  if (!response?.items?.item || !response.items.item.length) {
     setApiState(prev => ({ ...prev, isNotFound: true }));
   }
 
-  return response.items;
+  return response?.items ?? { item: [] };
 }
 
 export const getBggThread = async (threadId: number, apiState: ApiState, setApiState: SetApiState): Promise<BggThread> => {
@@ -83,7 +83,7 @@ const fetchFromBgg = async <T>(url: string, apiState: ApiState, setApiState: Set
     if (response.ok) {
       const responseText = await response.text();
 
-      if (responseText.toLowerCase().indexOf("error message") >= 0 && responseText.toLowerCase().indexOf("not found")) {
+      if (responseText.toLowerCase().indexOf("error message") >= 0 && responseText.toLowerCase().indexOf("not found") >= 0) {
         setApiState(prev => ({
           ...prev,
           isNotFound: true,

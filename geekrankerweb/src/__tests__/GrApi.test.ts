@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getGames, getRankings, getUsers } from '../GrApi';
-import { SetApiState } from '../Utilities';
+import { ApiState, SetApiState } from '../Utilities';
 import {
   buildCollectionXml,
   buildGeekListXml,
@@ -48,12 +48,15 @@ describe('GrApi', () => {
 
     it('reports usernamesNotFound when collection has no items', async () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(createFetchResponse(buildCollectionXml([])));
-      const setApiState = vi.fn<SetApiState>();
+      let state: ApiState = {};
+      const setApiState = vi.fn<SetApiState>((updater) => {
+        state = typeof updater === 'function' ? updater(state) : updater;
+      });
 
       const stats = await getUsers(['ghost'], [], {}, setApiState);
 
       expect(stats).toEqual([]);
-      expect(setApiState).toHaveBeenCalledWith({ usernamesNotFound: ['ghost'] });
+      expect(state.usernamesNotFound).toEqual(['ghost']);
     });
   });
 
@@ -181,7 +184,10 @@ describe('GrApi', () => {
         }
         throw new Error(`Unexpected URL: ${url}`);
       });
-      const setApiState = vi.fn<SetApiState>();
+      let state: ApiState = {};
+      const setApiState = vi.fn<SetApiState>((updater) => {
+        state = typeof updater === 'function' ? updater(state) : updater;
+      });
 
       const result = await getRankings(
         ['alice'],
@@ -209,7 +215,7 @@ describe('GrApi', () => {
 
       expect(result.games.find((g) => g.gameId === 201)?.threadSequence).toBe(1);
       expect(result.games.find((g) => g.gameId === 301)?.geekListSequence).toBe(1);
-      expect(setApiState).toHaveBeenLastCalledWith({});
+      expect(state).toEqual({});
     });
   });
 });

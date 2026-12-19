@@ -762,13 +762,23 @@ function App() {
       return;
     }
 
-    const rankings = await getRankings(usernames, gameIds, threadId, geekListId, apiState, setApiState, includeOwned, includeRated, includeWishlisted);
+    try {
+      const rankings = await getRankings(usernames, gameIds, threadId, geekListId, apiState, setApiState, includeOwned, includeRated, includeWishlisted);
 
-    updateAllCalculatedScores(rankings.games);
-    updateAllRanks(rankings.games);
-    setAllGames(rankings.games);
-    setGeekListTitle(rankings.geekListTitle);
-    setThreadTitle(rankings.threadTitle);
+      updateAllCalculatedScores(rankings.games);
+      updateAllRanks(rankings.games);
+      setAllGames(rankings.games);
+      setGeekListTitle(rankings.geekListTitle);
+      setThreadTitle(rankings.threadTitle);
+    } finally {
+      setApiState(prev => ({
+        ...prev,
+        currentlyLoading: undefined,
+        currentItem: undefined,
+        maxItem: undefined,
+        isRequestPending: undefined,
+      }));
+    }
   };
 
   const updateAllCalculatedScores = (games: Game[] = allGames) => {
@@ -937,7 +947,7 @@ function App() {
     if (apiState.usernamesNotFound) {
       setSnackbarMessage(`Could not find user${apiState.usernamesNotFound.length > 1 ? "s" : ""} ${apiState.usernamesNotFound.map(u => `"${u}"`).join(', ')}, or no games were found.`);
       setOpenSnackbar(true);
-      setApiState({ ...apiState, usernamesNotFound: undefined });
+      setApiState(prev => ({ ...prev, usernamesNotFound: undefined }));
     }
   }, [apiState])
 
