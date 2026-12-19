@@ -189,9 +189,10 @@ export const getUsers = async (usernames: string[], gameExpirations: GameExpirat
   const userStats: UserStats[] = usernames
     .map(u => localStorage.getItem(`user-${u}`))
     .filter((s): s is string => Boolean(s))
-    .flatMap(s => [...JSON.parse(s)]);
+    .flatMap(s => [...JSON.parse(s)])
+    .filter((us: UserStats) => !getDateHasExpired(us.cacheDate));
 
-  const missingUsernames = usernames.filter(u => !userStats.find(us => us.username === u && !getDateHasExpired(us.cacheDate)));
+  const missingUsernames = usernames.filter(u => !userStats.find(us => us.username === u));
 
   if (missingUsernames.length) {
     const newUserStats = (await Promise.all(
