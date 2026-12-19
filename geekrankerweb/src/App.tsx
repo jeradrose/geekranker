@@ -448,6 +448,17 @@ function App() {
   const [openSnackbar, setOpenSnackbar] = useState<boolean>(false);
   const [snackbarMessage, setSnackbarMessage] = useState<string>("");
 
+  // Tab-scoped active inputs (only Advanced combines all sources)
+  const activeUsernames = (tab === 'user' || tab === 'advanced') ? usernames : [];
+  const activeGameIds = (tab === 'game' || tab === 'advanced') ? gameIds : [];
+  const activeThreadId = (tab === 'thread' || tab === 'advanced') ? threadId : undefined;
+  const activeGeekListId = (tab === 'geeklist' || tab === 'advanced') ? geekListId : undefined;
+  const activeUsernamesKey = activeUsernames.join('\0');
+  const activeGameIdsKey = activeGameIds.join(',');
+  const activeIncludeOwned = (tab === 'user' || tab === 'advanced') ? includeOwned : false;
+  const activeIncludeWishlisted = (tab === 'user' || tab === 'advanced') ? includeWishlisted : false;
+  const activeIncludeRated = (tab === 'user' || tab === 'advanced') ? includeRated : false;
+
   const queryValues: { [key in QueryParams]: SelectedTab | string | number | string[] | boolean | undefined } = {
     [QueryParams.SelectedTab]: tab,
     [QueryParams.Usernames]: usernames.length ? usernames.map(u => u.indexOf(' ') >= 0 ? `"${u}"` : u).join(' ') : undefined,
@@ -579,7 +590,7 @@ function App() {
   const updateAllRanks = (games: Game[] = allGames) => {
     const filteredGames = getFilteredGames(games);
 
-    usernames.map(u => {
+    activeUsernames.map(u => {
       const userStatsList = filteredGames
         .map(g => g.userStats.find(s => s.username === u))
         .filter(s => s)
@@ -614,8 +625,8 @@ function App() {
   const getGrIndex = (game: Game): number => {
     let score = 1
 
-    if (scoreUserRating && usernames.length) {
-      const userRatings = usernames
+    if (scoreUserRating && activeUsernames.length) {
+      const userRatings = activeUsernames
         .filter(u => game.userStats.find(us => us.username === u && us.rating))
         .map(username => getGameUserRating(username, game) || 0);
 
@@ -681,13 +692,10 @@ function App() {
     getFilteredGames().sort((a, b) => (getGameUserRating(username, b) || 0) - (getGameUserRating(username, a) || 0));
 
   const getAvgUserRatings = (game: Game): number | undefined => {
-    const totalRatings = game.userStats.filter(us => us.rating).length;
-    return totalRatings && (
-      usernames
-        .filter(u => game.userStats.find(us => us.username === u))
-        .map(u => getGameUserRating(u, game) || 0)
-        .reduce((a, b) => a + b) / totalRatings
-    );
+    const ratings = activeUsernames
+      .filter(u => game.userStats.find(us => us.username === u && us.rating))
+      .map(u => getGameUserRating(u, game) || 0);
+    return ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : undefined;
   }
 
   const getSortedGames = () =>
@@ -743,7 +751,7 @@ function App() {
     + getColumnWidth(200, showThreadSequence)
     + getColumnWidth(200, showGeekListSequence)
     + getColumnWidth(200, showGrIndex)
-    + getColumnWidth(200 * (showIndividualUserRatings ? usernames.length : 1), showUserRating) // user rating(s)
+    + getColumnWidth(200 * (showIndividualUserRatings ? activeUsernames.length : 1), showUserRating) // user rating(s)
     + getColumnWidth(200, showPlayerRating)
     + getColumnWidth(200, showGeekRating)
     + getColumnWidth(200 * (playerCountRange[1] - playerCountRange[0] + 1), showPlayerCount) // player count rating
@@ -758,12 +766,12 @@ function App() {
     setGeekListTitle("");
     setThreadTitle("");
 
-    if (!usernames.length && !gameIds.length && !threadId && !geekListId) {
+    if (!activeUsernames.length && !activeGameIds.length && !activeThreadId && !activeGeekListId) {
       return;
     }
 
     try {
-      const rankings = await getRankings(usernames, gameIds, threadId, geekListId, apiState, setApiState, includeOwned, includeRated, includeWishlisted);
+      const rankings = await getRankings(activeUsernames, activeGameIds, activeThreadId, activeGeekListId, apiState, setApiState, activeIncludeOwned, activeIncludeRated, activeIncludeWishlisted);
 
       updateAllCalculatedScores(rankings.games);
       updateAllRanks(rankings.games);
@@ -794,8 +802,8 @@ function App() {
     const rows: (string | null)[][] = [];
 
     const userRatingsHeader =
-      showIndividualUserRatings || usernames.length < 2 ?
-        [...usernames.map(u => u.toUpperCase())] : [getSortLabel("user-rating")]
+      showIndividualUserRatings || activeUsernames.length < 2 ?
+        [...activeUsernames.map(u => u.toUpperCase())] : [getSortLabel("user-rating")]
 
     rows.push([
       getSortLabel("game"),
@@ -822,8 +830,8 @@ function App() {
       (getShowGeekListSequence() && g.geekListSequence.toString()) || null,
       (getShowGrIndex() && g.grIndex.toString()) || null,
       ...(showUserRating &&
-        (showIndividualUserRatings || usernames.length < 2 ?
-          usernames.map(u => (getGameUserRating(u, g) || "").toString()) :
+        (showIndividualUserRatings || activeUsernames.length < 2 ?
+          activeUsernames.map(u => (getGameUserRating(u, g) || "").toString()) :
           (g.avgUserRating || "").toString()) || [null]),
       (showPlayerRating && g.avgPlayerRating.toString()) || null,
       (showGeekRating && g.geekRating.toString()) || null,
@@ -889,6 +897,8 @@ function App() {
     scorePlayerRating,
     scoreGeekRating,
     scoreIdealYear,
+    tab,
+    activeUsernamesKey,
   ])
 
   useMemo(() => {
@@ -919,7 +929,7 @@ function App() {
 
   useEffect(() => {
     getApiData();
-  }, [usernames, gameIds, threadId, geekListId, includeOwned, includeWishlisted, includeRated]);
+  }, [tab, activeUsernamesKey, activeGameIdsKey, activeThreadId, activeGeekListId, activeIncludeOwned, activeIncludeWishlisted, activeIncludeRated]);
 
   useEffect(() => {
     const maxPage = Math.trunc(getFilteredGames().length / gamesPerPage) + 1;
@@ -1139,7 +1149,7 @@ function App() {
           </PageHeader>
         </PageHeaderContainer>
         <GameRanker
-          usernames={usernames}
+          usernames={activeUsernames}
           gameIds={gameIds}
           setGameIds={setGameIds}
           displayMode={displayMode}
@@ -1413,7 +1423,7 @@ function App() {
               {toggle(showWeight, setShowWeight, "Weight")}
               {toggle(showTime, setShowTime, "Time")}
               {toggle(showYear, setShowYear, "Year Published")}
-              {(tab === 'advanced' || tab === 'user') && toggle(showIndividualUserRatings, setShowIndividualUserRatings, "Individual Users Ratings", usernames.length < 2)}
+              {(tab === 'advanced' || tab === 'user') && toggle(showIndividualUserRatings, setShowIndividualUserRatings, "Individual Users Ratings", activeUsernames.length < 2)}
             </SettingsContent>
             {(tab === 'advanced' || tab === 'user') &&
               <>
