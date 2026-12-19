@@ -37,9 +37,9 @@ To balance autonomous execution with easy commit-by-commit review, this repo fol
 ## Phase 0: Housekeeping & Toolchain Setup (Do First)
 
 - [x] **Owner backlog audit & repo hygiene prep:** Reviewed [`docs/BACKLOG.md`](./BACKLOG.md) and removed untracked `geekrankerweb/tiller.js`.
-- [ ] **Clean up repo hygiene (`TECH-05`):** Retire the unused legacy C# backend (`BggApi/`, `GeekRankerApi/`, `GeekRanker.sln`), old GCP deploy files (`deploy.ps1`, `geekrankerweb/app.yaml`, `geekrankerweb/dispatch.yaml`, `geekrankerweb/.gcloudignore`), Visual Studio project files (`geekrankerweb/geekrankerweb.esproj*`, `geekrankerweb/nuget.config`), dead `getApiUrl` helper in `Utilities.ts`, and `"proxy"` in `package.json`. (Nothing needs salvaging; all active logic is already in TypeScript and preserved in git history.)
-- [ ] **Migrate CRA → Vite + Vitest (`TECH-06A`):** Replace `react-scripts` with Vite + Vitest + React Testing Library, keeping `envPrefix: 'REACT_APP_'` and `build.outDir: 'build'` so `.env` and `gh-pages -d build` keep working identically.
-- [ ] **Test harness cleanup:** Replace the broken CRA boilerplate `src/App.test.tsx` (`"learn react"`) and configure `src/setupTests.ts` with clean helpers for resetting `localStorage`, `window.location`, `window.history.replaceState`, `navigator.clipboard`, and `URL.createObjectURL`.
+- [x] **Clean up repo hygiene (`TECH-05`):** Retire the unused legacy C# backend (`BggApi/`, `GeekRankerApi/`, `GeekRanker.sln`), old GCP deploy files (`deploy.ps1`, `geekrankerweb/app.yaml`, `geekrankerweb/dispatch.yaml`, `geekrankerweb/.gcloudignore`), Visual Studio project files (`geekrankerweb/geekrankerweb.esproj*`, `geekrankerweb/nuget.config`), dead `getApiUrl` helper in `Utilities.ts`, and `"proxy"` in `package.json`. (Nothing needs salvaging; all active logic is already in TypeScript and preserved in git history.)
+- [x] **Migrate CRA → Vite + Vitest (`TECH-06A`):** Replace `react-scripts` with Vite + Vitest + React Testing Library, keeping `envPrefix: 'REACT_APP_'` and `build.outDir: 'build'` so `.env` and `gh-pages -d build` keep working identically.
+- [x] **Test harness cleanup:** Replace the broken CRA boilerplate `src/App.test.tsx` (`"learn react"`) and configure `src/setupTests.ts` with clean helpers for resetting `localStorage`, `window.location`, `window.history.replaceState`, `navigator.clipboard`, and `URL.createObjectURL`.
 
 ---
 
