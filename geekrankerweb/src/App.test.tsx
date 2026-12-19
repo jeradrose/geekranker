@@ -4,10 +4,6 @@ import App from './App';
 import { resetBrowserState, setUrlSearch } from './__tests__/testUtils';
 
 test('renders Geek Ranker intro, Load Games button, and default By Username tab', () => {
-  Object.defineProperty(document.documentElement, 'clientWidth', {
-    value: 1280,
-    configurable: true,
-  });
   render(<App />);
   expect(screen.getByText(/welcome to geek ranker/i)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /load games/i })).toBeInTheDocument();

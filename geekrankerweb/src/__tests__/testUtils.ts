@@ -1,5 +1,20 @@
 import { vi } from 'vitest';
 
+export const DEFAULT_VIEWPORT_WIDTH = 1280;
+
+export const setViewportWidth = (width: number): void => {
+  Object.defineProperty(window, 'innerWidth', {
+    value: width,
+    writable: true,
+    configurable: true,
+  });
+  Object.defineProperty(document.documentElement, 'clientWidth', {
+    value: width,
+    writable: true,
+    configurable: true,
+  });
+};
+
 export const setUrlSearch = (search: string): void => {
   const normalized = search ? (search.startsWith('?') ? search : `?${search}`) : '';
   window.history.replaceState({}, '', `/${normalized}`);
@@ -34,5 +49,7 @@ export const mockObjectUrl = () => {
 export const resetBrowserState = (): void => {
   localStorage.clear();
   window.history.replaceState({}, '', '/');
+  setViewportWidth(DEFAULT_VIEWPORT_WIDTH);
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 };
