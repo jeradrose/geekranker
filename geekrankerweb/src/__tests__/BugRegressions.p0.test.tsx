@@ -249,7 +249,7 @@ describe('P0 bug regressions (BUG-01..BUG-06)', () => {
 
     expect(screen.getByRole('button', { name: /settings/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /thing/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /link/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /shareable link/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /csv|download/i })).toBeInTheDocument();
   });
 });

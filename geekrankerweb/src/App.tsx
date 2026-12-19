@@ -1129,18 +1129,24 @@ function App() {
                     {apiState.currentlyLoading ? "Loading Games..." : "Load Games"}
                   </Button>
                   <Tooltip title="Change column visibility, game filters, scoring options, and other settings">
-                    <SettingsIcon onClick={() => setShowDrawer(true)} style={{ color: '#348CE9', cursor: 'pointer' }} />
+                    <IconButton aria-label="Open settings" size="small" onClick={() => setShowDrawer(true)} style={{ color: '#348CE9' }}>
+                      <SettingsIcon />
+                    </IconButton>
                   </Tooltip>
                 </ButtonsList>
                 <ButtonsList>
                   <Tooltip title="Copy a list of thing links to the games below to share on BGG forums">
-                    <pre onClick={() => copyThingLinkListToClipboard()} style={{ color: '#348CE9', cursor: 'pointer' }} >[thing]</pre>
+                    <Button aria-label="Copy BGG thing links" size="small" onClick={() => copyThingLinkListToClipboard()} style={{ color: '#348CE9', textTransform: 'none', fontFamily: 'monospace', minWidth: 'auto' }}>[thing]</Button>
                   </Tooltip>
                   <Tooltip title="Copy a link to this view to share with others">
-                    <Link onClick={() => copyUrlToClipboard()} style={{ color: '#348CE9', cursor: 'pointer' }} />
+                    <IconButton aria-label="Copy shareable link" size="small" onClick={() => copyUrlToClipboard()} style={{ color: '#348CE9' }}>
+                      <Link />
+                    </IconButton>
                   </Tooltip>
                   <Tooltip title="Download a CSV of the current view">
-                    <Download onClick={() => downloadCsv()} style={{ color: '#348CE9', cursor: 'pointer' }} />
+                    <IconButton aria-label="Download CSV" size="small" onClick={() => downloadCsv()} style={{ color: '#348CE9' }}>
+                      <Download />
+                    </IconButton>
                   </Tooltip>
                 </ButtonsList>
               </Buttons>
