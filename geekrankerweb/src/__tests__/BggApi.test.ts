@@ -1,0 +1,136 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getBggCollection, getBggGames, getBggGeekList, getBggThread } from '../BggApi';
+import { ApiState } from '../Utilities';
+import {
+  BGG_QUEUED_XML,
+  buildCollectionXml,
+  buildGeekListXml,
+  buildThingXml,
+  buildThreadXml,
+  createFetchResponse,
+} from './fixtures/bggXml';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('BggApi', () => {
+  it('fetches games from xmlapi2/thing and parses response', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(createFetchResponse(buildThingXml([{ id: 174430, name: 'Gloomhaven' }, { id: 224517, name: 'Brass: Birmingham' }])));
+    const setApiState = vi.fn<(value: ApiState) => void>();
+
+    const games = await getBggGames([174430, 224517], {}, setApiState);
+
+    expect(fetchSpy).toHaveBeenCalledWith('https://boardgamegeek.com/xmlapi2/thing?id=174430,224517&stats=1', undefined);
+    expect(games).toHaveLength(2);
+    expect(games[0].$.id).toBe('174430');
+    expect(games[1].name[0].$.value).toBe('Brass: Birmingham');
+  });
+
+  it('sets isNotFound when getBggGames returns no items', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(createFetchResponse(buildThingXml([])));
+    const setApiState = vi.fn<(value: ApiState) => void>();
+
+    const games = await getBggGames([99999999], {}, setApiState);
+
+    expect(games).toBeUndefined();
+    expect(setApiState).toHaveBeenCalledWith({ isNotFound: true });
+  });
+
+  it('fetches user collection and sets isNotFound when empty', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(createFetchResponse(buildCollectionXml([{ objectId: 174430, own: true, rating: 9 }])))
+      .mockResolvedValueOnce(createFetchResponse(buildCollectionXml([])));
+    const setApiState = vi.fn<(value: ApiState) => void>();
+
+    const collection = await getBggCollection('alice', {}, setApiState);
+    expect(fetchSpy).toHaveBeenNthCalledWith(1, 'https://boardgamegeek.com/xmlapi2/collection?username=alice&stats=1', undefined);
+    expect(collection.item).toHaveLength(1);
+
+    await getBggCollection('emptyuser', {}, setApiState);
+    expect(setApiState).toHaveBeenCalledWith({ isNotFound: true });
+  });
+
+  it('fetches thread from xmlapi2/thread', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(createFetchResponse(buildThreadXml('Best 2p Games', ['Check https://boardgamegeek.com/boardgame/174430'])));
+    const setApiState = vi.fn<(value: ApiState) => void>();
+
+    const thread = await getBggThread(3029809, {}, setApiState);
+
+    expect(fetchSpy).toHaveBeenCalledWith('https://boardgamegeek.com/xmlapi2/thread?id=3029809', undefined);
+    expect(thread.subject).toEqual(['Best 2p Games']);
+  });
+
+  it('fetches geeklist from xmlapi/geeklist', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(createFetchResponse(buildGeekListXml(292379, "People's Choice", [{ objectId: 174430 }])));
+    const setApiState = vi.fn<(value: ApiState) => void>();
+
+    const geekList = await getBggGeekList(292379, {}, setApiState);
+
+    expect(fetchSpy).toHaveBeenCalledWith('https://boardgamegeek.com/xmlapi/geeklist/292379', undefined);
+    expect(geekList.title).toEqual(["People's Choice"]);
+    expect(geekList.item).toHaveLength(1);
+  });
+
+  it('attaches Authorization Bearer header when REACT_APP_BGG_TOKEN is set and no proxy is configured', async () => {
+    vi.stubEnv('REACT_APP_BGG_TOKEN', 'secret-token');
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(createFetchResponse(buildThingXml([{ id: 13, name: 'Catan' }])));
+
+    await getBggGames([13], {}, vi.fn());
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'https://boardgamegeek.com/xmlapi2/thing?id=13&stats=1',
+      { headers: { Authorization: 'Bearer secret-token' } },
+    );
+  });
+
+  it('rewrites URL for proxy and omits client Authorization header when REACT_APP_BGG_PROXY_URL is set', async () => {
+    vi.stubEnv('REACT_APP_BGG_TOKEN', 'secret-token');
+    vi.stubEnv('REACT_APP_BGG_PROXY_URL', 'https://proxy.example.com/bgg');
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(createFetchResponse(buildThingXml([{ id: 13, name: 'Catan' }])));
+
+    await getBggGames([13], {}, vi.fn());
+    const expectedTarget = encodeURIComponent('https://boardgamegeek.com/xmlapi2/thing?id=13&stats=1');
+    expect(fetchSpy).toHaveBeenNthCalledWith(1, `https://proxy.example.com/bgg?url=${expectedTarget}`, undefined);
+
+    vi.stubEnv('REACT_APP_BGG_PROXY_URL', 'https://proxy.example.com/bgg?foo=bar');
+    await getBggGames([13], {}, vi.fn());
+    expect(fetchSpy).toHaveBeenNthCalledWith(2, `https://proxy.example.com/bgg?foo=bar&url=${expectedTarget}`, undefined);
+  });
+
+  it('retries queued BGG responses and sets isRequestPending', async () => {
+    vi.useFakeTimers();
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(createFetchResponse(BGG_QUEUED_XML, 202, 'Accepted'))
+      .mockResolvedValueOnce(createFetchResponse(buildCollectionXml([{ objectId: 174430, own: true, rating: 8 }])));
+    const setApiState = vi.fn<(value: ApiState) => void>();
+
+    const promise = getBggCollection('alice', { currentlyLoading: 'users' }, setApiState);
+    await vi.advanceTimersByTimeAsync(4000);
+    const result = await promise;
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(setApiState).toHaveBeenCalledWith({ currentlyLoading: 'users', isRequestPending: true });
+    expect(result.item).toHaveLength(1);
+  });
+
+  it('rejects and sets isTooManyRetries on non-OK HTTP response', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(createFetchResponse('', 500, 'Internal Server Error'));
+    const setApiState = vi.fn<(value: ApiState) => void>();
+
+    await expect(getBggThread(123, {}, setApiState)).rejects.toThrow('Internal Server Error');
+    expect(setApiState).toHaveBeenCalledWith({ isTooManyRetries: true });
+  });
+});
