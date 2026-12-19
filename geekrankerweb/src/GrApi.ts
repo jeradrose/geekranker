@@ -110,7 +110,7 @@ export const getGames = async (gameIds: number[], apiState: ApiState, setApiStat
 
   if (missingGameIds.length) {
     const gamesPerPage = 20;
-    const totalPages = Math.trunc(missingGameIds.length / gamesPerPage) + 1;
+    const totalPages = Math.ceil(missingGameIds.length / gamesPerPage);
 
     const gameExpirations = getGameExpirations();
 
@@ -125,9 +125,11 @@ export const getGames = async (gameIds: number[], apiState: ApiState, setApiStat
       const endGame = Math.min(((page + 1) * gamesPerPage), missingGameIds.length);
       const gameIdsToLoad = missingGameIds.slice(startGame, endGame);
 
+      if (!gameIdsToLoad.length) continue;
+
       const bggGames = await getBggGames(gameIdsToLoad, apiState, setApiState);
 
-      const newGames = bggGames.map(bggGameToGrGame);
+      const newGames = (bggGames ?? []).map(bggGameToGrGame);
 
       newGames.map(g => cacheGame(g, gameExpirations));
 
