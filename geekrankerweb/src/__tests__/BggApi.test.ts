@@ -134,11 +134,20 @@ describe('BggApi', () => {
     expect(result.item).toHaveLength(1);
   });
 
-  it('rejects and sets isTooManyRetries on non-OK HTTP response', async () => {
+  it('rejects and sets errorMessage (not isTooManyRetries) on HTTP 500 response', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(createFetchResponse('', 500, 'Internal Server Error'));
     const { setApiState, getState } = createMockSetApiState();
 
     await expect(getBggThread(123, {}, setApiState)).rejects.toThrow('Internal Server Error');
-    expect(getState()).toEqual({ isTooManyRetries: true });
+    expect(getState().isTooManyRetries).toBeUndefined();
+    expect(getState().errorMessage).toContain('500');
+  });
+
+  it('rejects and sets isTooManyRetries on HTTP 429 response', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(createFetchResponse('', 429, 'Too Many Requests'));
+    const { setApiState, getState } = createMockSetApiState();
+
+    await expect(getBggThread(123, {}, setApiState)).rejects.toThrow('Too Many Requests');
+    expect(getState().isTooManyRetries).toBe(true);
   });
 });

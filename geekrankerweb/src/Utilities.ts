@@ -17,6 +17,7 @@ export interface ApiState {
   isTooManyRetries?: boolean,
   isNotFound?: boolean,
   usernamesNotFound?: string[],
+  errorMessage?: string,
 }
 
 export type SetApiState = (value: ApiState | ((prev: ApiState) => ApiState)) => void;

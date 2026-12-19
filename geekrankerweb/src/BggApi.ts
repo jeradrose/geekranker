@@ -67,12 +67,8 @@ const rewriteUrlForProxy = (originalUrl: string): { url: string; useProxy: boole
 
 const fetchFromBgg = async <T>(url: string, apiState: ApiState, setApiState: SetApiState, tries = 1): Promise<T> => {
   const maxRetries = 10;
-  if (tries >= maxRetries) {
-    setApiState(prev => ({
-      ...prev,
-      isTooManyRetries: true,
-    }));
-  }
+
+  let errorHandled = false;
 
   try {
     const { url: finalUrl, useProxy } = rewriteUrlForProxy(url);
@@ -90,20 +86,60 @@ const fetchFromBgg = async <T>(url: string, apiState: ApiState, setApiState: Set
         }));
       }
 
-      if (responseText.indexOf("Please try again later for access.") >= 0 && tries < maxRetries) {
+      if (responseText.indexOf("Please try again later for access.") >= 0) {
+        if (tries < maxRetries) {
+          setApiState(prev => ({
+            ...prev,
+            isRequestPending: true,
+          }));
+          await delay(2000 * (tries + 1));
+          return await fetchFromBgg(url, apiState, setApiState, tries + 1);
+        }
+
+        errorHandled = true;
         setApiState(prev => ({
           ...prev,
-          isRequestPending: true,
+          isTooManyRetries: true,
+          isRequestPending: undefined,
         }));
-        await delay(2000 * (tries + 1));
-        return await fetchFromBgg(url, apiState, setApiState, tries + 1);
+        throw new Error("Too many retries waiting for BGG API");
       }
+
       const parser = new xml2js.Parser();
       return await parser.parseStringPromise(responseText);
     }
-    throw new Error(response.statusText);
+
+    errorHandled = true;
+    if (response.status === 429) {
+      setApiState(prev => ({
+        ...prev,
+        isTooManyRetries: true,
+        isRequestPending: undefined,
+      }));
+    } else {
+      const message = response.status === 401
+        ? "BGG API request was unauthorized (HTTP 401)."
+        : `BGG API request failed (${response.status} ${response.statusText}).`;
+      setApiState(prev => ({
+        ...prev,
+        errorMessage: message,
+        isRequestPending: undefined,
+      }));
+    }
+    throw new Error(response.statusText || `HTTP ${response.status}`);
   } catch (ex) {
-    setApiState({ isTooManyRetries: true });
+    if (!errorHandled) {
+      setApiState(prev => {
+        if (prev.isTooManyRetries || prev.errorMessage) {
+          return prev;
+        }
+        return {
+          ...prev,
+          errorMessage: "Failed to load data from the BGG API. Please try again.",
+          isRequestPending: undefined,
+        };
+      });
+    }
     throw ex;
   }
 }

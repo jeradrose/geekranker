@@ -770,6 +770,12 @@ function App() {
       return;
     }
 
+    setApiState(prev => ({
+      ...prev,
+      isTooManyRetries: undefined,
+      errorMessage: undefined,
+    }));
+
     try {
       const rankings = await getRankings(activeUsernames, activeGameIds, activeThreadId, activeGeekListId, apiState, setApiState, activeIncludeOwned, activeIncludeRated, activeIncludeWishlisted);
 
@@ -778,6 +784,8 @@ function App() {
       setAllGames(rankings.games);
       setGeekListTitle(rankings.geekListTitle);
       setThreadTitle(rankings.threadTitle);
+    } catch {
+      // Error state is captured in apiState by BggApi
     } finally {
       setApiState(prev => ({
         ...prev,
@@ -1220,6 +1228,13 @@ function App() {
             </ErrorState>
           </EmptyState>
         }
+        {apiState.errorMessage &&
+          <EmptyState style={{ width: screenWidth }}>
+            <ErrorState>
+              {apiState.errorMessage}
+            </ErrorState>
+          </EmptyState>
+        }
         {apiState.currentlyLoading &&
           <EmptyState style={{ width: screenWidth }}>
             <LoadingState>
@@ -1242,7 +1257,7 @@ function App() {
             </LoadingState>
           </EmptyState>
         }
-        {getSortedGames().length === 0 && !apiState.currentlyLoading && !apiState.isTooManyRetries &&
+        {getSortedGames().length === 0 && !apiState.currentlyLoading && !apiState.isTooManyRetries && !apiState.errorMessage &&
           <EmptyState style={{ width: screenWidth }}>
             {tab === 'user' &&
               <Intro>
