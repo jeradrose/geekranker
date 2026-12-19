@@ -3,7 +3,12 @@ import styled, { createGlobalStyle, keyframes } from "styled-components"
 
 import "typeface-open-sans";
 
-import { Cached, Clear, Close, Download, Link, Settings as SettingsIcon } from '@mui/icons-material';
+import Cached from '@mui/icons-material/Cached';
+import Clear from '@mui/icons-material/Clear';
+import Close from '@mui/icons-material/Close';
+import Download from '@mui/icons-material/Download';
+import Link from '@mui/icons-material/Link';
+import SettingsIcon from '@mui/icons-material/Settings';
 import { TextField, Button, IconButton, Tabs, Tab, FormControl, Select, MenuItem, Drawer, Slider, InputLabel, FormControlLabel, Switch, RadioGroup, Radio, Tooltip, Snackbar } from '@mui/material';
 import { createTheme, ThemeProvider } from '@mui/material';
 

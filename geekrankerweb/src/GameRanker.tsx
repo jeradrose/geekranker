@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { Game } from './models';
 import "typeface-open-sans";
-import { ArrowDownward } from '@mui/icons-material';
+import ArrowDownward from '@mui/icons-material/ArrowDownward';
 import { Tooltip, Switch, FormControlLabel, Pagination, Select, MenuItem } from '@mui/material';
 
 import styled from "styled-components"
