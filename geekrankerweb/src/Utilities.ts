@@ -19,6 +19,8 @@ export interface ApiState {
   usernamesNotFound?: string[],
 }
 
+export type SetApiState = (value: ApiState | ((prev: ApiState) => ApiState)) => void;
+
 export enum QueryParams {
   SelectedTab = "tab",
   Usernames = "u",

@@ -3,39 +3,39 @@ import { BggCollection, BggCollectionResult } from "./BggApiCollection";
 import { BggGame, BggGamesResult } from "./BggApiGames";
 import { BggGeekList, BggGeekListResult } from "./BggApiGeekList";
 import { BggThread, BggThreadResult } from "./BggApiThread";
-import { ApiState } from "./Utilities";
+import { ApiState, SetApiState } from "./Utilities";
 
-export const getBggGames = async (gameIds: number[], apiState: ApiState, setApiState: (value: ApiState) => void): Promise<BggGame[]> => {
+export const getBggGames = async (gameIds: number[], apiState: ApiState, setApiState: SetApiState): Promise<BggGame[]> => {
   const url = `https://boardgamegeek.com/xmlapi2/thing?id=${gameIds.join(',')}&stats=1`;
 
   const response = await fetchFromBgg<BggGamesResult>(url, apiState, setApiState);
 
   if (!response.items.item || !response.items.item.length) {
-    setApiState({ isNotFound: true });
+    setApiState(prev => ({ ...prev, isNotFound: true }));
   }
 
   return response.items.item;
 }
 
-export const getBggCollection = async (username: string, apiState: ApiState, setApiState: (value: ApiState) => void): Promise<BggCollection> => {
+export const getBggCollection = async (username: string, apiState: ApiState, setApiState: SetApiState): Promise<BggCollection> => {
   const url = `https://boardgamegeek.com/xmlapi2/collection?username=${username}&stats=1`;
 
   const response = await fetchFromBgg<BggCollectionResult>(url, apiState, setApiState);
 
   if (!response.items.item || !response.items.item.length) {
-    setApiState({ isNotFound: true });
+    setApiState(prev => ({ ...prev, isNotFound: true }));
   }
 
   return response.items;
 }
 
-export const getBggThread = async (threadId: number, apiState: ApiState, setApiState: (value: ApiState) => void): Promise<BggThread> => {
+export const getBggThread = async (threadId: number, apiState: ApiState, setApiState: SetApiState): Promise<BggThread> => {
   const url = `https://boardgamegeek.com/xmlapi2/thread?id=${threadId}`;
 
   return (await fetchFromBgg<BggThreadResult>(url, apiState, setApiState)).thread;
 }
 
-export const getBggGeekList = async (geekListId: number, apiState: ApiState, setApiState: (value: ApiState) => void): Promise<BggGeekList> => {
+export const getBggGeekList = async (geekListId: number, apiState: ApiState, setApiState: SetApiState): Promise<BggGeekList> => {
   const url = `https://boardgamegeek.com/xmlapi/geeklist/${geekListId}`;
 
   return (await fetchFromBgg<BggGeekListResult>(url, apiState, setApiState)).geeklist;
@@ -65,13 +65,13 @@ const rewriteUrlForProxy = (originalUrl: string): { url: string; useProxy: boole
   return { url: originalUrl, useProxy: false };
 }
 
-const fetchFromBgg = async <T>(url: string, apiState: ApiState, setApiState: (value: ApiState) => void, tries = 1): Promise<T> => {
+const fetchFromBgg = async <T>(url: string, apiState: ApiState, setApiState: SetApiState, tries = 1): Promise<T> => {
   const maxRetries = 10;
   if (tries >= maxRetries) {
-    setApiState({
-      ...apiState,
+    setApiState(prev => ({
+      ...prev,
       isTooManyRetries: true,
-    })
+    }));
   }
 
   try {
@@ -84,17 +84,17 @@ const fetchFromBgg = async <T>(url: string, apiState: ApiState, setApiState: (va
       const responseText = await response.text();
 
       if (responseText.toLowerCase().indexOf("error message") >= 0 && responseText.toLowerCase().indexOf("not found")) {
-        setApiState({
-          ...apiState,
+        setApiState(prev => ({
+          ...prev,
           isNotFound: true,
-        });
+        }));
       }
 
       if (responseText.indexOf("Please try again later for access.") >= 0 && tries < maxRetries) {
-        setApiState({
-          ...apiState,
+        setApiState(prev => ({
+          ...prev,
           isRequestPending: true,
-        });
+        }));
         await delay(2000 * (tries + 1));
         return await fetchFromBgg(url, apiState, setApiState, tries + 1);
       }

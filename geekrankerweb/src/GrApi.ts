@@ -2,7 +2,7 @@ import { getBggGames, getBggCollection, getBggThread, getBggGeekList } from "./B
 import { BggGame } from "./BggApiGames";
 import { BggCollection } from "./BggApiCollection";
 import { Game, GameExpiration, GetRankingsResponse, PlayerCountStats, UserStats } from "./models";
-import { ApiState } from "./Utilities";
+import { ApiState, SetApiState } from "./Utilities";
 
 export const getRankings = async (
   usernames: string[],
@@ -10,7 +10,7 @@ export const getRankings = async (
   threadId: number | undefined,
   geekListId: number | undefined,
   apiState: ApiState,
-  setApiState: (value: ApiState) => void,
+  setApiState: SetApiState,
   includeOwned: boolean,
   includeRated: boolean,
   includeWishlisted: boolean,
@@ -95,7 +95,7 @@ export const getRankings = async (
 const getGameExpirations = (): GameExpiration[] =>
   JSON.parse(localStorage.getItem('game-expirations') || '[]');
 
-export const getGames = async (gameIds: number[], apiState: ApiState, setApiState: (value: ApiState) => void): Promise<Game[]> => {
+export const getGames = async (gameIds: number[], apiState: ApiState, setApiState: SetApiState): Promise<Game[]> => {
   const games: Game[] = gameIds
     .map(id => localStorage.getItem(`game-${id}`))
     .filter((s): s is string => Boolean(s))
@@ -180,7 +180,7 @@ const getDateHasExpired = (cacheDate: Date): boolean => {
   return now.getTime() - expirationDate.getTime() > 0;
 }
 
-export const getUsers = async (usernames: string[], gameExpirations: GameExpiration[], apiState: ApiState, setApiState: (value: ApiState) => void): Promise<UserStats[]> => {
+export const getUsers = async (usernames: string[], gameExpirations: GameExpiration[], apiState: ApiState, setApiState: SetApiState): Promise<UserStats[]> => {
   const userStats: UserStats[] = usernames
     .map(u => localStorage.getItem(`user-${u}`))
     .filter((s): s is string => Boolean(s))

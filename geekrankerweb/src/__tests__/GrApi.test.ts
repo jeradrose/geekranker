@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getGames, getRankings, getUsers } from '../GrApi';
-import { ApiState } from '../Utilities';
+import { SetApiState } from '../Utilities';
 import {
   buildCollectionXml,
   buildGeekListXml,
@@ -20,7 +20,7 @@ describe('GrApi', () => {
           ]),
         ),
       );
-      const setApiState = vi.fn<(value: ApiState) => void>();
+      const setApiState = vi.fn<SetApiState>();
 
       const first = await getUsers(['alice'], [], {}, setApiState);
       expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -48,7 +48,7 @@ describe('GrApi', () => {
 
     it('reports usernamesNotFound when collection has no items', async () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(createFetchResponse(buildCollectionXml([])));
-      const setApiState = vi.fn<(value: ApiState) => void>();
+      const setApiState = vi.fn<SetApiState>();
 
       const stats = await getUsers(['ghost'], [], {}, setApiState);
 
@@ -89,7 +89,7 @@ describe('GrApi', () => {
           ]),
         ),
       );
-      const setApiState = vi.fn<(value: ApiState) => void>();
+      const setApiState = vi.fn<SetApiState>();
 
       const games = await getGames([174430, 250337], {}, setApiState);
       expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -128,7 +128,7 @@ describe('GrApi', () => {
         .spyOn(globalThis, 'fetch')
         .mockResolvedValueOnce(createFetchResponse(buildThingXml(ids.slice(0, 20).map((id) => ({ id, name: `Game ${id}` })))))
         .mockResolvedValueOnce(createFetchResponse(buildThingXml(ids.slice(20).map((id) => ({ id, name: `Game ${id}` })))));
-      const setApiState = vi.fn<(value: ApiState) => void>();
+      const setApiState = vi.fn<SetApiState>();
 
       const games = await getGames(ids, {}, setApiState);
 
@@ -181,7 +181,7 @@ describe('GrApi', () => {
         }
         throw new Error(`Unexpected URL: ${url}`);
       });
-      const setApiState = vi.fn<(value: ApiState) => void>();
+      const setApiState = vi.fn<SetApiState>();
 
       const result = await getRankings(
         ['alice'],

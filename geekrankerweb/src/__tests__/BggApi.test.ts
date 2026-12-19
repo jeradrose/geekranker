@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getBggCollection, getBggGames, getBggGeekList, getBggThread } from '../BggApi';
-import { ApiState } from '../Utilities';
+import { ApiState, SetApiState } from '../Utilities';
 import {
   BGG_QUEUED_XML,
   buildCollectionXml,
@@ -9,6 +9,14 @@ import {
   buildThreadXml,
   createFetchResponse,
 } from './fixtures/bggXml';
+
+const createMockSetApiState = (initialState: ApiState = {}) => {
+  let state: ApiState = initialState;
+  const setApiState = vi.fn<SetApiState>((updater) => {
+    state = typeof updater === 'function' ? updater(state) : updater;
+  });
+  return { setApiState, getState: () => state };
+};
 
 afterEach(() => {
   vi.useRealTimers();
@@ -19,7 +27,7 @@ describe('BggApi', () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(createFetchResponse(buildThingXml([{ id: 174430, name: 'Gloomhaven' }, { id: 224517, name: 'Brass: Birmingham' }])));
-    const setApiState = vi.fn<(value: ApiState) => void>();
+    const { setApiState } = createMockSetApiState();
 
     const games = await getBggGames([174430, 224517], {}, setApiState);
 
@@ -31,12 +39,12 @@ describe('BggApi', () => {
 
   it('sets isNotFound when getBggGames returns no items', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(createFetchResponse(buildThingXml([])));
-    const setApiState = vi.fn<(value: ApiState) => void>();
+    const { setApiState, getState } = createMockSetApiState();
 
     const games = await getBggGames([99999999], {}, setApiState);
 
     expect(games).toBeUndefined();
-    expect(setApiState).toHaveBeenCalledWith({ isNotFound: true });
+    expect(getState()).toEqual({ isNotFound: true });
   });
 
   it('fetches user collection and sets isNotFound when empty', async () => {
@@ -44,21 +52,21 @@ describe('BggApi', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(createFetchResponse(buildCollectionXml([{ objectId: 174430, own: true, rating: 9 }])))
       .mockResolvedValueOnce(createFetchResponse(buildCollectionXml([])));
-    const setApiState = vi.fn<(value: ApiState) => void>();
+    const { setApiState, getState } = createMockSetApiState();
 
     const collection = await getBggCollection('alice', {}, setApiState);
     expect(fetchSpy).toHaveBeenNthCalledWith(1, 'https://boardgamegeek.com/xmlapi2/collection?username=alice&stats=1', undefined);
     expect(collection.item).toHaveLength(1);
 
     await getBggCollection('emptyuser', {}, setApiState);
-    expect(setApiState).toHaveBeenCalledWith({ isNotFound: true });
+    expect(getState()).toEqual({ isNotFound: true });
   });
 
   it('fetches thread from xmlapi2/thread', async () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(createFetchResponse(buildThreadXml('Best 2p Games', ['Check https://boardgamegeek.com/boardgame/174430'])));
-    const setApiState = vi.fn<(value: ApiState) => void>();
+    const { setApiState } = createMockSetApiState();
 
     const thread = await getBggThread(3029809, {}, setApiState);
 
@@ -70,7 +78,7 @@ describe('BggApi', () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(createFetchResponse(buildGeekListXml(292379, "People's Choice", [{ objectId: 174430 }])));
-    const setApiState = vi.fn<(value: ApiState) => void>();
+    const { setApiState } = createMockSetApiState();
 
     const geekList = await getBggGeekList(292379, {}, setApiState);
 
@@ -115,22 +123,22 @@ describe('BggApi', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(createFetchResponse(BGG_QUEUED_XML, 202, 'Accepted'))
       .mockResolvedValueOnce(createFetchResponse(buildCollectionXml([{ objectId: 174430, own: true, rating: 8 }])));
-    const setApiState = vi.fn<(value: ApiState) => void>();
+    const { setApiState, getState } = createMockSetApiState({ currentlyLoading: 'users' });
 
-    const promise = getBggCollection('alice', { currentlyLoading: 'users' }, setApiState);
+    const promise = getBggCollection('alice', {}, setApiState);
     await vi.advanceTimersByTimeAsync(4000);
     const result = await promise;
 
     expect(fetchSpy).toHaveBeenCalledTimes(2);
-    expect(setApiState).toHaveBeenCalledWith({ currentlyLoading: 'users', isRequestPending: true });
+    expect(getState()).toEqual({ currentlyLoading: 'users', isRequestPending: true });
     expect(result.item).toHaveLength(1);
   });
 
   it('rejects and sets isTooManyRetries on non-OK HTTP response', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(createFetchResponse('', 500, 'Internal Server Error'));
-    const setApiState = vi.fn<(value: ApiState) => void>();
+    const { setApiState, getState } = createMockSetApiState();
 
     await expect(getBggThread(123, {}, setApiState)).rejects.toThrow('Internal Server Error');
-    expect(setApiState).toHaveBeenCalledWith({ isTooManyRetries: true });
+    expect(getState()).toEqual({ isTooManyRetries: true });
   });
 });
