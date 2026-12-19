@@ -143,26 +143,39 @@ export const getGames = async (gameIds: number[], apiState: ApiState, setApiStat
 }
 
 const setLocalStorageSafely = (key: string, object: any, gameExpirations: GameExpiration[]) => {
-  try {
-    localStorage.setItem(key, JSON.stringify(object));
-  } catch {
-    const oldestGames = gameExpirations
-      .sort((a, b) =>
-        new Date(a.accessDate > a.cacheDate ? a.cacheDate : a.accessDate).getTime() -
-        new Date(b.accessDate > b.cacheDate ? b.cacheDate : b.accessDate).getTime())
-      .slice(0, 100)
-      .map(g => g.gameId);
+  const serialized = JSON.stringify(object);
 
-    oldestGames.map(id => {
-      localStorage.removeItem(`game-${id}`);
-
-      const gameExpiration = gameExpirations.find(ge => ge.gameId === id);
-      const index = gameExpiration && gameExpirations.indexOf(gameExpiration);
-      if (index && index > -1) {
-        gameExpirations.splice(index, 1);
+  while (true) {
+    try {
+      localStorage.setItem(key, serialized);
+      return;
+    } catch {
+      if (!gameExpirations.length) {
+        return;
       }
-    });
-    setLocalStorageSafely(key, object, gameExpirations);
+
+      const oldestGames = gameExpirations
+        .sort((a, b) =>
+          Math.min(new Date(a.accessDate).getTime(), new Date(a.cacheDate).getTime()) -
+          Math.min(new Date(b.accessDate).getTime(), new Date(b.cacheDate).getTime()))
+        .slice(0, 100)
+        .map(g => g.gameId);
+
+      let removedCount = 0;
+      oldestGames.forEach(id => {
+        localStorage.removeItem(`game-${id}`);
+
+        const index = gameExpirations.findIndex(ge => ge.gameId === id);
+        if (index >= 0) {
+          gameExpirations.splice(index, 1);
+          removedCount++;
+        }
+      });
+
+      if (removedCount === 0) {
+        return;
+      }
+    }
   }
 }
 
