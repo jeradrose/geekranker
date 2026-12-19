@@ -120,9 +120,6 @@ export const getBoolQueryParam = (queryParam: QueryParams): boolean => {
     !(param.toLowerCase() === "false" || param.toLowerCase() === "f" || param === "0" || param === "no");
 }
 
-export const getApiUrl = (url: string): string =>
-  (process.env.NODE_ENV === "production" ? "https://api.geekranker.com" : "") + url;
-
 export const getSortLabel = (sortOption: SortOptions) => {
   switch (sortOption) {
     case "game": return "Game";
