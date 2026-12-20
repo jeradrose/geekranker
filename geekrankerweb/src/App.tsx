@@ -17,7 +17,8 @@ import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQu
 import GameRanker from './GameRanker';
 import { getRankings } from './GrApi';
 import { FilterOptions, GameIdFilter, getFilteredGames as filterGames } from './domain/filtering';
-import { ScoringOptions, getAvgUserRatings as computeAvgUserRatings, updateAllCalculatedScores as applyCalculatedScores, updateAllRanks as applyRanks } from './domain/scoring';
+import { ScoringOptions, updateAllCalculatedScores as applyCalculatedScores, updateAllRanks as applyRanks } from './domain/scoring';
+import { getSortedGames as sortGames } from './domain/sorting';
 import logo from './images/logo.png';
 import grMeeple from './images/gr-meeple.png';
 
@@ -614,38 +615,7 @@ function App() {
 
   const updateAllRanks = (games: Game[] = allGames) => applyRanks(games, filterOptions, activeUsernames);
 
-  const getGamesSortedByPlayerCount = (playerCount: number): Game[] => {
-    return getFilteredGames().sort((a, b) => {
-      const filteredA = a.playerCountStats.filter(g => g.playerCount === playerCount);
-      const filteredB = b.playerCountStats.filter(g => g.playerCount === playerCount);
-
-      const aValue = filteredA.length !== 1 ? 0 : filteredA[0].score;
-      const bValue = filteredB.length !== 1 ? 0 : filteredB[0].score;
-
-      return bValue - aValue;
-    });
-  };
-
-  const getGamesSortedByUserRatings = (username: string): Game[] =>
-    getFilteredGames().sort((a, b) => (getGameUserRating(username, b) || 0) - (getGameUserRating(username, a) || 0));
-
-  const getAvgUserRatings = (game: Game): number | undefined => computeAvgUserRatings(game, activeUsernames);
-
-  const getSortedGames = () =>
-    (sort === 'game') ? getFilteredGames().sort((a, b) => a.name.localeCompare(b.name)) :
-      (sort === 'id') ? getFilteredGames().sort((a, b) => a.gameId - b.gameId) :
-        (sort === 'thread') ? getFilteredGames().sort((a, b) => (a.threadSequence || Number.MAX_VALUE) - (b.threadSequence || Number.MAX_VALUE)) :
-          (sort === 'geek-list') ? getFilteredGames().sort((a, b) => (a.geekListSequence || Number.MAX_VALUE) - (b.geekListSequence || Number.MAX_VALUE)) :
-            (sort === 'geek-rating') ? getFilteredGames().sort((a, b) => b.geekRating - a.geekRating) :
-              (sort === 'player-rating') ? getFilteredGames().sort((a, b) => b.avgPlayerRating - a.avgPlayerRating) :
-                (sort === 'weight') ? getFilteredGames().sort((a, b) => b.avgWeight - a.avgWeight) :
-                  ((sort as string).startsWith('playercount-')) ? getGamesSortedByPlayerCount(parseInt(sort.split("-")[1])) :
-                    (sort === 'time') ? getFilteredGames().sort((a, b) => b.maxPlayTime - a.maxPlayTime) :
-                      (sort === 'year') ? getFilteredGames().sort((a, b) => b.yearPublished - a.yearPublished) :
-                        (sort === 'gr-index') ? getFilteredGames().sort((a, b) => b.grIndex - a.grIndex) :
-                          (sort === 'user-rating') ? getFilteredGames().sort((a, b) => (getAvgUserRatings(b) || 0) - (getAvgUserRatings(a) || 0)) :
-                            (sort as string).startsWith('user-') ? getGamesSortedByUserRatings(sort.split("-")[1]) :
-                              getFilteredGames();
+  const getSortedGames = () => sortGames(getFilteredGames(), sort, activeUsernames);
 
   const handleGameIdFilterChange = (event: React.ChangeEvent<HTMLInputElement>) =>
     setGameIdFilter((event.target as HTMLInputElement).value as GameIdFilter);
