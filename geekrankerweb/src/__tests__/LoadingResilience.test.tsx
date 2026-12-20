@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
+import * as GrApi from '../GrApi';
 import {
   buildCollectionXml,
   buildThingXml,
@@ -145,5 +146,65 @@ describe('Loading resilience', () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(collectionCalls).toBe(2);
     expect(screen.getByText('Gloomhaven')).toBeInTheDocument();
+  });
+
+  it('recovers from corrupt JSON in localStorage by re-fetching from BGG', async () => {
+    localStorage.setItem('user-alice', '{bad json');
+    localStorage.setItem('game-174430', 'not-json');
+    localStorage.setItem('game-expirations', '{');
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/collection?username=alice')) {
+        return createFetchResponse(buildCollectionXml([{ objectId: 174430, own: true, rating: 9 }]));
+      }
+      if (url.includes('/thing?id=174430')) {
+        return createFetchResponse(buildThingXml([{ id: 174430, name: 'Gloomhaven' }]));
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    setUrlSearch('u=alice');
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Gloomhaven')).toBeInTheDocument();
+    });
+  });
+
+  it('handles sparse BGG collection XML missing stats and status without throwing', async () => {
+    const sparseCollectionXml = `<?xml version="1.0" encoding="utf-8"?>
+<items totalitems="1">
+  <item objecttype="thing" objectid="174430" subtype="boardgame">
+    <name>Sparse Game</name>
+  </item>
+</items>`;
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(createFetchResponse(sparseCollectionXml));
+
+    const stats = await GrApi.getUsers(['alice'], [], {}, vi.fn());
+    expect(stats).toHaveLength(1);
+    expect(stats[0]).toMatchObject({
+      username: 'alice',
+      gameId: 174430,
+      isOwned: false,
+      isWishlisted: false,
+      rating: undefined,
+    });
+  });
+
+  it('shows an error banner on unexpected non-BGG errors instead of reverting to the tip page', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(GrApi, 'getRankings').mockRejectedValue(new Error('Unexpected boom'));
+
+    setUrlSearch('u=alice');
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/an unexpected error occurred while loading games/i)).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText(/welcome to geek ranker/i)).not.toBeInTheDocument();
+    expect(consoleErrorSpy).toHaveBeenCalled();
   });
 });

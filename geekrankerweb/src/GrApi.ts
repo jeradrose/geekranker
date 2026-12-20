@@ -7,6 +7,15 @@ import { ApiState, SetApiState } from "./Utilities";
 const firstString = (value: string | string[] | undefined): string =>
   Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
 
+const safeParseJson = <T>(raw: string | null): T | undefined => {
+  if (!raw) return undefined;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return undefined;
+  }
+};
+
 const throwIfAborted = (signal?: AbortSignal) => {
   if (signal?.aborted) {
     throw new DOMException("Aborted", "AbortError");
@@ -117,16 +126,17 @@ export const getRankings = async (
   return response;
 }
 
-const getGameExpirations = (): GameExpiration[] =>
-  JSON.parse(localStorage.getItem('game-expirations') || '[]');
+const getGameExpirations = (): GameExpiration[] => {
+  const parsed = safeParseJson<unknown>(localStorage.getItem('game-expirations'));
+  return Array.isArray(parsed) ? (parsed as GameExpiration[]) : [];
+};
 
 export const getGames = async (gameIds: number[], apiState: ApiState, setApiState: SetApiState, signal?: AbortSignal): Promise<Game[]> => {
   throwIfAborted(signal);
 
   const games: Game[] = gameIds
-    .map(id => localStorage.getItem(`game-${id}`))
-    .filter((s): s is string => Boolean(s))
-    .map(s => JSON.parse(s));
+    .map(id => safeParseJson<Game>(localStorage.getItem(`game-${id}`)))
+    .filter((g): g is Game => Boolean(g && typeof g.gameId === 'number' && Array.isArray(g.playerCountStats)));
 
   const missingGameIds = gameIds.filter(id => !games.find(g => g.gameId === id));
 
@@ -230,10 +240,10 @@ export const getUsers = async (usernames: string[], gameExpirations: GameExpirat
   throwIfAborted(signal);
 
   const userStats: UserStats[] = usernames
-    .map(u => localStorage.getItem(`user-${u}`))
-    .filter((s): s is string => Boolean(s))
-    .flatMap(s => [...JSON.parse(s)])
-    .filter((us: UserStats) => !getDateHasExpired(us.cacheDate));
+    .map(u => safeParseJson<unknown>(localStorage.getItem(`user-${u}`)))
+    .filter((parsed): parsed is UserStats[] => Array.isArray(parsed))
+    .flat()
+    .filter((us: UserStats) => Boolean(us && typeof us.username === 'string' && typeof us.gameId === 'number' && !getDateHasExpired(us.cacheDate)));
 
   const missingUsernames = usernames.filter(u => !userStats.find(us => us.username === u));
 
@@ -323,20 +333,20 @@ const bggGameToGrGame = (bggGame: BggGame): Game => {
 }
 
 const bggCollectionToUserStats = (bggCollection: BggCollection, username: string): UserStats[] => {
-  const userStatsList: UserStats[] = bggCollection.item.map(g => {
-    const userStats: UserStats = {
-      username: username,
-      gameId: parseInt(g.$.objectid),
-      isOwned: g.status[0].$.own === "1",
-      isWishlisted: g.status[0].$.wishlist === "1",
-      rating: g.stats[0].rating[0].$.value === "N/A" ? undefined : parseFloat(g.stats[0].rating[0].$.value),
-      rank: undefined,
-      cacheDate: new Date(),
-      accessDate: new Date(),
-    };
-
-    return userStats;
-  });
-
-  return userStatsList
+  return (bggCollection.item ?? [])
+    .filter(g => g?.$?.objectid)
+    .map(g => {
+      const ratingValue = g.stats?.[0]?.rating?.[0]?.$?.value;
+      const parsedRating = ratingValue && ratingValue !== "N/A" ? parseFloat(ratingValue) : undefined;
+      return {
+        username,
+        gameId: parseInt(g.$.objectid),
+        isOwned: g.status?.[0]?.$?.own === "1",
+        isWishlisted: g.status?.[0]?.$?.wishlist === "1",
+        rating: parsedRating !== undefined && !isNaN(parsedRating) ? parsedRating : undefined,
+        rank: undefined,
+        cacheDate: new Date(),
+        accessDate: new Date(),
+      };
+    });
 }

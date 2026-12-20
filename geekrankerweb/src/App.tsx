@@ -817,8 +817,20 @@ function App() {
       setAllGames(rankings.games);
       setGeekListTitle(rankings.geekListTitle);
       setThreadTitle(rankings.threadTitle);
-    } catch {
-      // Error state is captured in apiState by BggApi
+    } catch (ex) {
+      if (signal?.aborted || (ex instanceof DOMException && ex.name === "AbortError") || (ex instanceof Error && ex.name === "AbortError")) {
+        return;
+      }
+      console.error("Failed to load Geek Ranker data:", ex);
+      guardedSetApiState(prev => {
+        if (prev.isTooManyRetries || prev.errorMessage) {
+          return prev;
+        }
+        return {
+          ...prev,
+          errorMessage: "An unexpected error occurred while loading games. Please try again.",
+        };
+      });
     } finally {
       if (!signal?.aborted) {
         setApiState(prev => ({
