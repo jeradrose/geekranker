@@ -13,12 +13,13 @@ import { TextField, Button, IconButton, Tabs, Tab, FormControl, Select, MenuItem
 import { createTheme, ThemeProvider } from '@mui/material';
 
 import { Game } from './models';
-import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getNumberArrayQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, sortOptions, getSortLabel, DisplayMode, SortOptions, getUsernamesFromString, getGameIdsFromString, getIdFromString, getGameUserRating, getBggGameUrl, getGamePlayerCountStats, getIsMobileView, ApiState, CurrentlyLoading, SetApiState } from './Utilities';
+import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getNumberArrayQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, sortOptions, getSortLabel, DisplayMode, SortOptions, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState } from './Utilities';
 import GameRanker from './GameRanker';
 import { getRankings } from './GrApi';
 import { FilterOptions, GameIdFilter, getFilteredGames as filterGames } from './domain/filtering';
 import { ScoringOptions, updateAllCalculatedScores as applyCalculatedScores, updateAllRanks as applyRanks } from './domain/scoring';
 import { getSortedGames as sortGames } from './domain/sorting';
+import { downloadCsvFile, getCsvFromGames } from './domain/csv';
 import logo from './images/logo.png';
 import grMeeple from './images/gr-meeple.png';
 
@@ -739,81 +740,26 @@ function App() {
 
   const getPlayerCountArray = () => Array.from({ length: playerCountRange[1] - playerCountRange[0] + 1 }, (v, k) => k + playerCountRange[0]);
 
-  const getCsvFromGames = (): string => {
-    const showIdCol = getShowGameId();
-    const showThreadCol = getShowThreadSequence();
-    const showGeekListCol = getShowGeekListSequence();
-    const showGrIndexCol = getShowGrIndex();
-    const useIndividualUsers = showIndividualUserRatings || activeUsernames.length < 2;
-    const playerCounts = showPlayerCount ? getPlayerCountArray() : [];
-
-    const header: string[] = [getSortLabel("game"), "BGG Link"];
-    if (showIdCol) header.push(getSortLabel("id"));
-    if (showThreadCol) header.push(getSortLabel("thread"));
-    if (showGeekListCol) header.push(getSortLabel("geek-list"));
-    if (showGrIndexCol) header.push(getSortLabel("gr-index"));
-    if (showUserRating) {
-      if (useIndividualUsers) {
-        header.push(...activeUsernames.map(u => u.toUpperCase()));
-      } else {
-        header.push(getSortLabel("user-rating"));
-      }
-    }
-    if (showPlayerRating) header.push(getSortLabel("player-rating"));
-    if (showGeekRating) header.push(getSortLabel("geek-rating"));
-    if (showPlayerCount) header.push(...playerCounts.map(pc => `${pc}-Player`));
-    if (showWeight) header.push(getSortLabel("weight"));
-    if (showTime) {
-      header.push("Min Playtime", "Max Playtime");
-    }
-    if (showYear) header.push("Year Published");
-
-    const rows: string[][] = [header];
-
-    getSortedGames().forEach(g => {
-      const row: string[] = [
-        `"${g.name.toString().replaceAll('"', '""')}"`,
-        getBggGameUrl(g.gameId),
-      ];
-      if (showIdCol) row.push(g.gameId.toString());
-      if (showThreadCol) row.push(g.threadSequence.toString());
-      if (showGeekListCol) row.push(g.geekListSequence.toString());
-      if (showGrIndexCol) row.push(g.grIndex.toString());
-      if (showUserRating) {
-        if (useIndividualUsers) {
-          row.push(...activeUsernames.map(u => (getGameUserRating(u, g) ?? "").toString()));
-        } else {
-          row.push((g.avgUserRating ?? "").toString());
-        }
-      }
-      if (showPlayerRating) row.push(g.avgPlayerRating.toString());
-      if (showGeekRating) row.push(g.geekRating.toString());
-      if (showPlayerCount) {
-        row.push(...playerCounts.map(pc => getGamePlayerCountStats(pc, g)?.score.toString() ?? ""));
-      }
-      if (showWeight) row.push(g.avgWeight.toString());
-      if (showTime) {
-        row.push(g.minPlayTime.toString(), g.maxPlayTime.toString());
-      }
-      if (showYear) row.push(g.yearPublished.toString());
-      rows.push(row);
-    });
-
-    return rows.map(r => r.join(',')).join('\n');
-  }
-
   const downloadCsv = () => {
-    const blob = new Blob([getCsvFromGames()], { type: 'text/csv' });
-    const url = window.URL.createObjectURL(blob);
-    const link = document.createElement('a');
-
-    link.href = url;
-    link.download = `GeekRankerGames.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    window.URL.revokeObjectURL(url);
-  }
+    const csvContent = getCsvFromGames({
+      games: getSortedGames(),
+      activeUsernames,
+      showGameId: getShowGameId(),
+      showThreadSequence: getShowThreadSequence(),
+      showGeekListSequence: getShowGeekListSequence(),
+      showGrIndex: getShowGrIndex(),
+      showUserRating,
+      showIndividualUserRatings,
+      showPlayerRating,
+      showGeekRating,
+      showPlayerCount,
+      playerCounts: getPlayerCountArray(),
+      showWeight,
+      showTime,
+      showYear,
+    });
+    downloadCsvFile(csvContent);
+  };
 
   const copyUrlToClipboard = () => {
     setSnackbarMessage("Link to your Geek Ranker view copied to clipboard");
