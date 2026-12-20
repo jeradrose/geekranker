@@ -3,17 +3,15 @@ import styled, { createGlobalStyle } from "styled-components"
 
 import "typeface-open-sans";
 
-import Cached from '@mui/icons-material/Cached';
 import Clear from '@mui/icons-material/Clear';
-import Close from '@mui/icons-material/Close';
 import Download from '@mui/icons-material/Download';
 import Link from '@mui/icons-material/Link';
 import SettingsIcon from '@mui/icons-material/Settings';
-import { TextField, Button, IconButton, Tabs, Tab, FormControl, Select, MenuItem, Drawer, Slider, InputLabel, FormControlLabel, Switch, RadioGroup, Radio, Tooltip, Snackbar } from '@mui/material';
+import { TextField, Button, IconButton, Tabs, Tab, FormControl, Select, MenuItem, Tooltip, Snackbar } from '@mui/material';
 import { createTheme, ThemeProvider } from '@mui/material';
 
 import { Game } from './models';
-import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getNumberArrayQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, sortOptions, getSortLabel, DisplayMode, SortOptions, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState } from './Utilities';
+import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getNumberArrayQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, DisplayMode, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState } from './Utilities';
 import GameRanker from './GameRanker';
 import { getRankings } from './GrApi';
 import { FilterOptions, GameIdFilter, getFilteredGames as filterGames } from './domain/filtering';
@@ -22,6 +20,7 @@ import { getSortedGames as sortGames } from './domain/sorting';
 import { downloadCsvFile, getCsvFromGames } from './domain/csv';
 import LoadingOverlay from './components/LoadingOverlay';
 import IntroCards from './components/IntroCards';
+import SettingsDrawer from './components/SettingsDrawer';
 import logo from './images/logo.png';
 
 const theme = createTheme({
@@ -144,68 +143,6 @@ const Logo = styled.img`
   object-fit: contain;
   padding: 5px 0;
   cursor: pointer;
-`;
-
-const Settings = styled.div`
-  max-width: 270px;
-  display: flex;
-  flex-direction: column;
-  user-select: none;
-`;
-
-const SettingsHeaderContainer = styled.div`
-  display: flex;
-  justify-content: space-between;
-  background-color: #348CE9;
-`;
-
-const SettingsHeader = styled.div`
-  font-weight: bold;
-  background-color: #348CE9;
-  color: #fff;
-  padding: 10px 15px;
-`;
-
-const SettingsContent = styled.div`
-  margin: 15px;
-  display: flex;
-  flex-direction: column;
-  font-weight: 400;
-`;
-
-const SettingsRow = styled.div`
-  display: flex;
-`;
-
-const FilterLabel = styled.div`
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 5px;
-  font-weight: bold;
-  padding-bottom: 5px;
-  :not(:first-child) {
-    padding-top: 15px;
-  } 
-`;
-
-const SliderContainer = styled.div`
-  display: flex;
-  align-items: center;
-  margin-left: 30px;
-`;
-
-const StyledSlider = styled(Slider)`
-  flex-basis: 100px;
-`;
-
-const SliderValue = styled.div`
-  text-align: center;
-  flex-basis: 50px;
-  padding-right: 5px;
-  font-weight: bold;
-  color: #348CE9;
 `;
 
 function App() {
@@ -790,17 +727,6 @@ function App() {
     );
   }
 
-  const toggle = (value: boolean, setter: (value: React.SetStateAction<boolean>) => void, label: string, disabled?: boolean) =>
-    <FormControlLabel
-      style={{ userSelect: 'none', font: 'inherit' }}
-      control={
-        <Switch
-          checked={value}
-          disabled={disabled}
-          onChange={() => setter(!value)} />
-      }
-      label={label} />
-
   renderCount.current++;
 
   return (
@@ -949,151 +875,81 @@ function App() {
         onClose={() => setOpenSnackbar(false)}
         open={openSnackbar}
       />
-      <React.Fragment>
-        <Drawer
-          anchor='right'
-          open={showDrawer}
-          onClose={() => setShowDrawer(false)}
-        >
-          <Settings>
-            <SettingsHeaderContainer>
-              <SettingsHeader>
-                Columns
-              </SettingsHeader>
-              <SettingsHeader>
-                <Close fontSize='small' style={{ cursor: "pointer" }} onClick={() => setShowDrawer(false)} />
-              </SettingsHeader>
-            </SettingsHeaderContainer>
-            <SettingsContent>
-              {(tab === 'advanced' || displayMode === 'vertical') &&
-                <FormControl variant='standard' sx={{ mb: 2 }}>
-                  <InputLabel>Sort</InputLabel>
-                  <Select
-                    value={sort}
-                    onChange={event => setSort(event.target.value)}
-                    size="small"
-                  >
-                    {sortOptions.map((sort: SortOptions) => <MenuItem key={`sort-select-${sort}`} value={sort}>{getSortLabel(sort)}</MenuItem>)}
-                  </Select>
-                </FormControl>
-              }
-              {tab === 'advanced' && <>
-                {toggle(showGameId, setShowGameId, "Game ID")}
-                {toggle(showThreadSequence, setShowThreadSequence, "Thread #")}
-                {toggle(showGeekListSequence, setShowGeekListSequence, "GeekList #")}
-                {toggle(showGrIndex, setShowGrIndex, "GR Index")}
-              </>}
-              {toggle(showUserRating, setShowUserRating, "User Rating")}
-              {toggle(showPlayerRating, setShowPlayerRating, "Average Rating")}
-              {toggle(showGeekRating, setShowGeekRating, "Geek Rating")}
-              {toggle(showPlayerCount, setShowPlayerCount, `Player Count Rating(s)`)}
-              <SliderContainer>
-                <SliderValue style={{ color: (showPlayerCount ? "" : "#000"), opacity: (showPlayerCount ? 1 : .38) }}>{playerCountRange[0]}</SliderValue>
-                <StyledSlider min={1} max={10} step={1} value={playerCountRange} onChange={(event, value) => handleSliderChange(event, () => setPlayerCountRange(value as number[]))} />
-                <SliderValue style={{ color: (showPlayerCount ? "" : "#000"), opacity: (showPlayerCount ? 1 : .38) }}>{playerCountRange[1]}</SliderValue>
-              </SliderContainer>
-              {toggle(showWeight, setShowWeight, "Weight")}
-              {toggle(showTime, setShowTime, "Time")}
-              {toggle(showYear, setShowYear, "Year Published")}
-              {(tab === 'advanced' || tab === 'user') && toggle(showIndividualUserRatings, setShowIndividualUserRatings, "Individual Users Ratings", activeUsernames.length < 2)}
-            </SettingsContent>
-            {(tab === 'advanced' || tab === 'user') &&
-              <>
-                <SettingsHeader>
-                  Filters
-                </SettingsHeader>
-                <SettingsContent>
-                  <FilterLabel>Status:</FilterLabel>
-                  {toggle(includeOwned, setIncludeOwned, "Owned")}
-                  {toggle(includeWishlisted, setIncludeWishlisted, "Wishlisted")}
-                  {toggle(includeRated, setIncludeRated, "Rated")}
-                  {tab === 'advanced' &&
-                    <>
-                      <FilterLabel>Type:</FilterLabel>
-                      {toggle(includeBase, setIncludeBase, "Base Games")}
-                      {toggle(includeExpansion, setIncludeExpansion, "Expansions")}
-                    </>
-                  }
-                  {(tab === 'advanced' &&
-                    <>
-                      <FilterLabel>Filter Game IDs:</FilterLabel>
-                      <RadioGroup value={gameIdFilter} onChange={handleGameIdFilterChange}>
-                        <FormControlLabel value="all" control={<Radio />} label="All" />
-                        <FormControlLabel value="only-selected" control={<Radio />} label="Only Selected" />
-                        <FormControlLabel value="hide-selected" control={<Radio />} label="Hide Selected" />
-                      </RadioGroup>
-                    </>
-                  )}
-                </SettingsContent>
-              </>
-            }
-            <SettingsHeader>
-              Scoring
-            </SettingsHeader>
-            <SettingsContent>
-              {toggle(scoreUserRating, setScoreUserRating, "User Rating")}
-              {toggle(scorePlayerRating, setScorePlayerRating, "Avg. Player Rating")}
-              {toggle(scoreGeekRating, setScoreGeekRating, "Geek Rating")}
-              {toggle(scorePlayerCount, setScorePlayerCount, "Player Count")}
-              {toggle(scoreIdealWeight, setScoreIdealWeight, "Ideal Weight")}
-              <SliderContainer>
-                <SliderValue style={{ color: (scoreIdealWeight ? "" : "#000"), opacity: (scoreIdealWeight ? 1 : .38) }}>{idealWeight}</SliderValue>
-                <StyledSlider disabled={!scoreIdealWeight} min={1} max={5} step={0.5} value={idealWeight} onChange={(event, value) => handleSliderChange(event, () => setIdealWeight(Number(value)))} />
-              </SliderContainer>
-              {toggle(scoreIdealTime, setScoreIdealTime, "Ideal Time")}
-              <SliderContainer>
-                <SliderValue style={{ color: (scoreIdealTime ? "" : "#000"), opacity: (scoreIdealTime ? 1 : .38) }}>{idealTime}</SliderValue>
-                <StyledSlider disabled={!scoreIdealTime} min={30} max={240} step={30} value={idealTime} onChange={(event, value) => handleSliderChange(event, () => setIdealTime(Number(value)))} />
-              </SliderContainer>
-              {toggle(scoreIdealYear, setScoreIdealYear, "Ideal Year Published")}
-              <SliderContainer>
-                <SliderValue style={{ color: (scoreIdealYear ? "" : "#000"), opacity: (scoreIdealYear ? 1 : .38) }}>{idealYear}</SliderValue>
-                <StyledSlider disabled={!scoreIdealYear} min={1980} max={idealYearDefault} step={1} value={idealYear} onChange={(event, value) => handleSliderChange(event, () => setIdealYear(Number(value)))} />
-              </SliderContainer>
-            </SettingsContent>
-            {getIsMobileView(screenWidth) &&
-              <>
-                <SettingsHeader>
-                  UI
-                </SettingsHeader>
-                <SettingsContent>
-                  <SettingsRow>
-                    <Select
-                      variant='standard'
-                      fullWidth={false}
-                      value={gamesPerPage.toString()}
-                      onChange={event => setGamesPerPage(parseInt(event.target.value))}
-                      size="small"
-                      sx={{ mr: 1, mb: 1 }}
-                      label="Games per page"
-                      MenuProps={{ disableScrollLock: true }}
-                    >
-                      {["25", "50", "100", "200", "500", "1000"].map(x => <MenuItem key={`games-per-page-select-${x}`} value={x}>{x}</MenuItem>)}
-                    </Select>
-                    games per page
-                  </SettingsRow>
-                  {toggle(singleColumnView, setSingleColumnView, "Single column view")}
-                </SettingsContent>
-              </>
-            }
-            {(tab === 'advanced') &&
-              <>
-                <SettingsHeader>
-                  Cache
-                </SettingsHeader>
-                <SettingsContent>
-                  <SettingsRow style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: 14 }}>Clearing cache can refresh out-of-date game & user data.</div>
-                  </SettingsRow>
-                  <SettingsRow>
-                    <Button onClick={() => clearCache()}><Cached sx={{ mr: 1 }} /> Clear Cache</Button>
-                  </SettingsRow>
-                </SettingsContent>
-              </>
-            }
-          </Settings>
-        </Drawer>
-      </React.Fragment>
+      <SettingsDrawer
+        open={showDrawer}
+        onClose={() => setShowDrawer(false)}
+        tab={tab}
+        displayMode={displayMode}
+        screenWidth={screenWidth}
+        activeUsernames={activeUsernames}
+        sort={sort}
+        setSort={setSort}
+        showGameId={showGameId}
+        setShowGameId={setShowGameId}
+        showThreadSequence={showThreadSequence}
+        setShowThreadSequence={setShowThreadSequence}
+        showGeekListSequence={showGeekListSequence}
+        setShowGeekListSequence={setShowGeekListSequence}
+        showGrIndex={showGrIndex}
+        setShowGrIndex={setShowGrIndex}
+        showUserRating={showUserRating}
+        setShowUserRating={setShowUserRating}
+        showPlayerRating={showPlayerRating}
+        setShowPlayerRating={setShowPlayerRating}
+        showGeekRating={showGeekRating}
+        setShowGeekRating={setShowGeekRating}
+        showPlayerCount={showPlayerCount}
+        setShowPlayerCount={setShowPlayerCount}
+        playerCountRange={playerCountRange}
+        setPlayerCountRange={setPlayerCountRange}
+        showWeight={showWeight}
+        setShowWeight={setShowWeight}
+        showTime={showTime}
+        setShowTime={setShowTime}
+        showYear={showYear}
+        setShowYear={setShowYear}
+        showIndividualUserRatings={showIndividualUserRatings}
+        setShowIndividualUserRatings={setShowIndividualUserRatings}
+        includeOwned={includeOwned}
+        setIncludeOwned={setIncludeOwned}
+        includeWishlisted={includeWishlisted}
+        setIncludeWishlisted={setIncludeWishlisted}
+        includeRated={includeRated}
+        setIncludeRated={setIncludeRated}
+        includeBase={includeBase}
+        setIncludeBase={setIncludeBase}
+        includeExpansion={includeExpansion}
+        setIncludeExpansion={setIncludeExpansion}
+        gameIdFilter={gameIdFilter}
+        handleGameIdFilterChange={handleGameIdFilterChange}
+        scoreUserRating={scoreUserRating}
+        setScoreUserRating={setScoreUserRating}
+        scorePlayerRating={scorePlayerRating}
+        setScorePlayerRating={setScorePlayerRating}
+        scoreGeekRating={scoreGeekRating}
+        setScoreGeekRating={setScoreGeekRating}
+        scorePlayerCount={scorePlayerCount}
+        setScorePlayerCount={setScorePlayerCount}
+        scoreIdealWeight={scoreIdealWeight}
+        setScoreIdealWeight={setScoreIdealWeight}
+        idealWeight={idealWeight}
+        setIdealWeight={setIdealWeight}
+        scoreIdealTime={scoreIdealTime}
+        setScoreIdealTime={setScoreIdealTime}
+        idealTime={idealTime}
+        setIdealTime={setIdealTime}
+        scoreIdealYear={scoreIdealYear}
+        setScoreIdealYear={setScoreIdealYear}
+        idealYear={idealYear}
+        setIdealYear={setIdealYear}
+        idealYearDefault={idealYearDefault}
+        gamesPerPage={gamesPerPage}
+        setGamesPerPage={setGamesPerPage}
+        singleColumnView={singleColumnView}
+        setSingleColumnView={setSingleColumnView}
+        handleSliderChange={handleSliderChange}
+        onClearCache={() => clearCache()}
+      />
     </>
   );
 }

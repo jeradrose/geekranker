@@ -1,0 +1,407 @@
+import React from "react";
+import styled from "styled-components";
+import Cached from "@mui/icons-material/Cached";
+import Close from "@mui/icons-material/Close";
+import {
+  Button,
+  Drawer,
+  FormControl,
+  FormControlLabel,
+  InputLabel,
+  MenuItem,
+  Radio,
+  RadioGroup,
+  Select,
+  Slider,
+  Switch,
+} from "@mui/material";
+import {
+  DisplayMode,
+  SelectedTab,
+  SortOptions,
+  getIsMobileView,
+  getSortLabel,
+  sortOptions,
+} from "../Utilities";
+import { GameIdFilter } from "../domain/filtering";
+
+const Settings = styled.div`
+  max-width: 270px;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+`;
+
+const SettingsHeaderContainer = styled.div`
+  display: flex;
+  justify-content: space-between;
+  background-color: #348CE9;
+`;
+
+const SettingsHeader = styled.div`
+  font-weight: bold;
+  background-color: #348CE9;
+  color: #fff;
+  padding: 10px 15px;
+`;
+
+const SettingsContent = styled.div`
+  margin: 15px;
+  display: flex;
+  flex-direction: column;
+  font-weight: 400;
+`;
+
+const SettingsRow = styled.div`
+  display: flex;
+`;
+
+const FilterLabel = styled.div`
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  font-weight: bold;
+  padding-bottom: 5px;
+  :not(:first-child) {
+    padding-top: 15px;
+  }
+`;
+
+const SliderContainer = styled.div`
+  display: flex;
+  align-items: center;
+  margin-left: 30px;
+`;
+
+const StyledSlider = styled(Slider)`
+  flex-basis: 100px;
+`;
+
+const SliderValue = styled.div`
+  text-align: center;
+  flex-basis: 50px;
+  padding-right: 5px;
+  font-weight: bold;
+  color: #348CE9;
+`;
+
+const toggle = (
+  value: boolean,
+  setter: (value: React.SetStateAction<boolean>) => void,
+  label: string,
+  disabled?: boolean,
+) => (
+  <FormControlLabel
+    style={{ userSelect: 'none', font: 'inherit' }}
+    control={
+      <Switch
+        checked={value}
+        disabled={disabled}
+        onChange={() => setter(!value)}
+      />
+    }
+    label={label}
+  />
+);
+
+export interface SettingsDrawerProps {
+  open: boolean;
+  onClose: () => void;
+  tab: SelectedTab;
+  displayMode: DisplayMode;
+  screenWidth: number;
+  activeUsernames: string[];
+  sort: string;
+  setSort: React.Dispatch<React.SetStateAction<string>>;
+  showGameId: boolean;
+  setShowGameId: React.Dispatch<React.SetStateAction<boolean>>;
+  showThreadSequence: boolean;
+  setShowThreadSequence: React.Dispatch<React.SetStateAction<boolean>>;
+  showGeekListSequence: boolean;
+  setShowGeekListSequence: React.Dispatch<React.SetStateAction<boolean>>;
+  showGrIndex: boolean;
+  setShowGrIndex: React.Dispatch<React.SetStateAction<boolean>>;
+  showUserRating: boolean;
+  setShowUserRating: React.Dispatch<React.SetStateAction<boolean>>;
+  showPlayerRating: boolean;
+  setShowPlayerRating: React.Dispatch<React.SetStateAction<boolean>>;
+  showGeekRating: boolean;
+  setShowGeekRating: React.Dispatch<React.SetStateAction<boolean>>;
+  showPlayerCount: boolean;
+  setShowPlayerCount: React.Dispatch<React.SetStateAction<boolean>>;
+  playerCountRange: number[];
+  setPlayerCountRange: React.Dispatch<React.SetStateAction<number[]>>;
+  showWeight: boolean;
+  setShowWeight: React.Dispatch<React.SetStateAction<boolean>>;
+  showTime: boolean;
+  setShowTime: React.Dispatch<React.SetStateAction<boolean>>;
+  showYear: boolean;
+  setShowYear: React.Dispatch<React.SetStateAction<boolean>>;
+  showIndividualUserRatings: boolean;
+  setShowIndividualUserRatings: React.Dispatch<React.SetStateAction<boolean>>;
+  includeOwned: boolean;
+  setIncludeOwned: React.Dispatch<React.SetStateAction<boolean>>;
+  includeWishlisted: boolean;
+  setIncludeWishlisted: React.Dispatch<React.SetStateAction<boolean>>;
+  includeRated: boolean;
+  setIncludeRated: React.Dispatch<React.SetStateAction<boolean>>;
+  includeBase: boolean;
+  setIncludeBase: React.Dispatch<React.SetStateAction<boolean>>;
+  includeExpansion: boolean;
+  setIncludeExpansion: React.Dispatch<React.SetStateAction<boolean>>;
+  gameIdFilter: GameIdFilter;
+  handleGameIdFilterChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  scoreUserRating: boolean;
+  setScoreUserRating: React.Dispatch<React.SetStateAction<boolean>>;
+  scorePlayerRating: boolean;
+  setScorePlayerRating: React.Dispatch<React.SetStateAction<boolean>>;
+  scoreGeekRating: boolean;
+  setScoreGeekRating: React.Dispatch<React.SetStateAction<boolean>>;
+  scorePlayerCount: boolean;
+  setScorePlayerCount: React.Dispatch<React.SetStateAction<boolean>>;
+  scoreIdealWeight: boolean;
+  setScoreIdealWeight: React.Dispatch<React.SetStateAction<boolean>>;
+  idealWeight: number;
+  setIdealWeight: React.Dispatch<React.SetStateAction<number>>;
+  scoreIdealTime: boolean;
+  setScoreIdealTime: React.Dispatch<React.SetStateAction<boolean>>;
+  idealTime: number;
+  setIdealTime: React.Dispatch<React.SetStateAction<number>>;
+  scoreIdealYear: boolean;
+  setScoreIdealYear: React.Dispatch<React.SetStateAction<boolean>>;
+  idealYear: number;
+  setIdealYear: React.Dispatch<React.SetStateAction<number>>;
+  idealYearDefault: number;
+  gamesPerPage: number;
+  setGamesPerPage: React.Dispatch<React.SetStateAction<number>>;
+  singleColumnView: boolean;
+  setSingleColumnView: React.Dispatch<React.SetStateAction<boolean>>;
+  handleSliderChange: (event: Event, callback: () => void) => void;
+  onClearCache: () => void;
+}
+
+function SettingsDrawer({
+  open,
+  onClose,
+  tab,
+  displayMode,
+  screenWidth,
+  activeUsernames,
+  sort,
+  setSort,
+  showGameId,
+  setShowGameId,
+  showThreadSequence,
+  setShowThreadSequence,
+  showGeekListSequence,
+  setShowGeekListSequence,
+  showGrIndex,
+  setShowGrIndex,
+  showUserRating,
+  setShowUserRating,
+  showPlayerRating,
+  setShowPlayerRating,
+  showGeekRating,
+  setShowGeekRating,
+  showPlayerCount,
+  setShowPlayerCount,
+  playerCountRange,
+  setPlayerCountRange,
+  showWeight,
+  setShowWeight,
+  showTime,
+  setShowTime,
+  showYear,
+  setShowYear,
+  showIndividualUserRatings,
+  setShowIndividualUserRatings,
+  includeOwned,
+  setIncludeOwned,
+  includeWishlisted,
+  setIncludeWishlisted,
+  includeRated,
+  setIncludeRated,
+  includeBase,
+  setIncludeBase,
+  includeExpansion,
+  setIncludeExpansion,
+  gameIdFilter,
+  handleGameIdFilterChange,
+  scoreUserRating,
+  setScoreUserRating,
+  scorePlayerRating,
+  setScorePlayerRating,
+  scoreGeekRating,
+  setScoreGeekRating,
+  scorePlayerCount,
+  setScorePlayerCount,
+  scoreIdealWeight,
+  setScoreIdealWeight,
+  idealWeight,
+  setIdealWeight,
+  scoreIdealTime,
+  setScoreIdealTime,
+  idealTime,
+  setIdealTime,
+  scoreIdealYear,
+  setScoreIdealYear,
+  idealYear,
+  setIdealYear,
+  idealYearDefault,
+  gamesPerPage,
+  setGamesPerPage,
+  singleColumnView,
+  setSingleColumnView,
+  handleSliderChange,
+  onClearCache,
+}: SettingsDrawerProps) {
+  return (
+    <Drawer anchor='right' open={open} onClose={onClose}>
+      <Settings>
+        <SettingsHeaderContainer>
+          <SettingsHeader>
+            Columns
+          </SettingsHeader>
+          <SettingsHeader>
+            <Close fontSize='small' style={{ cursor: "pointer" }} onClick={onClose} />
+          </SettingsHeader>
+        </SettingsHeaderContainer>
+        <SettingsContent>
+          {(tab === 'advanced' || displayMode === 'vertical') &&
+            <FormControl variant='standard' sx={{ mb: 2 }}>
+              <InputLabel>Sort</InputLabel>
+              <Select
+                value={sort}
+                onChange={event => setSort(event.target.value)}
+                size="small"
+              >
+                {sortOptions.map((sortOption: SortOptions) => (
+                  <MenuItem key={`sort-select-${sortOption}`} value={sortOption}>
+                    {getSortLabel(sortOption)}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          }
+          {tab === 'advanced' && <>
+            {toggle(showGameId, setShowGameId, "Game ID")}
+            {toggle(showThreadSequence, setShowThreadSequence, "Thread #")}
+            {toggle(showGeekListSequence, setShowGeekListSequence, "GeekList #")}
+            {toggle(showGrIndex, setShowGrIndex, "GR Index")}
+          </>}
+          {toggle(showUserRating, setShowUserRating, "User Rating")}
+          {toggle(showPlayerRating, setShowPlayerRating, "Average Rating")}
+          {toggle(showGeekRating, setShowGeekRating, "Geek Rating")}
+          {toggle(showPlayerCount, setShowPlayerCount, `Player Count Rating(s)`)}
+          <SliderContainer>
+            <SliderValue style={{ color: (showPlayerCount ? "" : "#000"), opacity: (showPlayerCount ? 1 : .38) }}>{playerCountRange[0]}</SliderValue>
+            <StyledSlider min={1} max={10} step={1} value={playerCountRange} onChange={(event, value) => handleSliderChange(event, () => setPlayerCountRange(value as number[]))} />
+            <SliderValue style={{ color: (showPlayerCount ? "" : "#000"), opacity: (showPlayerCount ? 1 : .38) }}>{playerCountRange[1]}</SliderValue>
+          </SliderContainer>
+          {toggle(showWeight, setShowWeight, "Weight")}
+          {toggle(showTime, setShowTime, "Time")}
+          {toggle(showYear, setShowYear, "Year Published")}
+          {(tab === 'advanced' || tab === 'user') && toggle(showIndividualUserRatings, setShowIndividualUserRatings, "Individual Users Ratings", activeUsernames.length < 2)}
+        </SettingsContent>
+        {(tab === 'advanced' || tab === 'user') &&
+          <>
+            <SettingsHeader>
+              Filters
+            </SettingsHeader>
+            <SettingsContent>
+              <FilterLabel>Status:</FilterLabel>
+              {toggle(includeOwned, setIncludeOwned, "Owned")}
+              {toggle(includeWishlisted, setIncludeWishlisted, "Wishlisted")}
+              {toggle(includeRated, setIncludeRated, "Rated")}
+              {tab === 'advanced' &&
+                <>
+                  <FilterLabel>Type:</FilterLabel>
+                  {toggle(includeBase, setIncludeBase, "Base Games")}
+                  {toggle(includeExpansion, setIncludeExpansion, "Expansions")}
+                </>
+              }
+              {(tab === 'advanced' &&
+                <>
+                  <FilterLabel>Filter Game IDs:</FilterLabel>
+                  <RadioGroup value={gameIdFilter} onChange={handleGameIdFilterChange}>
+                    <FormControlLabel value="all" control={<Radio />} label="All" />
+                    <FormControlLabel value="only-selected" control={<Radio />} label="Only Selected" />
+                    <FormControlLabel value="hide-selected" control={<Radio />} label="Hide Selected" />
+                  </RadioGroup>
+                </>
+              )}
+            </SettingsContent>
+          </>
+        }
+        <SettingsHeader>
+          Scoring
+        </SettingsHeader>
+        <SettingsContent>
+          {toggle(scoreUserRating, setScoreUserRating, "User Rating")}
+          {toggle(scorePlayerRating, setScorePlayerRating, "Avg. Player Rating")}
+          {toggle(scoreGeekRating, setScoreGeekRating, "Geek Rating")}
+          {toggle(scorePlayerCount, setScorePlayerCount, "Player Count")}
+          {toggle(scoreIdealWeight, setScoreIdealWeight, "Ideal Weight")}
+          <SliderContainer>
+            <SliderValue style={{ color: (scoreIdealWeight ? "" : "#000"), opacity: (scoreIdealWeight ? 1 : .38) }}>{idealWeight}</SliderValue>
+            <StyledSlider disabled={!scoreIdealWeight} min={1} max={5} step={0.5} value={idealWeight} onChange={(event, value) => handleSliderChange(event, () => setIdealWeight(Number(value)))} />
+          </SliderContainer>
+          {toggle(scoreIdealTime, setScoreIdealTime, "Ideal Time")}
+          <SliderContainer>
+            <SliderValue style={{ color: (scoreIdealTime ? "" : "#000"), opacity: (scoreIdealTime ? 1 : .38) }}>{idealTime}</SliderValue>
+            <StyledSlider disabled={!scoreIdealTime} min={30} max={240} step={30} value={idealTime} onChange={(event, value) => handleSliderChange(event, () => setIdealTime(Number(value)))} />
+          </SliderContainer>
+          {toggle(scoreIdealYear, setScoreIdealYear, "Ideal Year Published")}
+          <SliderContainer>
+            <SliderValue style={{ color: (scoreIdealYear ? "" : "#000"), opacity: (scoreIdealYear ? 1 : .38) }}>{idealYear}</SliderValue>
+            <StyledSlider disabled={!scoreIdealYear} min={1980} max={idealYearDefault} step={1} value={idealYear} onChange={(event, value) => handleSliderChange(event, () => setIdealYear(Number(value)))} />
+          </SliderContainer>
+        </SettingsContent>
+        {getIsMobileView(screenWidth) &&
+          <>
+            <SettingsHeader>
+              UI
+            </SettingsHeader>
+            <SettingsContent>
+              <SettingsRow>
+                <Select
+                  variant='standard'
+                  fullWidth={false}
+                  value={gamesPerPage.toString()}
+                  onChange={event => setGamesPerPage(parseInt(event.target.value))}
+                  size="small"
+                  sx={{ mr: 1, mb: 1 }}
+                  label="Games per page"
+                  MenuProps={{ disableScrollLock: true }}
+                >
+                  {["25", "50", "100", "200", "500", "1000"].map(x => <MenuItem key={`games-per-page-select-${x}`} value={x}>{x}</MenuItem>)}
+                </Select>
+                games per page
+              </SettingsRow>
+              {toggle(singleColumnView, setSingleColumnView, "Single column view")}
+            </SettingsContent>
+          </>
+        }
+        {(tab === 'advanced') &&
+          <>
+            <SettingsHeader>
+              Cache
+            </SettingsHeader>
+            <SettingsContent>
+              <SettingsRow style={{ marginBottom: 10 }}>
+                <div style={{ fontSize: 14 }}>Clearing cache can refresh out-of-date game & user data.</div>
+              </SettingsRow>
+              <SettingsRow>
+                <Button onClick={onClearCache}><Cached sx={{ mr: 1 }} /> Clear Cache</Button>
+              </SettingsRow>
+            </SettingsContent>
+          </>
+        }
+      </Settings>
+    </Drawer>
+  );
+}
+
+export default SettingsDrawer;
