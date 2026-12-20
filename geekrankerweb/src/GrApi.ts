@@ -7,6 +7,12 @@ import { ApiState, SetApiState } from "./Utilities";
 const firstString = (value: string | string[] | undefined): string =>
   Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
 
+const throwIfAborted = (signal?: AbortSignal) => {
+  if (signal?.aborted) {
+    throw new DOMException("Aborted", "AbortError");
+  }
+};
+
 export const getRankings = async (
   usernames: string[],
   gameIds: number[],
@@ -17,7 +23,10 @@ export const getRankings = async (
   includeOwned: boolean,
   includeRated: boolean,
   includeWishlisted: boolean,
+  signal?: AbortSignal,
 ): Promise<GetRankingsResponse> => {
+  throwIfAborted(signal);
+
   const response: GetRankingsResponse = {
     games: [],
     threadTitle: "",
@@ -26,7 +35,8 @@ export const getRankings = async (
 
   usernames = [...new Set(usernames)].sort();
 
-  const stats = await getUsers(usernames, getGameExpirations(), apiState, setApiState);
+  const stats = await getUsers(usernames, getGameExpirations(), apiState, setApiState, signal);
+  throwIfAborted(signal);
 
   const userGameIds: number[] = stats
     .filter(s =>
@@ -39,9 +49,11 @@ export const getRankings = async (
   const threadGameIds: number[] = [];
 
   if (threadId) {
-    setApiState({ currentlyLoading: 'thread' });
+    throwIfAborted(signal);
+    setApiState(prev => ({ ...prev, currentlyLoading: 'thread', currentItem: undefined, maxItem: undefined }));
 
-    const thread = await getBggThread(threadId, apiState, setApiState);
+    const thread = await getBggThread(threadId, apiState, setApiState, signal);
+    throwIfAborted(signal);
     if (thread) {
       response.threadTitle = firstString(thread.subject);
       const regexp = /boardgamegeek\.com\/boardgame\/([0-9]*)/g;
@@ -59,8 +71,10 @@ export const getRankings = async (
   const geekListGameIds: number[] = [];
 
   if (geekListId) {
-    setApiState({ currentlyLoading: 'geeklist' });
-    const geekList = await getBggGeekList(geekListId, apiState, setApiState);
+    throwIfAborted(signal);
+    setApiState(prev => ({ ...prev, currentlyLoading: 'geeklist', currentItem: undefined, maxItem: undefined }));
+    const geekList = await getBggGeekList(geekListId, apiState, setApiState, signal);
+    throwIfAborted(signal);
     if (geekList) {
       response.geekListTitle = firstString(geekList.title);
 
@@ -82,7 +96,8 @@ export const getRankings = async (
     ...geekListGameIds,
   ])];
 
-  const games = await getGames(gameIdsToLoad, apiState, setApiState);
+  const games = await getGames(gameIdsToLoad, apiState, setApiState, signal);
+  throwIfAborted(signal);
 
   games.map(g => {
     g.userStats = stats.filter(s => s.gameId === g.gameId);
@@ -105,7 +120,9 @@ export const getRankings = async (
 const getGameExpirations = (): GameExpiration[] =>
   JSON.parse(localStorage.getItem('game-expirations') || '[]');
 
-export const getGames = async (gameIds: number[], apiState: ApiState, setApiState: SetApiState): Promise<Game[]> => {
+export const getGames = async (gameIds: number[], apiState: ApiState, setApiState: SetApiState, signal?: AbortSignal): Promise<Game[]> => {
+  throwIfAborted(signal);
+
   const games: Game[] = gameIds
     .map(id => localStorage.getItem(`game-${id}`))
     .filter((s): s is string => Boolean(s))
@@ -120,11 +137,14 @@ export const getGames = async (gameIds: number[], apiState: ApiState, setApiStat
     const gameExpirations = getGameExpirations();
 
     for (let page = 0; page < totalPages; page++) {
-      setApiState({
+      throwIfAborted(signal);
+
+      setApiState(prev => ({
+        ...prev,
         currentlyLoading: 'games',
         currentItem: page,
         maxItem: totalPages,
-      });
+      }));
 
       const startGame = (page * gamesPerPage);
       const endGame = Math.min(((page + 1) * gamesPerPage), missingGameIds.length);
@@ -132,7 +152,8 @@ export const getGames = async (gameIds: number[], apiState: ApiState, setApiStat
 
       if (!gameIdsToLoad.length) continue;
 
-      const bggGames = await getBggGames(gameIdsToLoad, apiState, setApiState);
+      const bggGames = await getBggGames(gameIdsToLoad, apiState, setApiState, signal);
+      throwIfAborted(signal);
 
       const newGames = (bggGames ?? []).map(bggGameToGrGame);
 
@@ -205,7 +226,9 @@ const getDateHasExpired = (cacheDate: Date): boolean => {
   return now.getTime() - expirationDate.getTime() > 0;
 }
 
-export const getUsers = async (usernames: string[], gameExpirations: GameExpiration[], apiState: ApiState, setApiState: SetApiState): Promise<UserStats[]> => {
+export const getUsers = async (usernames: string[], gameExpirations: GameExpiration[], apiState: ApiState, setApiState: SetApiState, signal?: AbortSignal): Promise<UserStats[]> => {
+  throwIfAborted(signal);
+
   const userStats: UserStats[] = usernames
     .map(u => localStorage.getItem(`user-${u}`))
     .filter((s): s is string => Boolean(s))
@@ -217,8 +240,10 @@ export const getUsers = async (usernames: string[], gameExpirations: GameExpirat
   if (missingUsernames.length) {
     const newUserStats = (await Promise.all(
       missingUsernames.map(async (u) => {
-        setApiState({ currentlyLoading: 'users' });
-        const response = await getBggCollection(u, apiState, setApiState);
+        throwIfAborted(signal);
+        setApiState(prev => ({ ...prev, currentlyLoading: 'users', currentItem: undefined, maxItem: undefined }));
+        const response = await getBggCollection(u, apiState, setApiState, signal);
+        throwIfAborted(signal);
 
         if (!response.item || !response.item.length) {
 
@@ -229,6 +254,8 @@ export const getUsers = async (usernames: string[], gameExpirations: GameExpirat
         }
       })
     )).flat();
+
+    throwIfAborted(signal);
 
     missingUsernames.map(u => setLocalStorageSafely(`user-${u}`, newUserStats.filter(us => us.username === u), gameExpirations))
 

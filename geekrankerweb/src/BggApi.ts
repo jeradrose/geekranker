@@ -5,44 +5,70 @@ import { BggGeekList, BggGeekListResult } from "./BggApiGeekList";
 import { BggThread, BggThreadResult } from "./BggApiThread";
 import { ApiState, SetApiState } from "./Utilities";
 
-export const getBggGames = async (gameIds: number[], apiState: ApiState, setApiState: SetApiState): Promise<BggGame[]> => {
+export const getBggGames = async (gameIds: number[], apiState: ApiState, setApiState: SetApiState, signal?: AbortSignal): Promise<BggGame[]> => {
   const url = `https://boardgamegeek.com/xmlapi2/thing?id=${gameIds.join(',')}&stats=1`;
 
-  const response = await fetchFromBgg<BggGamesResult>(url, apiState, setApiState);
+  const response = await fetchFromBgg<BggGamesResult>(url, apiState, setApiState, 1, signal);
 
-  if (!response?.items?.item || !response.items.item.length) {
+  if (!signal?.aborted && (!response?.items?.item || !response.items.item.length)) {
     setApiState(prev => ({ ...prev, isNotFound: true }));
   }
 
   return response?.items?.item;
 }
 
-export const getBggCollection = async (username: string, apiState: ApiState, setApiState: SetApiState): Promise<BggCollection> => {
+export const getBggCollection = async (username: string, apiState: ApiState, setApiState: SetApiState, signal?: AbortSignal): Promise<BggCollection> => {
   const url = `https://boardgamegeek.com/xmlapi2/collection?username=${username}&stats=1`;
 
-  const response = await fetchFromBgg<BggCollectionResult>(url, apiState, setApiState);
+  const response = await fetchFromBgg<BggCollectionResult>(url, apiState, setApiState, 1, signal);
 
-  if (!response?.items?.item || !response.items.item.length) {
+  if (!signal?.aborted && (!response?.items?.item || !response.items.item.length)) {
     setApiState(prev => ({ ...prev, isNotFound: true }));
   }
 
   return response?.items ?? { item: [] };
 }
 
-export const getBggThread = async (threadId: number, apiState: ApiState, setApiState: SetApiState): Promise<BggThread> => {
+export const getBggThread = async (threadId: number, apiState: ApiState, setApiState: SetApiState, signal?: AbortSignal): Promise<BggThread> => {
   const url = `https://boardgamegeek.com/xmlapi2/thread?id=${threadId}`;
 
-  return (await fetchFromBgg<BggThreadResult>(url, apiState, setApiState)).thread;
+  return (await fetchFromBgg<BggThreadResult>(url, apiState, setApiState, 1, signal)).thread;
 }
 
-export const getBggGeekList = async (geekListId: number, apiState: ApiState, setApiState: SetApiState): Promise<BggGeekList> => {
+export const getBggGeekList = async (geekListId: number, apiState: ApiState, setApiState: SetApiState, signal?: AbortSignal): Promise<BggGeekList> => {
   const url = `https://boardgamegeek.com/xmlapi/geeklist/${geekListId}`;
 
-  return (await fetchFromBgg<BggGeekListResult>(url, apiState, setApiState)).geeklist;
+  return (await fetchFromBgg<BggGeekListResult>(url, apiState, setApiState, 1, signal)).geeklist;
 }
 
-const delay = (t: number): Promise<void> =>
-  new Promise(resolve => setTimeout(resolve, t));
+const isAbortError = (ex: unknown, signal?: AbortSignal): boolean =>
+  Boolean(
+    signal?.aborted ||
+    (ex instanceof DOMException && ex.name === "AbortError") ||
+    (ex instanceof Error && ex.name === "AbortError")
+  );
+
+const createAbortError = (): DOMException => new DOMException("Aborted", "AbortError");
+
+const delay = (t: number, signal?: AbortSignal): Promise<void> =>
+  new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(createAbortError());
+      return;
+    }
+
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(createAbortError());
+    };
+
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, t);
+
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 
 // Build Authorization header if a token is configured. Vite exposes env vars matching envPrefix (REACT_APP_ / VITE_).
 const getAuthHeaders = (): HeadersInit | undefined => {
@@ -65,7 +91,11 @@ const rewriteUrlForProxy = (originalUrl: string): { url: string; useProxy: boole
   return { url: originalUrl, useProxy: false };
 }
 
-const fetchFromBgg = async <T>(url: string, apiState: ApiState, setApiState: SetApiState, tries = 1): Promise<T> => {
+const fetchFromBgg = async <T>(url: string, apiState: ApiState, setApiState: SetApiState, tries = 1, signal?: AbortSignal): Promise<T> => {
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
+
   const maxRetries = 10;
 
   let errorHandled = false;
@@ -74,10 +104,17 @@ const fetchFromBgg = async <T>(url: string, apiState: ApiState, setApiState: Set
     const { url: finalUrl, useProxy } = rewriteUrlForProxy(url);
     // If using a proxy, do not send client-side Authorization; the proxy should attach it server-side.
     const headers = useProxy ? undefined : getAuthHeaders();
-    const response = await fetch(finalUrl, headers ? { headers } : undefined);
+    const fetchInit: RequestInit | undefined = (headers || signal)
+      ? { ...(headers ? { headers } : {}), ...(signal ? { signal } : {}) }
+      : undefined;
+    const response = await fetch(finalUrl, fetchInit);
 
     if (response.ok) {
       const responseText = await response.text();
+
+      if (signal?.aborted) {
+        throw createAbortError();
+      }
 
       if (responseText.toLowerCase().indexOf("error message") >= 0 && responseText.toLowerCase().indexOf("not found") >= 0) {
         setApiState(prev => ({
@@ -86,14 +123,14 @@ const fetchFromBgg = async <T>(url: string, apiState: ApiState, setApiState: Set
         }));
       }
 
-      if (responseText.indexOf("Please try again later for access.") >= 0) {
+      if (response.status === 202 || responseText.indexOf("Please try again later for access.") >= 0) {
         if (tries < maxRetries) {
           setApiState(prev => ({
             ...prev,
             isRequestPending: true,
           }));
-          await delay(2000 * (tries + 1));
-          return await fetchFromBgg(url, apiState, setApiState, tries + 1);
+          await delay(2000 * (tries + 1), signal);
+          return await fetchFromBgg(url, apiState, setApiState, tries + 1, signal);
         }
 
         errorHandled = true;
@@ -107,6 +144,10 @@ const fetchFromBgg = async <T>(url: string, apiState: ApiState, setApiState: Set
 
       const parser = new xml2js.Parser();
       return await parser.parseStringPromise(responseText);
+    }
+
+    if (signal?.aborted) {
+      throw createAbortError();
     }
 
     errorHandled = true;
@@ -128,6 +169,9 @@ const fetchFromBgg = async <T>(url: string, apiState: ApiState, setApiState: Set
     }
     throw new Error(response.statusText || `HTTP ${response.status}`);
   } catch (ex) {
+    if (isAbortError(ex, signal)) {
+      throw ex;
+    }
     if (!errorHandled) {
       setApiState(prev => {
         if (prev.isTooManyRetries || prev.errorMessage) {

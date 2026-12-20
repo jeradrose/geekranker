@@ -13,7 +13,7 @@ import { TextField, Button, IconButton, Tabs, Tab, FormControl, Select, MenuItem
 import { createTheme, ThemeProvider } from '@mui/material';
 
 import { Game, PlayerCountStats, UserStats } from './models';
-import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getNumberArrayQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, sortOptions, getSortLabel, DisplayMode, SortOptions, getUsernamesFromString, getGameIdsFromString, getIdFromString, updateRanks, getGameUserRating, getBggGameUrl, getGamePlayerCountStats, getIsMobileView, ApiState } from './Utilities';
+import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getNumberArrayQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, sortOptions, getSortLabel, DisplayMode, SortOptions, getUsernamesFromString, getGameIdsFromString, getIdFromString, updateRanks, getGameUserRating, getBggGameUrl, getGamePlayerCountStats, getIsMobileView, ApiState, CurrentlyLoading, SetApiState } from './Utilities';
 import GameRanker from './GameRanker';
 import { getRankings } from './GrApi';
 import logo from './images/logo.png';
@@ -441,13 +441,6 @@ function App() {
   const [page, setPage] = useState<number>(1);
   const [showTips, setShowTips] = useState<boolean>(false);
 
-  // Loading state
-  const [apiState, setApiState] = useState<ApiState>({});
-
-  // Snackbar states
-  const [openSnackbar, setOpenSnackbar] = useState<boolean>(false);
-  const [snackbarMessage, setSnackbarMessage] = useState<string>("");
-
   // Tab-scoped active inputs (only Advanced combines all sources)
   const activeUsernames = (tab === 'user' || tab === 'advanced') ? usernames : [];
   const activeGameIds = (tab === 'game' || tab === 'advanced') ? gameIds : [];
@@ -458,6 +451,25 @@ function App() {
   const activeIncludeOwned = (tab === 'user' || tab === 'advanced') ? includeOwned : false;
   const activeIncludeWishlisted = (tab === 'user' || tab === 'advanced') ? includeWishlisted : false;
   const activeIncludeRated = (tab === 'user' || tab === 'advanced') ? includeRated : false;
+
+  // Loading state (seed synchronously on initial URL load to avoid intro flash)
+  const [apiState, setApiState] = useState<ApiState>(() => {
+    let initialLoading: CurrentlyLoading | undefined;
+    if (activeUsernames.length) {
+      initialLoading = 'users';
+    } else if (activeThreadId) {
+      initialLoading = 'thread';
+    } else if (activeGeekListId) {
+      initialLoading = 'geeklist';
+    } else if (activeGameIds.length) {
+      initialLoading = 'games';
+    }
+    return initialLoading ? { currentlyLoading: initialLoading } : {};
+  });
+
+  // Snackbar states
+  const [openSnackbar, setOpenSnackbar] = useState<boolean>(false);
+  const [snackbarMessage, setSnackbarMessage] = useState<string>("");
 
   const queryValues: { [key in QueryParams]: SelectedTab | string | number | string[] | boolean | undefined } = {
     [QueryParams.SelectedTab]: tab,
@@ -761,23 +773,44 @@ function App() {
 
   const displayMode: DisplayMode = columnWidths + 35 > screenWidth && singleColumnView && getIsMobileView(screenWidth) ? "vertical" : "horizontal";
 
-  const getApiData = async () => {
+  const getApiData = async (signal?: AbortSignal) => {
+    const guardedSetApiState: SetApiState = (updater) => {
+      if (!signal?.aborted) {
+        setApiState(updater);
+      }
+    };
+
     setAllGames([]);
     setGeekListTitle("");
     setThreadTitle("");
 
     if (!activeUsernames.length && !activeGameIds.length && !activeThreadId && !activeGeekListId) {
+      guardedSetApiState(prev =>
+        prev.currentlyLoading
+          ? {
+              ...prev,
+              currentlyLoading: undefined,
+              currentItem: undefined,
+              maxItem: undefined,
+              isRequestPending: undefined,
+            }
+          : prev
+      );
       return;
     }
 
-    setApiState(prev => ({
+    guardedSetApiState(prev => ({
       ...prev,
       isTooManyRetries: undefined,
       errorMessage: undefined,
     }));
 
     try {
-      const rankings = await getRankings(activeUsernames, activeGameIds, activeThreadId, activeGeekListId, apiState, setApiState, activeIncludeOwned, activeIncludeRated, activeIncludeWishlisted);
+      const rankings = await getRankings(activeUsernames, activeGameIds, activeThreadId, activeGeekListId, apiState, guardedSetApiState, activeIncludeOwned, activeIncludeRated, activeIncludeWishlisted, signal);
+
+      if (signal?.aborted) {
+        return;
+      }
 
       updateAllCalculatedScores(rankings.games);
       updateAllRanks(rankings.games);
@@ -787,13 +820,15 @@ function App() {
     } catch {
       // Error state is captured in apiState by BggApi
     } finally {
-      setApiState(prev => ({
-        ...prev,
-        currentlyLoading: undefined,
-        currentItem: undefined,
-        maxItem: undefined,
-        isRequestPending: undefined,
-      }));
+      if (!signal?.aborted) {
+        setApiState(prev => ({
+          ...prev,
+          currentlyLoading: undefined,
+          currentItem: undefined,
+          maxItem: undefined,
+          isRequestPending: undefined,
+        }));
+      }
     }
   };
 
@@ -950,7 +985,11 @@ function App() {
   });
 
   useEffect(() => {
-    getApiData();
+    const controller = new AbortController();
+    getApiData(controller.signal);
+    return () => {
+      controller.abort();
+    };
   }, [tab, activeUsernamesKey, activeGameIdsKey, activeThreadId, activeGeekListId, activeIncludeOwned, activeIncludeWishlisted, activeIncludeRated]);
 
   const filteredGamesCount = getFilteredGames().length;
