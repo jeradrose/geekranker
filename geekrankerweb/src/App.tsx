@@ -16,6 +16,7 @@ import { Game, PlayerCountStats, UserStats } from './models';
 import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getNumberArrayQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, sortOptions, getSortLabel, DisplayMode, SortOptions, getUsernamesFromString, getGameIdsFromString, getIdFromString, updateRanks, getGameUserRating, getBggGameUrl, getGamePlayerCountStats, getIsMobileView, ApiState, CurrentlyLoading, SetApiState } from './Utilities';
 import GameRanker from './GameRanker';
 import { getRankings } from './GrApi';
+import { FilterOptions, GameIdFilter, getFilteredGames as filterGames } from './domain/filtering';
 import logo from './images/logo.png';
 import grMeeple from './images/gr-meeple.png';
 
@@ -371,8 +372,6 @@ const ErrorState = styled.div`
   margin: 15px;
 `;
 
-type GameIdFilter = "all" | "only-selected" | "hide-selected";
-
 function App() {
   const [usernamesInput, setUsernamesInput] = useState<string>(getQueryParam(QueryParams.Usernames) || "");
   const [gameIdsInput, setGameIdsInput] = useState<string>(getQueryParam(QueryParams.GameIds) || "");
@@ -584,29 +583,18 @@ function App() {
     window.history.replaceState({}, '', url);
   });
 
-  const getFilteredGames = (games: Game[] = allGames) => games.filter(g =>
-    (
-      (
-        (
-          (tab === 'advanced' || tab === 'user') &&
-          (
-            g.userStats.filter(us => (includeOwned && us.isOwned) || (includeWishlisted && us.isWishlisted) || (includeRated && us.rating)).length &&
-            ((includeBase && !g.isExpansion) || (includeExpansion && g.isExpansion))
-          )
-        ) ||
-        ((tab === 'advanced' || tab === 'thread') && g.threadSequence) ||
-        ((tab === 'advanced' || tab === 'geeklist') && g.geekListSequence) ||
-        (tab === 'advanced' && gameIds.indexOf(g.gameId) > -1 && gameIdFilter !== "hide-selected")
-      ) &&
-      (
-        (gameIdFilter === "all") ||
-        (tab === 'user') ||
-        (tab === 'thread') ||
-        (gameIdFilter === "hide-selected" && gameIds.indexOf(g.gameId) === -1) ||
-        (gameIdFilter === "only-selected" && gameIds.indexOf(g.gameId) > -1)
-      )
-    ) || (tab === 'game' && gameIds.indexOf(g.gameId) > -1)
-  );
+  const filterOptions: FilterOptions = {
+    tab,
+    includeOwned,
+    includeWishlisted,
+    includeRated,
+    includeBase,
+    includeExpansion,
+    gameIdFilter,
+    gameIds,
+  };
+
+  const getFilteredGames = (games: Game[] = allGames) => filterGames(games, filterOptions);
 
   const updateAllRanks = (games: Game[] = allGames) => {
     const filteredGames = getFilteredGames(games);
