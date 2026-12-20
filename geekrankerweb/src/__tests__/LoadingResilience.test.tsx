@@ -207,4 +207,22 @@ describe('Loading resilience', () => {
     expect(screen.queryByText(/welcome to geek ranker/i)).not.toBeInTheDocument();
     expect(consoleErrorSpy).toHaveBeenCalled();
   });
+
+  it('centers the spinner and anchors the loader inside a relative container during indeterminate loading', () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}));
+
+    setUrlSearch('u=alice');
+    render(<App />);
+
+    const meepleImg = screen.getByText(/loading users/i).querySelector('img');
+    expect(meepleImg).not.toBeNull();
+
+    const meepleWrapper = meepleImg!.parentElement!;
+    const loaderContainer = meepleWrapper.parentElement!;
+    const gameProgress = loaderContainer.parentElement!;
+
+    expect(getComputedStyle(gameProgress).justifyContent).toBe('center');
+    expect(getComputedStyle(loaderContainer).position).toBe('relative');
+    expect(getComputedStyle(meepleWrapper).position).toBe('absolute');
+  });
 });

@@ -296,9 +296,10 @@ const LoadingState = styled.div`
   margin: 15px;
 `;
 
-const GameProgress = styled.div`
+const GameProgress = styled.div<{ $hasProgress?: boolean }>`
   display: inline-flex;
   align-items: center;
+  justify-content: ${props => props.$hasProgress ? 'flex-start' : 'center'};
   width: 250px;
 `;
 
@@ -308,23 +309,31 @@ const GameProgressLoaderAnimation = keyframes`
 `;
 
 const GameProgressLoaderContainer = styled.div`
-  width: 30px;
-  height: 30px;
+  position: relative;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
   margin: 10px;
 `;
 
 const GameProgressMeeple = styled.div`
   position: absolute;
-  padding: 6px 8px;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 `;
 
 const GameProgressLoader = styled.div`
   position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
   border: 3px solid #eee;
   border-top: 3px solid #348CE9;
   border-radius: 50%;
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   animation: ${GameProgressLoaderAnimation} 1s linear infinite;
 `;
 
@@ -1286,28 +1295,31 @@ function App() {
             </ErrorState>
           </EmptyState>
         }
-        {apiState.currentlyLoading &&
-          <EmptyState style={{ width: screenWidth }}>
-            <LoadingState>
-              Loading {apiState.currentlyLoading === "geeklist" ? "GeekList" : apiState.currentlyLoading}...
-              <GameProgress>
-                <GameProgressLoaderContainer>
-                  <GameProgressLoader />
-                  <GameProgressMeeple>
-                    <img src={grMeeple} style={{ height: 16 }} />
-                  </GameProgressMeeple>
-                </GameProgressLoaderContainer>
-                {(apiState.maxItem || 0) > 1 &&
-                  <>
-                    <GameProgressBar style={{ width: (((apiState.currentItem || 0) / (apiState.maxItem || 1)) * 140) }} />
-                    <GameProgressScore>{(((apiState.currentItem || 0) / (apiState.maxItem || 1)) * 10).toFixed(2)}</GameProgressScore>
-                    <GameProgressRank>#{(apiState.maxItem || 1) - (apiState.currentItem || 0)}</GameProgressRank>
-                  </>
-                }
-              </GameProgress>
-            </LoadingState>
-          </EmptyState>
-        }
+        {apiState.currentlyLoading && (() => {
+          const hasProgress = (apiState.maxItem || 0) > 1;
+          return (
+            <EmptyState style={{ width: screenWidth }}>
+              <LoadingState>
+                Loading {apiState.currentlyLoading === "geeklist" ? "GeekList" : apiState.currentlyLoading}...
+                <GameProgress $hasProgress={hasProgress}>
+                  <GameProgressLoaderContainer>
+                    <GameProgressLoader />
+                    <GameProgressMeeple>
+                      <img src={grMeeple} style={{ height: 16 }} />
+                    </GameProgressMeeple>
+                  </GameProgressLoaderContainer>
+                  {hasProgress &&
+                    <>
+                      <GameProgressBar style={{ width: (((apiState.currentItem || 0) / (apiState.maxItem || 1)) * 140) }} />
+                      <GameProgressScore>{(((apiState.currentItem || 0) / (apiState.maxItem || 1)) * 10).toFixed(2)}</GameProgressScore>
+                      <GameProgressRank>#{(apiState.maxItem || 1) - (apiState.currentItem || 0)}</GameProgressRank>
+                    </>
+                  }
+                </GameProgress>
+              </LoadingState>
+            </EmptyState>
+          );
+        })()}
         {getSortedGames().length === 0 && !apiState.currentlyLoading && !apiState.isTooManyRetries && !apiState.errorMessage &&
           <EmptyState style={{ width: screenWidth }}>
             {tab === 'user' &&
