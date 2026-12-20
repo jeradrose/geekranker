@@ -12,11 +12,12 @@ import SettingsIcon from '@mui/icons-material/Settings';
 import { TextField, Button, IconButton, Tabs, Tab, FormControl, Select, MenuItem, Drawer, Slider, InputLabel, FormControlLabel, Switch, RadioGroup, Radio, Tooltip, Snackbar } from '@mui/material';
 import { createTheme, ThemeProvider } from '@mui/material';
 
-import { Game, PlayerCountStats, UserStats } from './models';
-import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getNumberArrayQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, sortOptions, getSortLabel, DisplayMode, SortOptions, getUsernamesFromString, getGameIdsFromString, getIdFromString, updateRanks, getGameUserRating, getBggGameUrl, getGamePlayerCountStats, getIsMobileView, ApiState, CurrentlyLoading, SetApiState } from './Utilities';
+import { Game } from './models';
+import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getNumberArrayQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, sortOptions, getSortLabel, DisplayMode, SortOptions, getUsernamesFromString, getGameIdsFromString, getIdFromString, getGameUserRating, getBggGameUrl, getGamePlayerCountStats, getIsMobileView, ApiState, CurrentlyLoading, SetApiState } from './Utilities';
 import GameRanker from './GameRanker';
 import { getRankings } from './GrApi';
 import { FilterOptions, GameIdFilter, getFilteredGames as filterGames } from './domain/filtering';
+import { ScoringOptions, getAvgUserRatings as computeAvgUserRatings, updateAllCalculatedScores as applyCalculatedScores, updateAllRanks as applyRanks } from './domain/scoring';
 import logo from './images/logo.png';
 import grMeeple from './images/gr-meeple.png';
 
@@ -594,96 +595,24 @@ function App() {
     gameIds,
   };
 
-  const getFilteredGames = (games: Game[] = allGames) => filterGames(games, filterOptions);
-
-  const updateAllRanks = (games: Game[] = allGames) => {
-    const filteredGames = getFilteredGames(games);
-
-    activeUsernames.map(u => {
-      const userStatsList = filteredGames
-        .map(g => g.userStats.find(s => s.username === u))
-        .filter(s => s)
-        .map(s => s as UserStats);
-
-      updateRanks(userStatsList, (s) => s.rating, (s) => s.gameId, (s, r) => s.rank = r);
-    })
-
-    updateRanks(filteredGames, (g) => g.avgPlayerRating, (g) => g.gameId, (g, r) => g.avgPlayerRatingRank = r as number);
-    updateRanks(filteredGames, (g) => g.avgWeight, (g) => g.gameId, (g, r) => g.avgWeightRank = r as number);
-    updateRanks(filteredGames, (g) => g.geekRating, (g) => g.gameId, (g, r) => g.geekRatingRank = r as number);
-    updateRanks(filteredGames, (g) => g.avgUserRating, (g) => g.gameId, (g, r) => g.avgUserRatingRank = r as number);
-
-    updateRanks(filteredGames, (g) => g.grIndex, (g) => g.gameId, (g, r) => g.grIndexRank = r as number);
-
-    const playerCounts = [...new Set(filteredGames.flatMap(g => g.playerCountStats.map(s => s.playerCount)))]
-      .sort((a, b) => a - b);
-
-    playerCounts.map(c => {
-      const playerCountGames = filteredGames
-        .filter(g => g.playerCountStats.find(s => s.playerCount === c));
-
-      updateRanks(
-        playerCountGames,
-        (g) => g.playerCountStats.find(s => s.playerCount === c)?.score || 0,
-        (g) => g.gameId,
-        (g, r) => (g.playerCountStats.find(s => s.playerCount === c) as PlayerCountStats).rank = r as number
-      );
-    });
+  const scoringOptions: ScoringOptions = {
+    activeUsernames,
+    scoreUserRating,
+    scorePlayerRating,
+    scoreGeekRating,
+    scoreIdealYear,
+    idealYear,
+    scorePlayerCount,
+    playerCountRange,
+    scoreIdealWeight,
+    idealWeight,
+    scoreIdealTime,
+    idealTime,
   };
 
-  const getGrIndex = (game: Game): number => {
-    let score = 1
+  const getFilteredGames = (games: Game[] = allGames) => filterGames(games, filterOptions);
 
-    if (scoreUserRating && activeUsernames.length) {
-      const userRatings = activeUsernames
-        .filter(u => game.userStats.find(us => us.username === u && us.rating))
-        .map(username => getGameUserRating(username, game) || 0);
-
-      if (userRatings.length) {
-        const avgUserRating = userRatings.reduce((a, b) => a + b) / userRatings.length;
-
-        score *= avgUserRating / 10;
-      } else {
-        score *= 0;
-      }
-    }
-
-    if (scorePlayerRating) {
-      score *= game.avgPlayerRating / 10;
-    }
-
-    if (scoreGeekRating) {
-      score *= game.geekRating / 10;
-    }
-
-    if (scoreIdealYear) {
-      score *= 1 / (1 + ((Math.abs(idealYear - game.yearPublished)) * 0.05));
-    }
-
-    if (scorePlayerCount) {
-      const playerCountStats = game.playerCountStats.filter(s => s.playerCount >= playerCountRange[0] && s.playerCount <= playerCountRange[1]);
-
-      if (!playerCountStats.length) {
-        return 0;
-      }
-
-      score *= (playerCountStats.map(s => s.score).reduce((a, b) => a + b) / (playerCountRange[1] - playerCountRange[0] + 1)) / 10;
-    }
-
-    if (scoreIdealWeight) {
-      score *= (5 - Math.abs(game.avgWeight - idealWeight)) / 5;
-    }
-
-    if (scoreIdealTime) {
-      if (idealTime < game.maxPlayTime) {
-        score *= idealTime / game.maxPlayTime;
-      } else {
-        score *= game.maxPlayTime / idealTime;
-      }
-    }
-
-    return 10 * score;
-  }
+  const updateAllRanks = (games: Game[] = allGames) => applyRanks(games, filterOptions, activeUsernames);
 
   const getGamesSortedByPlayerCount = (playerCount: number): Game[] => {
     return getFilteredGames().sort((a, b) => {
@@ -700,12 +629,7 @@ function App() {
   const getGamesSortedByUserRatings = (username: string): Game[] =>
     getFilteredGames().sort((a, b) => (getGameUserRating(username, b) || 0) - (getGameUserRating(username, a) || 0));
 
-  const getAvgUserRatings = (game: Game): number | undefined => {
-    const ratings = activeUsernames
-      .filter(u => game.userStats.find(us => us.username === u && us.rating))
-      .map(u => getGameUserRating(u, game) || 0);
-    return ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : undefined;
-  }
+  const getAvgUserRatings = (game: Game): number | undefined => computeAvgUserRatings(game, activeUsernames);
 
   const getSortedGames = () =>
     (sort === 'game') ? getFilteredGames().sort((a, b) => a.name.localeCompare(b.name)) :
@@ -841,12 +765,7 @@ function App() {
     }
   };
 
-  const updateAllCalculatedScores = (games: Game[] = allGames) => {
-    games.map(g => {
-      g.grIndex = getGrIndex(g);
-      g.avgUserRating = getAvgUserRatings(g);
-    });
-  }
+  const updateAllCalculatedScores = (games: Game[] = allGames) => applyCalculatedScores(games, scoringOptions);
 
   const getPlayerCountArray = () => Array.from({ length: playerCountRange[1] - playerCountRange[0] + 1 }, (v, k) => k + playerCountRange[0]);
 
