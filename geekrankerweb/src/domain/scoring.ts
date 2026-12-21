@@ -40,7 +40,7 @@ export const getGrIndex = (game: Game, options: ScoringOptions): number => {
     idealTime,
   } = options;
 
-  let score = 1;
+  const factors: number[] = [];
 
   if (scoreUserRating && activeUsernames.length) {
     const userRatings = activeUsernames
@@ -50,47 +50,49 @@ export const getGrIndex = (game: Game, options: ScoringOptions): number => {
     if (userRatings.length) {
       const avgUserRating = userRatings.reduce((a, b) => a + b) / userRatings.length;
 
-      score *= avgUserRating / 10;
+      factors.push(avgUserRating / 10);
     } else {
-      score *= 0;
+      factors.push(0);
     }
   }
 
   if (scorePlayerRating) {
-    score *= game.avgPlayerRating / 10;
+    factors.push(game.avgPlayerRating / 10);
   }
 
   if (scoreGeekRating) {
-    score *= game.geekRating / 10;
+    factors.push(game.geekRating / 10);
   }
 
   if (scoreIdealYear) {
-    score *= 1 / (1 + ((Math.abs(idealYear - game.yearPublished)) * 0.05));
+    factors.push(1 / (1 + ((Math.abs(idealYear - game.yearPublished)) * 0.05)));
   }
 
   if (scorePlayerCount) {
     const playerCountStats = game.playerCountStats.filter(s => s.playerCount >= playerCountRange[0] && s.playerCount <= playerCountRange[1]);
 
     if (!playerCountStats.length) {
-      return 0;
+      factors.push(0);
+    } else {
+      factors.push((playerCountStats.map(s => s.score).reduce((a, b) => a + b) / (playerCountRange[1] - playerCountRange[0] + 1)) / 10);
     }
-
-    score *= (playerCountStats.map(s => s.score).reduce((a, b) => a + b) / (playerCountRange[1] - playerCountRange[0] + 1)) / 10;
   }
 
   if (scoreIdealWeight) {
-    score *= (5 - Math.abs(game.avgWeight - idealWeight)) / 5;
+    factors.push(Math.max(0, (5 - Math.abs(game.avgWeight - idealWeight)) / 5));
   }
 
   if (scoreIdealTime) {
-    if (idealTime < game.maxPlayTime) {
-      score *= idealTime / game.maxPlayTime;
+    if (idealTime <= 0) {
+      factors.push(0);
+    } else if (idealTime < game.maxPlayTime) {
+      factors.push(idealTime / game.maxPlayTime);
     } else {
-      score *= game.maxPlayTime / idealTime;
+      factors.push(game.maxPlayTime / idealTime);
     }
   }
 
-  return 10 * score;
+  return factors.length ? 10 * (factors.reduce((a, b) => a + b, 0) / factors.length) : 0;
 };
 
 export const updateAllCalculatedScores = (games: Game[], options: ScoringOptions): void => {
