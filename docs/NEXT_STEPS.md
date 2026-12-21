@@ -43,13 +43,13 @@ To balance autonomous execution with easy commit-by-commit review, this repo fol
 
 ---
 
-## Phase 1: Baseline Test Suite + CI (Cover All Existing Functionality)
+## Phase 1: Baseline Test Suite + CI (Completed)
 
-Build a fast, deterministic **Vitest + React Testing Library** suite covering everything Geek Ranker currently does. All tests in this phase should **pass** against the current behavior (establishing our safety net).
+Build a fast, deterministic **Vitest + React Testing Library** suite covering everything Geek Ranker currently does. All tests in this phase **pass** against the baseline behavior (establishing our safety net).
 
-### Proposed Test Layout (`geekrankerweb/src/__tests__/`)
+### Test Layout (`geekrankerweb/src/__tests__/`)
 
-1. **`fixtures/bggXml.ts`**
+1. [x] **`fixtures/bggXml.ts`**
    - Reusable XML builders for:
      - `thing` responses (base games, expansions, multi-player polls, missing/0-vote polls, `maxplaytime="0"`, `averageweight="0"`, titles with quotes/commas).
      - `collection` responses (owned, wishlisted, rated, unrated `N/A`, `wanttoplay`, multi-user collections, empty collection, `<errors><error><message>Invalid username specified</message></error></errors>`).
@@ -57,30 +57,30 @@ Build a fast, deterministic **Vitest + React Testing Library** suite covering ev
      - `geeklist` responses (boardgames + non-boardgame items to ignore, empty GeekList).
      - HTTP `202` `"Please try again later for access."` queued response.
 
-2. **`Utilities.test.ts`** — Pure utility coverage
+2. [x] **`Utilities.test.ts`** — Pure utility coverage
    - `getUsernamesFromString` (single, multiple, spaces, quoted usernames with spaces, punctuation separators, empty/null).
    - `getGameIdsFromString` & `getIdFromString` (spaces, commas, URLs, non-numeric noise, empty).
    - Query param getters (`getQueryParam`, `getStringQueryParam`, `getNumberQueryParam`, `getNumberArrayQueryParam`, `getBoolQueryParam` with `1/0/true/false/no/default`).
    - `updateRanks`, `getGameUserRating`, `getGamePlayerCountStats`, `getBggGameUrl`, `getSortLabel`, `getIsMobileView`, `getShowCondensedFooter`.
 
-3. **`BggApi.test.ts`** — API client & auth/proxy coverage
+3. [x] **`BggApi.test.ts`** — API client & auth/proxy coverage
    - Request URL formation for `thing`, `collection`, `thread`, `geeklist`.
    - `REACT_APP_BGG_TOKEN` attaches `Authorization: Bearer <token>` when calling BGG directly.
    - `REACT_APP_BGG_PROXY_URL` rewrites URL to `?url=...` (or `&url=...`) and omits client-side `Authorization` header.
    - Retries on `"Please try again later for access."` (using `vi.useFakeTimers()` so tests run in milliseconds).
 
-4. **`GrApi.test.ts`** — Aggregation, XML-to-model mapping, and caching
+4. [x] **`GrApi.test.ts`** — Aggregation, XML-to-model mapping, and caching
    - `getRankings` merging games from usernames, game IDs, thread links, and GeekList items (deduping IDs, preserving `threadSequence` and `geekListSequence`).
    - `bggGameToGrGame` player count score calculation (`Best = 1.0`, `Recommended = 0.75`, `Not Recommended = 0.0`, filtering out `>= 90%` Not Recommended or 0 votes).
    - `bggCollectionToUserStats` mapping `own`, `wishlist`, numeric rating vs `"N/A"`.
    - `localStorage` caching: cache hit avoids network call; cache miss fetches in batches of 20 and writes `game-<id>`, `user-<name>`, and `game-expirations`.
 
-5. **`GameRanker.test.tsx`** — Presentation, bars, sorting headers, pagination, responsive modes
+5. [x] **`GameRanker.test.tsx`** — Presentation, bars, sorting headers, pagination, responsive modes
    - Horizontal table mode: column headers, sorting click callbacks, GR Index orange/inactive meeple toggles, rank `#N` display, playtime `min - max` vs single value, `BarPlus` indicator for `> 240` min.
    - Vertical (mobile single-column) mode rendering.
    - Pagination slicing (`startGame - endGame (of N)`) and per-page selector.
 
-6. **`App.integration.test.tsx`** — End-to-end UI workflows (with mocked BGG fetch)
+6. [x] **`App.integration.test.tsx`** — End-to-end UI workflows (with mocked BGG fetch)
    - Initial empty state & intro cards for all 5 tabs (`By Username`, `By Thread`, `By GeekList`, `By Game ID`, `Advanced`) + tips toggle.
    - Loading a single user, multiple users, a GeekList, a Thread, and Game IDs (both via UI input and via URL query params on mount).
    - Filtering: Owned / Wishlisted / Rated, Base Games / Expansions, `GameIdFilter` (`all` / `only-selected` / `hide-selected`).
@@ -88,14 +88,14 @@ Build a fast, deterministic **Vitest + React Testing Library** suite covering ev
    - Sorting by Game, GR Index, Average Rating, Geek Rating, Player Count, Weight, Time, Year, Thread #, GeekList #.
    - URL synchronization (`history.replaceState`) on state changes, and `[thing]` / Link / CSV export triggers.
 
-7. **GitHub Actions CI (`TECH-07`)**
-   - Add `.github/workflows/ci.yml` running `npm ci`, `tsc --noEmit`, `npm test -- --run`, and `npm run build` on every push and PR (keeping GitHub Pages deploys manual via `npm run deploy` for now).
+7. [x] **GitHub Actions CI (`TECH-07`)**
+   - Added `.github/workflows/ci.yml` running `npm ci`, `tsc --noEmit`, `npm test -- --run`, and `npm run build` on every push and PR (keeping GitHub Pages deploys manual via `npm run deploy` for now).
 
-**Exit Criteria for Phase 1:** `npm test -- --run` (or `npx vitest run`) passes in ~1–2 seconds covering all core flows, and the GitHub Actions CI workflow is green.
+**Exit Criteria for Phase 1:** Met — baseline suite and GitHub Actions CI are green.
 
 ---
 
-## Phase 2: Failing Regression Tests & Fixes for P0 & P1 Bugs (Option A: Red → Pause → Green)
+## Phase 2: Failing Regression Tests & Fixes for P0 & P1 Bugs (Completed — Option A: Red → Pause → Green)
 
 Each bug-fix batch follows **Option A**:
 1. Add one standalone commit containing all failing regression tests for the batch (e.g., `src/__tests__/BugRegressions.test.tsx` or colocated tests) and verify every new test fails for the right reason.
@@ -127,34 +127,33 @@ Each bug-fix batch follows **Option A**:
 | **BUG-14** | Mock HTTP 401, HTTP 500, and network error from `fetch`. Assert distinct, accurate error messages (not `"too many requests"`) and verify retry stops immediately at `maxRetries` without an extra fetch. | Return/throw immediately on `tries >= maxRetries` and track structured error types (`rateLimit`, `unauthorized`, `notFound`, `network`). |
 | **BUG-15** | Update `usernames` state (including usernames with spaces). Assert `gameIdsInput` is untouched and `usernamesInput` stays properly formatted. | Fix `setGameIdsInput` typo to `setUsernamesInput` (preserving quotes around usernames with spaces). |
 
-*(Quick P2/P3 bug sweep can follow right behind Batch B: `BUG-16` through `BUG-30`, especially `target="_blank"`, `www.` paste regex, `30 - 0` playtime display, hyphenated usernames, missing `useEffect` deps, and intro card typos.)*
+*(Additional loading resilience fixes shipped alongside Batch B: `BUG-18` `AbortSignal` cancellation for superseded/StrictMode loads, safe `localStorage` JSON parsing + shape validation, and centered indeterminate loading spinner. Quick P2/P3 bug sweep can follow in Phase 4: `BUG-17`, `BUG-19`–`BUG-30`, especially `target="_blank"`, `www.` paste regex, `30 - 0` playtime display, hyphenated usernames, missing `useEffect` deps, and intro card typos.)*
 
 ---
 
-## Phase 3: High-Impact Feature & UX Release (P0 / P1 Features)
+## Phase 3: High-Impact Feature & UX Release (Completed — `TECH-02` Pending Deploy)
 
-Once the test suite is green and bugs are cleared, ship the highest-leverage improvements for returning BGG users:
+Shipped the highest-leverage architecture, scoring, filtering, and loading UX improvements:
 
-1. **Extract pure domain modules (`TECH-03`)**
-   - Split `App.tsx` (1,504 lines) into focused modules before adding new features:
+1. [x] **Extract pure domain modules (`TECH-03`)**
+   - Split `App.tsx` (1,629 → 957 lines) into focused modules:
      - `src/domain/scoring.ts` (GR Index, player count score, weight/time/year scoring)
      - `src/domain/filtering.ts` & `src/domain/sorting.ts`
      - `src/domain/csv.ts`
-     - `src/hooks/useUrlState.ts`
      - `src/components/SettingsDrawer.tsx`, `src/components/IntroCards.tsx`, `src/components/LoadingOverlay.tsx`
-2. **Fix out-of-the-box GR Index UX (`FEAT-01` + `FEAT-02`)**
-   - **Auto-exclude unrated user ratings (`FEAT-01`):** Detect when loaded user(s) have rated 0% (or very few) games and auto-disable `scoreUserRating` (with a subtle banner/tooltip so users know why), eliminating the blank GR Index screen seen in live QA.
-   - **Average GR Index scores (`FEAT-02`):** Switch GR Index aggregation from product (`score *= ...`) to arithmetic mean (with clear unit tests and optional legacy toggle if desired).
-3. **Remember username(s) (`FEAT-03`)**
-   - Persist last used username(s) in `localStorage` and auto-populate on return visits (when no URL query param overrides it).
-4. **Community crowd-pleasers & loading UX (`FEAT-04`, `FEAT-05`, `UX-01`, `UX-02`, `UX-09`)**
-   - **Want to Play & Collection Status columns (`FEAT-04`)** — pull `wanttoplay`, `own`, `wishlist`, `numplays` directly from existing BGG collection XML (zero extra API calls!).
-   - **Intersect vs. Union toggle (`FEAT-05`)** — let users cross-reference GeekLists/Threads with their owned collection.
-   - **Ascending/Descending sort toggle (`UX-02`)** and clearer **Player Count scoring controls (`UX-01`)**.
-   - **Better large-list progress UX & cancel button (`UX-09`)** — clear phase/retry status, remaining batch estimate, and `AbortController` cancel support.
-5. **Secure BGG Auth Proxy (`TECH-02`)**
-   - Deploy a tiny Cloudflare Worker (~50 lines, free tier: 100k req/day) holding the BGG Bearer token as an encrypted secret, adding CORS headers + short edge caching (`Cache-Control`), and point `REACT_APP_BGG_PROXY_URL` to it so the token is no longer exposed in the static GitHub Pages bundle.
-   - **Live browser QA pass:** Re-run browser QA across desktop and mobile viewports to verify every fix and new feature end-to-end.
+2. [x] **Fix out-of-the-box GR Index UX (`FEAT-01` + `FEAT-02`)**
+   - **Auto-exclude unrated user ratings (`FEAT-01`):** Detects when `<10%` of loaded games are rated and auto-hides/excludes User Rating (with snackbar notice and `sur`/`scur` overrides).
+   - **Average GR Index scores (`FEAT-02`):** Switched GR Index aggregation from product (`score *= ...`) to arithmetic mean (`Scoring.test.ts`).
+3. [x] **Remember username(s) (`FEAT-03`)**
+   - Persists last loaded username(s) in `localStorage` (`savedUsernames`) and pre-populates the input on return visits **without auto-loading**. Preserved across `Clear Cache`.
+4. [x] **Community crowd-pleasers & loading UX (`FEAT-04`, `FEAT-05`, `UX-01`, `UX-02`, `UX-09`)**
+   - **Want to Play & Collection Status columns (`FEAT-04`)** — compact `Status` badge & `Plays` columns plus separate filters for all payload statuses (`Owned`, `Want to Play`, `Wishlisted`, `Rated`, `Want to Buy`, `Preordered`, `For Trade`, `Want in Trade`, `Prev. Owned`). Also resolved `BUG-16`.
+   - **Match ANY / Match ALL intersection mode (`FEAT-05`)** — combined single `List Matching` setting supporting both multi-user and cross-source intersection, plus empty-filter card.
+   - **Ascending/Descending sort toggle (`UX-02`)** (`sd` query param) and **clickable `1p`–`10p` player-count chips & independent header meeple toggles (`UX-01`)** (`scpcs` query param, legacy `pc=2+4` compatible).
+   - **Better large-list progress UX & cancel button (`UX-09`)** — `"Queued at BGG — waiting for response (attempt X/10)..."` status subtitle and `AbortController` cancel button.
+5. [x] **Secure BGG Auth Proxy (`TECH-02`) — *code complete; deploy pending user `wrangler` run***
+   - Added Cloudflare Worker in `bgg-proxy/` (`src/index.ts`, `wrangler.toml`, `README.md`), `geekrankerweb/.env.example`, and 15 Vitest unit tests (`BggProxyWorker.test.ts`). Deploy with `wrangler login`, `wrangler secret put BGG_TOKEN`, and `wrangler deploy`, then point `REACT_APP_BGG_PROXY_URL` to the Worker URL.
+   - **Live browser QA pass:** Desktop (`1280×900`) and mobile (`375×812`) pass executed against `http://localhost:3000/`.
 
 ---
 
@@ -180,4 +179,4 @@ Once the test suite is green and bugs are cleared, ship the highest-leverage imp
 
 ## Recommended Immediate Next Action
 
-Once you've reviewed and pruned [`docs/BACKLOG.md`](./BACKLOG.md), say the word and we can kick off **Phase 0 + Phase 1** right away (cleaning up `App.test.tsx`, adding BGG XML fixtures, and building the full passing baseline test suite, followed immediately by the failing regression tests for Phase 2!).
+After deploying the `bgg-proxy` Cloudflare Worker (`TECH-02`) and merging `feat/bgg-proxy-worker`, move into **Phase 4** (`TECH-06B` `xml2js` → `DOMParser`, `UX-13` show all/advanced settings toggle, `UX-10` game detail drawer, `FEAT-06`–`FEAT-12`, and the remaining P2/P3 bug sweep).
