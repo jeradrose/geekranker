@@ -1,5 +1,5 @@
 import { Game, UserStats } from "../models";
-import { SelectedTab } from "../Utilities";
+import { ListMatchMode, SelectedTab } from "../Utilities";
 
 export type GameIdFilter = "all" | "only-selected" | "hide-selected";
 
@@ -18,6 +18,11 @@ export interface FilterOptions {
   includeExpansion: boolean;
   gameIdFilter: GameIdFilter;
   gameIds: number[];
+  listMatchMode?: ListMatchMode;
+  activeUsernames?: string[];
+  hasThread?: boolean;
+  hasGeekList?: boolean;
+  hasGameIds?: boolean;
 }
 
 export const matchesUserStatusFilters = (us: UserStats, options: FilterOptions): boolean =>
@@ -40,7 +45,53 @@ export const getFilteredGames = (games: Game[], options: FilterOptions): Game[] 
     includeExpansion,
     gameIdFilter,
     gameIds,
+    listMatchMode = "any",
+    activeUsernames = [],
+    hasThread = false,
+    hasGeekList = false,
+    hasGameIds = false,
   } = options;
+
+  if (listMatchMode === "all") {
+    return games.filter(g => {
+      const checks: boolean[] = [];
+
+      if ((tab === 'user' || tab === 'advanced') && activeUsernames.length > 0) {
+        const typeMatches = (includeBase && !g.isExpansion) || (includeExpansion && g.isExpansion);
+        const allUsersMatch = activeUsernames.every(username =>
+          g.userStats.some(us => us.username === username && matchesUserStatusFilters(us, options))
+        );
+        checks.push(Boolean(typeMatches && allUsersMatch));
+      }
+
+      if ((tab === 'thread' || tab === 'advanced') && hasThread) {
+        checks.push(Boolean(g.threadSequence));
+      }
+
+      if ((tab === 'geeklist' || tab === 'advanced') && hasGeekList) {
+        checks.push(Boolean(g.geekListSequence));
+      }
+
+      if (tab === 'advanced' && hasGameIds && gameIdFilter !== "hide-selected") {
+        checks.push(gameIds.includes(g.gameId));
+      }
+
+      if (tab === 'game') {
+        checks.push(gameIds.includes(g.gameId));
+      }
+
+      const matchesSources = checks.length > 0 && checks.every(Boolean);
+      const matchesGameIdFilter =
+        gameIdFilter === "all" ||
+        tab === 'user' ||
+        tab === 'thread' ||
+        tab === 'game' ||
+        (gameIdFilter === "hide-selected" && gameIds.indexOf(g.gameId) === -1) ||
+        (gameIdFilter === "only-selected" && gameIds.indexOf(g.gameId) > -1);
+
+      return matchesSources && matchesGameIdFilter;
+    });
+  }
 
   return games.filter(g =>
     (

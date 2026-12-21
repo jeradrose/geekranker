@@ -11,14 +11,14 @@ import { TextField, Button, IconButton, Tabs, Tab, FormControl, Select, MenuItem
 import { createTheme, ThemeProvider } from '@mui/material';
 
 import { Game } from './models';
-import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getNumberArrayQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, DisplayMode, SortDirection, getDefaultSortDirection, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState } from './Utilities';
+import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getNumberArrayQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, DisplayMode, ListMatchMode, SortDirection, getDefaultSortDirection, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState } from './Utilities';
 import GameRanker from './GameRanker';
 import { getRankings } from './GrApi';
 import { FilterOptions, GameIdFilter, getFilteredGames as filterGames } from './domain/filtering';
 import { ScoringOptions, getRatedGameStats, updateAllCalculatedScores as applyCalculatedScores, updateAllRanks as applyRanks } from './domain/scoring';
 import { getSortedGames as sortGames } from './domain/sorting';
 import { downloadCsvFile, getCsvFromGames } from './domain/csv';
-import LoadingOverlay from './components/LoadingOverlay';
+import LoadingOverlay, { EmptyState } from './components/LoadingOverlay';
 import IntroCards from './components/IntroCards';
 import SettingsDrawer from './components/SettingsDrawer';
 import logo from './images/logo.png';
@@ -225,6 +225,7 @@ function App() {
   const [includeForTrade, setIncludeForTrade] = useState<boolean>(getBoolQueryParam(QueryParams.IncludeForTrade));
   const [includePreordered, setIncludePreordered] = useState<boolean>(getBoolQueryParam(QueryParams.IncludePreordered));
   const [includePrevOwned, setIncludePrevOwned] = useState<boolean>(getBoolQueryParam(QueryParams.IncludePrevOwned));
+  const [listMatchMode, setListMatchMode] = useState<ListMatchMode>(getTypedStringQueryParam<ListMatchMode>(QueryParams.ListMatchMode));
   const [includeBase, setIncludeBase] = useState<boolean>(getBoolQueryParam(QueryParams.IncludeBase));
   const [includeExpansion, setIncludeExpansion] = useState<boolean>(getBoolQueryParam(QueryParams.IncludeExpansion));
   const [gameIdFilter, setGameIdFilter] = useState<GameIdFilter>(getTypedStringQueryParam<GameIdFilter>(QueryParams.GameIdFilter));
@@ -332,6 +333,7 @@ function App() {
     [QueryParams.IncludeForTrade]: includeForTrade,
     [QueryParams.IncludePreordered]: includePreordered,
     [QueryParams.IncludePrevOwned]: includePrevOwned,
+    [QueryParams.ListMatchMode]: listMatchMode,
     [QueryParams.IncludeBase]: includeBase,
     [QueryParams.IncludeExpansion]: includeExpansion,
     [QueryParams.GameIdFilter]: gameIdFilter,
@@ -384,6 +386,7 @@ function App() {
       case QueryParams.IncludeForTrade: return tab === 'user';
       case QueryParams.IncludePreordered: return tab === 'user';
       case QueryParams.IncludePrevOwned: return tab === 'user';
+      case QueryParams.ListMatchMode: return tab === 'user';
       case QueryParams.IncludeBase: return tab === 'user';
       case QueryParams.IncludeExpansion: return tab === 'user';
       case QueryParams.GameIdFilter: return tab === 'game';
@@ -438,6 +441,11 @@ function App() {
     includeExpansion,
     gameIdFilter,
     gameIds,
+    listMatchMode,
+    activeUsernames,
+    hasThread: Boolean(activeThreadId),
+    hasGeekList: Boolean(activeGeekListId),
+    hasGameIds: activeGameIds.length > 0,
   };
 
   const scoringOptions: ScoringOptions = {
@@ -718,7 +726,7 @@ function App() {
 
   useMemo(() => {
     updateAllRanks();
-  }, [tab, includeOwned, includeWishlisted, includeRated, includeWantToPlay, includeWantToBuy, includeWantInTrade, includeForTrade, includePreordered, includePrevOwned, includeBase, includeExpansion, gameIdFilter])
+  }, [tab, includeOwned, includeWishlisted, includeRated, includeWantToPlay, includeWantToBuy, includeWantInTrade, includeForTrade, includePreordered, includePrevOwned, includeBase, includeExpansion, gameIdFilter, listMatchMode])
 
   const prevUsernamesRef = useRef<string[]>(usernames);
   useEffect(() => {
@@ -1039,15 +1047,31 @@ function App() {
           setPage={setPage}
         />
         <LoadingOverlay apiState={apiState} screenWidth={screenWidth} onCancel={cancelLoading} />
-        {getSortedGames().length === 0 && !apiState.currentlyLoading && !apiState.isTooManyRetries && !apiState.errorMessage &&
-          <IntroCards
-            tab={tab}
-            screenWidth={screenWidth}
-            showTips={showTips}
-            setShowTips={setShowTips}
-            onCopyThingLinks={() => copyThingLinkListToClipboard()}
-          />
-        }
+        {getSortedGames().length === 0 && !apiState.currentlyLoading && !apiState.isTooManyRetries && !apiState.errorMessage && (
+          allGames.length > 0 ? (
+            <EmptyState style={{ width: screenWidth }}>
+              <div style={{
+                margin: 15,
+                padding: 15,
+                maxWidth: 500,
+                borderRadius: 20,
+                backgroundColor: '#fcfcfc',
+                border: '3px solid #348CE9',
+                textAlign: 'center',
+              }}>
+                No games match your current filters. Adjust Filters in Settings to see more games.
+              </div>
+            </EmptyState>
+          ) : (
+            <IntroCards
+              tab={tab}
+              screenWidth={screenWidth}
+              showTips={showTips}
+              setShowTips={setShowTips}
+              onCopyThingLinks={() => copyThingLinkListToClipboard()}
+            />
+          )
+        )}
       </ThemeProvider>
       <Snackbar
         message={snackbarMessage}
@@ -1116,6 +1140,8 @@ function App() {
         setIncludePreordered={setIncludePreordered}
         includePrevOwned={includePrevOwned}
         setIncludePrevOwned={setIncludePrevOwned}
+        listMatchMode={listMatchMode}
+        onListMatchModeChange={setListMatchMode}
         includeBase={includeBase}
         setIncludeBase={setIncludeBase}
         includeExpansion={includeExpansion}

@@ -17,6 +17,7 @@ import {
 } from "@mui/material";
 import {
   DisplayMode,
+  ListMatchMode,
   SelectedTab,
   SortOptions,
   getIsMobileView,
@@ -163,6 +164,8 @@ export interface SettingsDrawerProps {
   setIncludePreordered?: React.Dispatch<React.SetStateAction<boolean>>;
   includePrevOwned?: boolean;
   setIncludePrevOwned?: React.Dispatch<React.SetStateAction<boolean>>;
+  listMatchMode?: ListMatchMode;
+  onListMatchModeChange?: (mode: ListMatchMode) => void;
   includeBase: boolean;
   setIncludeBase: React.Dispatch<React.SetStateAction<boolean>>;
   includeExpansion: boolean;
@@ -255,6 +258,8 @@ function SettingsDrawer({
   setIncludePreordered,
   includePrevOwned = false,
   setIncludePrevOwned,
+  listMatchMode = "any",
+  onListMatchModeChange,
   includeBase,
   setIncludeBase,
   includeExpansion,
@@ -355,6 +360,18 @@ function SettingsDrawer({
               {setIncludeForTrade && toggle(includeForTrade, setIncludeForTrade, "For Trade")}
               {setIncludeWantInTrade && toggle(includeWantInTrade, setIncludeWantInTrade, "Want in Trade")}
               {setIncludePrevOwned && toggle(includePrevOwned, setIncludePrevOwned, "Prev. Owned")}
+              {(tab === 'advanced' || (tab === 'user' && activeUsernames.length >= 2)) && onListMatchModeChange && (
+                <>
+                  <FilterLabel>List Matching:</FilterLabel>
+                  <RadioGroup
+                    value={listMatchMode}
+                    onChange={(event) => onListMatchModeChange(event.target.value as ListMatchMode)}
+                  >
+                    <FormControlLabel value="any" control={<Radio />} label="Match ANY (Union)" />
+                    <FormControlLabel value="all" control={<Radio />} label="Match ALL (Intersection)" />
+                  </RadioGroup>
+                </>
+              )}
               {tab === 'advanced' &&
                 <>
                   <FilterLabel>Type:</FilterLabel>

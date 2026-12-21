@@ -10,6 +10,7 @@ export const getDefaultSortDirection = (sort: string): SortDirection =>
   (sort === "game" || sort === "id" || sort === "thread" || sort === "geek-list") ? "asc" : "desc";
 
 export type DisplayMode = "vertical" | "horizontal";
+export type ListMatchMode = "any" | "all";
 
 export type CurrentlyLoading = "users" | "games" | "thread" | "geeklist";
 
@@ -60,6 +61,7 @@ export enum QueryParams {
   IncludePrevOwned = "prev",
   IncludeBase = "base",
   IncludeExpansion = "exp",
+  ListMatchMode = "match",
   GameIdFilter = "fid",
   ScorePlayerCount = "scpc",
   PlayerCountRange = "pc",
@@ -105,6 +107,7 @@ export const defaultQueryValues: { [key in QueryParams]: number | string | boole
   [QueryParams.IncludePrevOwned]: false,
   [QueryParams.IncludeBase]: true,
   [QueryParams.IncludeExpansion]: false,
+  [QueryParams.ListMatchMode]: "any",
   [QueryParams.GameIdFilter]: "all",
   [QueryParams.ScorePlayerCount]: true,
   [QueryParams.PlayerCountRange]: "2 4",

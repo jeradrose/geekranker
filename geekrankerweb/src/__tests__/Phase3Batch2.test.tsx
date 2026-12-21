@@ -4,6 +4,7 @@ import App from '../App';
 import { getUsers } from '../GrApi';
 import {
   buildCollectionXml,
+  buildGeekListXml,
   buildThingXml,
   createFetchResponse,
 } from './fixtures/bggXml';
@@ -186,6 +187,111 @@ describe('Phase 3 Batch 2 features', () => {
       for (const label of ['Status', 'Plays', 'Want to Play', 'Want to Buy', 'Preordered', 'For Trade', 'Want in Trade', 'Prev. Owned']) {
         expect(within(drawer).getByLabelText(label)).toBeInTheDocument();
       }
+    });
+  });
+
+  describe('FEAT-05: Match ANY (Union) vs Match ALL (Intersection) filter mode', () => {
+    const setupIntersectMocks = () => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes('/collection?username=alice')) {
+          return createFetchResponse(
+            buildCollectionXml([
+              { objectId: 1, own: true, rating: 8 },
+              { objectId: 2, own: true, rating: 7 },
+            ]),
+          );
+        }
+        if (url.includes('/collection?username=bob')) {
+          return createFetchResponse(
+            buildCollectionXml([
+              { objectId: 2, own: true, rating: 9 },
+              { objectId: 3, own: true, rating: 6 },
+            ]),
+          );
+        }
+        if (url.includes('/geeklist/292379')) {
+          return createFetchResponse(
+            buildGeekListXml(292379, 'Shared List', [
+              { objectId: 2 },
+              { objectId: 4 },
+            ]),
+          );
+        }
+        if (url.includes('/thing?id=')) {
+          const match = url.match(/id=([^&]+)/);
+          const ids = (match?.[1] ?? '').split(',').filter(Boolean).map(Number);
+          return createFetchResponse(
+            buildThingXml(
+              [
+                { id: 1, name: 'Alice Only' },
+                { id: 2, name: 'Shared All' },
+                { id: 3, name: 'Bob Only' },
+                { id: 4, name: 'GeekList Only' },
+              ].filter((g) => ids.includes(g.id)),
+            ),
+          );
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      });
+    };
+
+    it('intersects multiple users on By Username tab when match=all', async () => {
+      setupIntersectMocks();
+      setUrlSearch('u=alice+bob&match=all');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Shared All')).toBeInTheDocument();
+      });
+
+      expect(getRenderedGameNames()).toEqual(['Shared All']);
+    });
+
+    it('intersects users and GeekList on Advanced tab and toggles via Settings drawer', async () => {
+      setupIntersectMocks();
+      setUrlSearch('tab=advanced&u=alice+bob&gl=292379');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Alice Only')).toBeInTheDocument();
+        expect(screen.getByText('Shared All')).toBeInTheDocument();
+        expect(screen.getByText('Bob Only')).toBeInTheDocument();
+        expect(screen.getByText('GeekList Only')).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /open settings/i }));
+      const drawer = screen.getByRole('presentation');
+      fireEvent.click(within(drawer).getByLabelText('Match ALL (Intersection)'));
+
+      await waitFor(() => {
+        expect(getRenderedGameNames()).toEqual(['Shared All']);
+      });
+      expect(window.location.search).toContain('match=all');
+    });
+
+    it('shows a clear empty-filter message instead of intro cards when intersection yields 0 games', async () => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes('/collection?username=alice')) {
+          return createFetchResponse(buildCollectionXml([{ objectId: 1, own: true }]));
+        }
+        if (url.includes('/geeklist/292379')) {
+          return createFetchResponse(buildGeekListXml(292379, 'Other List', [{ objectId: 4 }]));
+        }
+        if (url.includes('/thing?id=')) {
+          return createFetchResponse(buildThingXml([{ id: 1, name: 'Alice Only' }, { id: 4, name: 'GeekList Only' }]));
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      });
+
+      setUrlSearch('tab=advanced&u=alice&gl=292379&match=all');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByText(/no games match your current filters/i)).toBeInTheDocument();
+      });
+      expect(screen.queryByText(/welcome to geek ranker/i)).not.toBeInTheDocument();
     });
   });
 });
