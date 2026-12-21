@@ -159,15 +159,11 @@ function LoadingOverlay({ apiState, screenWidth, onCancel }: LoadingOverlayProps
                 </>
               }
             </GameProgress>
-            {apiState.isRequestPending ? (
+            {apiState.isRequestPending && (
               <LoadingSubtext>
                 Queued at BGG — waiting for response{apiState.retryAttempt && apiState.maxRetries ? ` (attempt ${apiState.retryAttempt}/${apiState.maxRetries})` : ''}...
               </LoadingSubtext>
-            ) : apiState.currentlyLoading === "games" && hasProgress ? (
-              <LoadingSubtext>
-                Batch {(apiState.currentItem || 0) + 1} of {apiState.maxItem}
-              </LoadingSubtext>
-            ) : null}
+            )}
             {onCancel && (
               <Button size="small" onClick={onCancel} sx={{ mt: 0.5, textTransform: 'none' }}>
                 Cancel
