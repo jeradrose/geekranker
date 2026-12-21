@@ -145,8 +145,11 @@ const Logo = styled.img`
   cursor: pointer;
 `;
 
+const SAVED_USERNAMES_KEY = "savedUsernames";
+
 function App() {
-  const [usernamesInput, setUsernamesInput] = useState<string>(getQueryParam(QueryParams.Usernames) || "");
+  const urlUsernames = getQueryParam(QueryParams.Usernames);
+  const [usernamesInput, setUsernamesInput] = useState<string>(() => urlUsernames || localStorage.getItem(SAVED_USERNAMES_KEY) || "");
   const [gameIdsInput, setGameIdsInput] = useState<string>(getQueryParam(QueryParams.GameIds) || "");
   const [threadIdInput, setThreadIdInput] = useState<string>(getQueryParam(QueryParams.ThreadId) || "");
   const [geekListIdInput, setGeekListIdInput] = useState<string>(getQueryParam(QueryParams.GeekListId) || "");
@@ -601,12 +604,17 @@ function App() {
   }
 
   const clearCache = () => {
-    setSnackbarMessage(`${localStorage.length - 2} items have been removed from cache`);
+    const savedUsernames = localStorage.getItem(SAVED_USERNAMES_KEY);
+    const preservedKeys = (savedUsernames !== null ? 1 : 0) + 2;
+    setSnackbarMessage(`${Math.max(0, localStorage.length - preservedKeys)} items have been removed from cache`);
     setOpenSnackbar(true);
     localStorage.clear();
 
     localStorage.setItem("singleColumnView", singleColumnView.toString());
     localStorage.setItem("gamesPerPage", gamesPerPage.toString());
+    if (savedUsernames !== null) {
+      localStorage.setItem(SAVED_USERNAMES_KEY, savedUsernames);
+    }
   }
 
   useMemo(() => {
@@ -632,8 +640,20 @@ function App() {
     updateAllRanks();
   }, [tab, includeOwned, includeWishlisted, includeRated, includeBase, includeExpansion, gameIdFilter])
 
+  const hasSyncedUsernamesRef = useRef(false);
   useEffect(() => {
-    setUsernamesInput(usernames.map(u => u.indexOf(' ') >= 0 ? `"${u}"` : u).join(' '));
+    const formatted = usernames.map(u => u.indexOf(' ') >= 0 ? `"${u}"` : u).join(' ');
+    if (!hasSyncedUsernamesRef.current) {
+      hasSyncedUsernamesRef.current = true;
+      if (usernames.length) {
+        localStorage.setItem(SAVED_USERNAMES_KEY, formatted);
+      }
+      return;
+    }
+    setUsernamesInput(formatted);
+    if (formatted) {
+      localStorage.setItem(SAVED_USERNAMES_KEY, formatted);
+    }
   }, [usernames]);
 
   useEffect(() => {
@@ -679,7 +699,12 @@ function App() {
     localStorage.setItem("gamesPerPage", gamesPerPage.toString());
   }, [gamesPerPage])
 
+  const prevUsernamesInputRef = useRef<string>(usernamesInput);
   useEffect(() => {
+    if (prevUsernamesInputRef.current && !usernamesInput) {
+      localStorage.removeItem(SAVED_USERNAMES_KEY);
+    }
+    prevUsernamesInputRef.current = usernamesInput;
     if (!usernamesInput && usernames.length) setUsernames([]);
     if (!gameIdsInput && gameIds.length) setGameIds([]);
     if (!threadIdInput && threadId) setThreadId(undefined);
@@ -707,6 +732,7 @@ function App() {
     setGameIdsInput("");
     setThreadIdInput("");
     setGeekListIdInput("");
+    localStorage.removeItem(SAVED_USERNAMES_KEY);
   }
 
   const inputKeyPress = (e: React.KeyboardEvent, ref: React.RefObject<HTMLInputElement>) => {

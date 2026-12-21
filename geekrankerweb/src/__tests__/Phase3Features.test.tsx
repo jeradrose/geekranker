@@ -143,4 +143,78 @@ describe('Phase 3 features', () => {
       });
     });
   });
+
+  describe('FEAT-03: saved username pre-population (no auto-load)', () => {
+    it('saves loaded username(s) to localStorage', async () => {
+      mockUsersAndGames(
+        { alice: [{ objectId: 1, own: true, rating: 8 }] },
+        [{ id: 1, name: 'Alice Game', average: 8.0 }],
+      );
+
+      render(<App />);
+      fireEvent.change(screen.getByPlaceholderText('BGG Username(s)'), { target: { value: 'alice' } });
+      fireEvent.click(screen.getByRole('button', { name: /load games/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText('Alice Game')).toBeInTheDocument();
+      });
+
+      expect(localStorage.getItem('savedUsernames')).toBe('alice');
+    });
+
+    it('pre-populates saved username on visit without auto-loading until Load Games is clicked', async () => {
+      localStorage.setItem('savedUsernames', 'alice');
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes('/collection?username=alice')) {
+          return createFetchResponse(buildCollectionXml([{ objectId: 1, own: true, rating: 8 }]));
+        }
+        if (url.includes('/thing?id=1')) {
+          return createFetchResponse(buildThingXml([{ id: 1, name: 'Alice Game', average: 8.0 }]));
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      });
+
+      render(<App />);
+
+      expect(screen.getByPlaceholderText('BGG Username(s)')).toHaveValue('alice');
+      expect(screen.getByText(/welcome to geek ranker/i)).toBeInTheDocument();
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: /load games/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText('Alice Game')).toBeInTheDocument();
+      });
+      expect(fetchSpy).toHaveBeenCalled();
+    });
+
+    it('prefers ?u= URL param over savedUsernames and updates savedUsernames', async () => {
+      localStorage.setItem('savedUsernames', 'alice');
+      mockUsersAndGames(
+        { bob: [{ objectId: 2, own: true, rating: 9 }] },
+        [{ id: 2, name: 'Bob Game', average: 8.5 }],
+      );
+
+      setUrlSearch('u=bob');
+      render(<App />);
+
+      expect(screen.getByPlaceholderText('BGG Username(s)')).toHaveValue('bob');
+      await waitFor(() => {
+        expect(screen.getByText('Bob Game')).toBeInTheDocument();
+      });
+      expect(localStorage.getItem('savedUsernames')).toBe('bob');
+    });
+
+    it('removes savedUsernames when the user clears the username input', () => {
+      localStorage.setItem('savedUsernames', 'alice');
+      render(<App />);
+
+      const input = screen.getByPlaceholderText('BGG Username(s)');
+      expect(input).toHaveValue('alice');
+
+      fireEvent.change(input, { target: { value: '' } });
+      expect(localStorage.getItem('savedUsernames')).toBeNull();
+    });
+  });
 });
