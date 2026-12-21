@@ -97,6 +97,7 @@ This backlog synthesizes:
 | **UX-10** | Game Detail expandable row or quick-preview drawer | **P2** | 2 | `Antigravity` | Prefer a slide-over MUI `<Drawer>` triggered from a subtle info icon (keeping the game title link going directly to BGG) to avoid cluttering the fixed 40px row layout. Shows full player-count poll vote breakdown (`Best / Rec / Not Rec` counts & percentages — currently hidden despite being fetched!), and doubles as a clean home for `UX-03` (GR Index breakdown) and `FEAT-08` (mechanics/categories/designers) without opening 100 BGG tabs (`@pancakesown`). |
 | **UX-11** | Dark Mode & Responsive Table Polish (sticky first column on horizontal scroll) | **P3** | 2 | `Antigravity` | Keep the `Game` column pinned (`position: sticky; left: 0`) when scrolling wide tables horizontally, fix mobile tooltip clipping, and add optional dark mode. |
 | **UX-12** | Saved Lists / Bookmarks & "Load BGG Hotness" quick button | **P4** | 2 | `Antigravity` | Let users bookmark favorite GeekLists/threads/groups locally, and add a 1-click "BGG Hot 50" loader (using BGG's official `/xmlapi2/hot?type=boardgame` endpoint). |
+| **UX-13** | Toggle to show Advanced / all settings in Settings drawer on non-Advanced tabs | **P2** | 1 | `@jader201` | Let users reveal all Settings drawer options (such as Type Base/Expansions, Game ID filter, Sort dropdown, extra columns, and Clear Cache) from any tab via a compact `"Show all settings"` toggle in the drawer without having to switch to the Advanced tab. |
 
 ---
 
@@ -119,6 +120,6 @@ This backlog synthesizes:
 
 - **P0 (Must Fix / Implement):** 8 items (`BUG-01`–`BUG-06`, `FEAT-01`, `TECH-01`)
 - **P1 (High Priority):** 21 items (`BUG-07`–`BUG-15`, `FEAT-02`–`FEAT-05`, `UX-01`–`UX-02`, `UX-09`, `TECH-02`–`TECH-03`, `TECH-05`, `TECH-06A`, `TECH-07`)
-- **P2 (Medium Priority):** 26 items (`BUG-16`–`BUG-26`, `FEAT-06`–`FEAT-12`, `UX-03`–`UX-06`, `UX-08`, `UX-10`, `TECH-04`, `TECH-06B`)
+- **P2 (Medium Priority):** 27 items (`BUG-16`–`BUG-26`, `FEAT-06`–`FEAT-12`, `UX-03`–`UX-06`, `UX-08`, `UX-10`, `UX-13`, `TECH-04`, `TECH-06B`)
 - **P3 (Low Priority):** 8 items (`BUG-27`–`BUG-30`, `FEAT-13`–`FEAT-14`, `UX-07`, `UX-11`)
 - **P4 (Someday / Maybe):** 2 items (`FEAT-15`, `UX-12`)
