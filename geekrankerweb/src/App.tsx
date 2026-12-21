@@ -15,7 +15,7 @@ import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQu
 import GameRanker from './GameRanker';
 import { getRankings } from './GrApi';
 import { FilterOptions, GameIdFilter, getFilteredGames as filterGames } from './domain/filtering';
-import { ScoringOptions, updateAllCalculatedScores as applyCalculatedScores, updateAllRanks as applyRanks } from './domain/scoring';
+import { ScoringOptions, getRatedGameStats, updateAllCalculatedScores as applyCalculatedScores, updateAllRanks as applyRanks } from './domain/scoring';
 import { getSortedGames as sortGames } from './domain/sorting';
 import { downloadCsvFile, getCsvFromGames } from './domain/csv';
 import LoadingOverlay from './components/LoadingOverlay';
@@ -248,6 +248,24 @@ function App() {
     return initialLoading ? { currentlyLoading: initialLoading } : {};
   });
 
+  // Track explicit user overrides vs. auto-hide for unrated collections (FEAT-01)
+  const userExplicitShowUserRatingRef = useRef<boolean>(getQueryParam(QueryParams.ShowUserRating) !== null);
+  const userExplicitScoreUserRatingRef = useRef<boolean>(getQueryParam(QueryParams.ScoreUserRating) !== null);
+  const autoDisabledShowUserRatingRef = useRef<boolean>(false);
+  const autoDisabledScoreUserRatingRef = useRef<boolean>(false);
+
+  const handleSetShowUserRating: React.Dispatch<React.SetStateAction<boolean>> = (value) => {
+    userExplicitShowUserRatingRef.current = true;
+    autoDisabledShowUserRatingRef.current = false;
+    setShowUserRating(value);
+  };
+
+  const handleSetScoreUserRating: React.Dispatch<React.SetStateAction<boolean>> = (value) => {
+    userExplicitScoreUserRatingRef.current = true;
+    autoDisabledScoreUserRatingRef.current = false;
+    setScoreUserRating(value);
+  };
+
   // Snackbar states
   const [openSnackbar, setOpenSnackbar] = useState<boolean>(false);
   const [snackbarMessage, setSnackbarMessage] = useState<string>("");
@@ -474,7 +492,45 @@ function App() {
         return;
       }
 
-      updateAllCalculatedScores(rankings.games);
+      let effectiveScoreUserRating = scoreUserRating;
+
+      if (activeUsernames.length > 0 && rankings.games.length > 0) {
+        const { ratedCount, ratedRatio } = getRatedGameStats(rankings.games, activeUsernames);
+        if (ratedRatio < 0.1) {
+          let didAutoDisable = false;
+          if (!userExplicitScoreUserRatingRef.current && scoreUserRating) {
+            effectiveScoreUserRating = false;
+            autoDisabledScoreUserRatingRef.current = true;
+            setScoreUserRating(false);
+            didAutoDisable = true;
+          }
+          if (!userExplicitShowUserRatingRef.current && showUserRating) {
+            autoDisabledShowUserRatingRef.current = true;
+            setShowUserRating(false);
+            didAutoDisable = true;
+          }
+          if (didAutoDisable) {
+            setSnackbarMessage(
+              ratedCount === 0
+                ? "User Rating hidden and excluded from GR Index (no rated games found)."
+                : "User Rating hidden and excluded from GR Index (fewer than 10% of games rated)."
+            );
+            setOpenSnackbar(true);
+          }
+        } else {
+          if (autoDisabledScoreUserRatingRef.current && !userExplicitScoreUserRatingRef.current) {
+            effectiveScoreUserRating = true;
+            autoDisabledScoreUserRatingRef.current = false;
+            setScoreUserRating(true);
+          }
+          if (autoDisabledShowUserRatingRef.current && !userExplicitShowUserRatingRef.current) {
+            autoDisabledShowUserRatingRef.current = false;
+            setShowUserRating(true);
+          }
+        }
+      }
+
+      applyCalculatedScores(rankings.games, { ...scoringOptions, scoreUserRating: effectiveScoreUserRating });
       updateAllRanks(rankings.games);
       setAllGames(rankings.games);
       setGeekListTitle(rankings.geekListTitle);
@@ -827,7 +883,7 @@ function App() {
           scorePlayerCount={scorePlayerCount}
           setScorePlayerCount={setScorePlayerCount}
           scoreUserRating={scoreUserRating}
-          setScoreUserRating={setScoreUserRating}
+          setScoreUserRating={handleSetScoreUserRating}
           scorePlayerRating={scorePlayerRating}
           setScorePlayerRating={setScorePlayerRating}
           scoreGeekRating={scoreGeekRating}
@@ -893,7 +949,7 @@ function App() {
         showGrIndex={showGrIndex}
         setShowGrIndex={setShowGrIndex}
         showUserRating={showUserRating}
-        setShowUserRating={setShowUserRating}
+        setShowUserRating={handleSetShowUserRating}
         showPlayerRating={showPlayerRating}
         setShowPlayerRating={setShowPlayerRating}
         showGeekRating={showGeekRating}
@@ -923,7 +979,7 @@ function App() {
         gameIdFilter={gameIdFilter}
         handleGameIdFilterChange={handleGameIdFilterChange}
         scoreUserRating={scoreUserRating}
-        setScoreUserRating={setScoreUserRating}
+        setScoreUserRating={handleSetScoreUserRating}
         scorePlayerRating={scorePlayerRating}
         setScorePlayerRating={setScorePlayerRating}
         scoreGeekRating={scoreGeekRating}

@@ -95,6 +95,16 @@ export const getGrIndex = (game: Game, options: ScoringOptions): number => {
   return factors.length ? 10 * (factors.reduce((a, b) => a + b, 0) / factors.length) : 0;
 };
 
+export const getRatedGameStats = (
+  games: Game[],
+  activeUsernames: string[],
+): { ratedCount: number; totalCount: number; ratedRatio: number } => {
+  const totalCount = games.length;
+  const ratedCount = games.filter(g => getAvgUserRatings(g, activeUsernames) !== undefined).length;
+  const ratedRatio = totalCount > 0 ? ratedCount / totalCount : 0;
+  return { ratedCount, totalCount, ratedRatio };
+};
+
 export const updateAllCalculatedScores = (games: Game[], options: ScoringOptions): void => {
   games.map(g => {
     g.grIndex = getGrIndex(g, options);
