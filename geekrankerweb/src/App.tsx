@@ -11,7 +11,7 @@ import { TextField, Button, IconButton, Tabs, Tab, FormControl, Select, MenuItem
 import { createTheme, ThemeProvider } from '@mui/material';
 
 import { Game } from './models';
-import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getNumberArrayQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, DisplayMode, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState } from './Utilities';
+import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getNumberArrayQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, DisplayMode, SortDirection, getDefaultSortDirection, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState } from './Utilities';
 import GameRanker from './GameRanker';
 import { getRankings } from './GrApi';
 import { FilterOptions, GameIdFilter, getFilteredGames as filterGames } from './domain/filtering';
@@ -183,6 +183,19 @@ function App() {
 
   // Standard options
   const [sort, setSort] = useState<string>(getStringQueryParam(QueryParams.Sort));
+  const [sortDirection, setSortDirection] = useState<SortDirection>(() => {
+    const param = getQueryParam(QueryParams.SortDirection);
+    return (param === 'asc' || param === 'desc') ? param : getDefaultSortDirection(sort);
+  });
+
+  const handleSortChange = (nextSort: string) => {
+    if (nextSort === sort) {
+      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSort(nextSort);
+      setSortDirection(getDefaultSortDirection(nextSort));
+    }
+  };
 
   // Column visibility
   const [showGameId, setShowGameId] = useState<boolean>(getBoolQueryParam(QueryParams.ShowGameId));
@@ -280,6 +293,7 @@ function App() {
     [QueryParams.ThreadId]: threadId,
     [QueryParams.GeekListId]: geekListId,
     [QueryParams.Sort]: sort,
+    [QueryParams.SortDirection]: sortDirection === getDefaultSortDirection(sort) ? undefined : sortDirection,
     [QueryParams.ShowGameId]: showGameId,
     [QueryParams.ShowThreadSequence]: showThreadSequence,
     [QueryParams.ShowGeekListSequence]: showGeekListSequence,
@@ -323,6 +337,7 @@ function App() {
       case QueryParams.ThreadId: return tab === 'thread';
       case QueryParams.GeekListId: return tab === 'geeklist';
       case QueryParams.Sort: return true;
+      case QueryParams.SortDirection: return true;
       case QueryParams.ShowGameId: return false;
       case QueryParams.ShowThreadSequence: return false;
       case QueryParams.ShowGeekListSequence: return false;
@@ -407,7 +422,7 @@ function App() {
 
   const updateAllRanks = (games: Game[] = allGames) => applyRanks(games, filterOptions, activeUsernames);
 
-  const getSortedGames = () => sortGames(getFilteredGames(), sort, activeUsernames);
+  const getSortedGames = () => sortGames(getFilteredGames(), sort, activeUsernames, sortDirection);
 
   const handleGameIdFilterChange = (event: React.ChangeEvent<HTMLInputElement>) =>
     setGameIdFilter((event.target as HTMLInputElement).value as GameIdFilter);
@@ -915,7 +930,8 @@ function App() {
           scoreGeekRating={scoreGeekRating}
           setScoreGeekRating={setScoreGeekRating}
           sort={sort}
-          setSort={setSort}
+          sortDirection={sortDirection}
+          setSort={handleSortChange}
           showGameId={getShowGameId()}
           showThreadSequence={getShowThreadSequence()}
           showGeekListSequence={getShowGeekListSequence()}
@@ -965,7 +981,10 @@ function App() {
         screenWidth={screenWidth}
         activeUsernames={activeUsernames}
         sort={sort}
-        setSort={setSort}
+        setSort={(nextSort) => {
+          setSort(nextSort);
+          setSortDirection(getDefaultSortDirection(nextSort));
+        }}
         showGameId={showGameId}
         setShowGameId={setShowGameId}
         showThreadSequence={showThreadSequence}

@@ -1,8 +1,13 @@
 import { Game } from "../models";
-import { getGameUserRating } from "../Utilities";
+import { SortDirection, getDefaultSortDirection, getGameUserRating } from "../Utilities";
 import { getAvgUserRatings } from "./scoring";
 
-export const getGamesSortedByPlayerCount = (games: Game[], playerCount: number): Game[] => {
+export const getGamesSortedByPlayerCount = (
+  games: Game[],
+  playerCount: number,
+  direction: SortDirection = "desc",
+): Game[] => {
+  const dir = direction === "asc" ? 1 : -1;
   return [...games].sort((a, b) => {
     const filteredA = a.playerCountStats.filter(g => g.playerCount === playerCount);
     const filteredB = b.playerCountStats.filter(g => g.playerCount === playerCount);
@@ -10,25 +15,47 @@ export const getGamesSortedByPlayerCount = (games: Game[], playerCount: number):
     const aValue = filteredA.length !== 1 ? 0 : filteredA[0].score;
     const bValue = filteredB.length !== 1 ? 0 : filteredB[0].score;
 
-    return bValue - aValue;
+    return dir * (aValue - bValue);
   });
 };
 
-export const getGamesSortedByUserRatings = (games: Game[], username: string): Game[] =>
-  [...games].sort((a, b) => (getGameUserRating(username, b) || 0) - (getGameUserRating(username, a) || 0));
+export const getGamesSortedByUserRatings = (
+  games: Game[],
+  username: string,
+  direction: SortDirection = "desc",
+): Game[] => {
+  const dir = direction === "asc" ? 1 : -1;
+  return [...games].sort((a, b) => dir * ((getGameUserRating(username, a) || 0) - (getGameUserRating(username, b) || 0)));
+};
 
-export const getSortedGames = (filteredGames: Game[], sort: string, activeUsernames: string[]): Game[] =>
-  (sort === 'game') ? [...filteredGames].sort((a, b) => a.name.localeCompare(b.name)) :
-    (sort === 'id') ? [...filteredGames].sort((a, b) => a.gameId - b.gameId) :
-      (sort === 'thread') ? [...filteredGames].sort((a, b) => (a.threadSequence || Number.MAX_VALUE) - (b.threadSequence || Number.MAX_VALUE)) :
-        (sort === 'geek-list') ? [...filteredGames].sort((a, b) => (a.geekListSequence || Number.MAX_VALUE) - (b.geekListSequence || Number.MAX_VALUE)) :
-          (sort === 'geek-rating') ? [...filteredGames].sort((a, b) => b.geekRating - a.geekRating) :
-            (sort === 'player-rating') ? [...filteredGames].sort((a, b) => b.avgPlayerRating - a.avgPlayerRating) :
-              (sort === 'weight') ? [...filteredGames].sort((a, b) => b.avgWeight - a.avgWeight) :
-                ((sort as string).startsWith('playercount-')) ? getGamesSortedByPlayerCount(filteredGames, parseInt(sort.split("-")[1])) :
-                  (sort === 'time') ? [...filteredGames].sort((a, b) => b.maxPlayTime - a.maxPlayTime) :
-                    (sort === 'year') ? [...filteredGames].sort((a, b) => b.yearPublished - a.yearPublished) :
-                      (sort === 'gr-index') ? [...filteredGames].sort((a, b) => b.grIndex - a.grIndex) :
-                        (sort === 'user-rating') ? [...filteredGames].sort((a, b) => (getAvgUserRatings(b, activeUsernames) || 0) - (getAvgUserRatings(a, activeUsernames) || 0)) :
-                          (sort as string).startsWith('user-') ? getGamesSortedByUserRatings(filteredGames, sort.split("-")[1]) :
+export const getSortedGames = (
+  filteredGames: Game[],
+  sort: string,
+  activeUsernames: string[],
+  direction: SortDirection = getDefaultSortDirection(sort),
+): Game[] => {
+  const dir = direction === "asc" ? 1 : -1;
+
+  return (sort === 'game') ? [...filteredGames].sort((a, b) => dir * a.name.localeCompare(b.name)) :
+    (sort === 'id') ? [...filteredGames].sort((a, b) => dir * (a.gameId - b.gameId)) :
+      (sort === 'thread') ? [...filteredGames].sort((a, b) =>
+        direction === 'asc'
+          ? (a.threadSequence || Number.MAX_VALUE) - (b.threadSequence || Number.MAX_VALUE)
+          : (b.threadSequence || 0) - (a.threadSequence || 0)
+      ) :
+        (sort === 'geek-list') ? [...filteredGames].sort((a, b) =>
+          direction === 'asc'
+            ? (a.geekListSequence || Number.MAX_VALUE) - (b.geekListSequence || Number.MAX_VALUE)
+            : (b.geekListSequence || 0) - (a.geekListSequence || 0)
+        ) :
+          (sort === 'geek-rating') ? [...filteredGames].sort((a, b) => dir * (a.geekRating - b.geekRating)) :
+            (sort === 'player-rating') ? [...filteredGames].sort((a, b) => dir * (a.avgPlayerRating - b.avgPlayerRating)) :
+              (sort === 'weight') ? [...filteredGames].sort((a, b) => dir * (a.avgWeight - b.avgWeight)) :
+                ((sort as string).startsWith('playercount-')) ? getGamesSortedByPlayerCount(filteredGames, parseInt(sort.split("-")[1]), direction) :
+                  (sort === 'time') ? [...filteredGames].sort((a, b) => dir * (a.maxPlayTime - b.maxPlayTime)) :
+                    (sort === 'year') ? [...filteredGames].sort((a, b) => dir * (a.yearPublished - b.yearPublished)) :
+                      (sort === 'gr-index') ? [...filteredGames].sort((a, b) => dir * (a.grIndex - b.grIndex)) :
+                        (sort === 'user-rating') ? [...filteredGames].sort((a, b) => dir * ((getAvgUserRatings(a, activeUsernames) || 0) - (getAvgUserRatings(b, activeUsernames) || 0))) :
+                          (sort as string).startsWith('user-') ? getGamesSortedByUserRatings(filteredGames, sort.split("-")[1], direction) :
                             filteredGames;
+};

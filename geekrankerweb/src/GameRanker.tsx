@@ -2,10 +2,11 @@ import React, { useRef } from 'react';
 import { Game } from './models';
 import "typeface-open-sans";
 import ArrowDownward from '@mui/icons-material/ArrowDownward';
+import ArrowUpward from '@mui/icons-material/ArrowUpward';
 import { Tooltip, Switch, FormControlLabel, Pagination, Select, MenuItem } from '@mui/material';
 
 import styled from "styled-components"
-import { getSortLabel, DisplayMode, SortOptions, getGameUserRating, getBggGameUrl, getGamePlayerCountStats, getShowCondensedFooter } from './Utilities';
+import { getSortLabel, DisplayMode, SortOptions, SortDirection, getDefaultSortDirection, getGameUserRating, getBggGameUrl, getGamePlayerCountStats, getShowCondensedFooter } from './Utilities';
 
 import grMeeple from './images/gr-meeple.png'
 import grMeepleInactive from './images/gr-meeple-inactive.png'
@@ -227,6 +228,7 @@ interface GameRankerProps {
   scoreGeekRating: boolean,
   setScoreGeekRating: (value: boolean) => void,
   sort: string,
+  sortDirection?: SortDirection,
   setSort: (value: string) => void,
   showGameId: boolean,
   showThreadSequence: boolean,
@@ -271,6 +273,7 @@ function GameRanker({
   scoreGeekRating,
   setScoreGeekRating,
   sort,
+  sortDirection,
   setSort,
   showGameId,
   showThreadSequence,
@@ -353,8 +356,15 @@ function GameRanker({
         {innerTimeBar(min, max, scoreIdealTime && idealTime)}
       </BarContainerVertical>
 
-  const sortArrow = (thisSort: string) =>
-    <ArrowDownward key={`arrow-${thisSort}`} style={{ 'color': sort === thisSort ? '#fff' : '#0475BB', 'paddingLeft': 2 }} />;
+  const sortArrow = (thisSort: string) => {
+    const effectiveDirection = sort === thisSort
+      ? (sortDirection ?? getDefaultSortDirection(thisSort))
+      : getDefaultSortDirection(thisSort);
+    const arrowStyle = { color: sort === thisSort ? '#fff' : '#0475BB', paddingLeft: 2 };
+    return effectiveDirection === 'asc'
+      ? <ArrowUpward key={`arrow-${thisSort}`} style={arrowStyle} />
+      : <ArrowDownward key={`arrow-${thisSort}`} style={arrowStyle} />;
+  };
 
   const barHeader = (thisSort: SortOptions) => barHeaderDynamic(thisSort);
 

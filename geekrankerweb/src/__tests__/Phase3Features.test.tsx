@@ -217,4 +217,93 @@ describe('Phase 3 features', () => {
       expect(localStorage.getItem('savedUsernames')).toBeNull();
     });
   });
+
+  describe('UX-02: ascending/descending column sort toggle', () => {
+    const getRenderedGameNames = (): string[] =>
+      Array.from(document.querySelectorAll('a[href*="boardgamegeek.com/boardgame/"]')).map(
+        (link) => link.textContent?.trim() ?? '',
+      );
+
+    it('toggles sort direction on repeated header clicks and syncs sd query param', async () => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes('/collection?username=alice')) {
+          return createFetchResponse(
+            buildCollectionXml([
+              { objectId: 1, own: true, rating: 8 },
+              { objectId: 2, own: true, rating: 7 },
+              { objectId: 3, own: true, rating: 9 },
+            ]),
+          );
+        }
+        if (url.includes('/thing?id=')) {
+          return createFetchResponse(
+            buildThingXml([
+              { id: 1, name: 'Bravo', average: 8.0, minPlayTime: 30, maxPlayTime: 60 },
+              { id: 2, name: 'Alpha', average: 6.5, minPlayTime: 15, maxPlayTime: 30 },
+              { id: 3, name: 'Charlie', average: 9.0, minPlayTime: 90, maxPlayTime: 120 },
+            ]),
+          );
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      });
+
+      setUrlSearch('u=alice');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Bravo')).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByText('Average Rating'));
+      expect(getRenderedGameNames()).toEqual(['Charlie', 'Bravo', 'Alpha']);
+      expect(window.location.search).not.toContain('sd=');
+
+      fireEvent.click(screen.getByText('Average Rating'));
+      expect(getRenderedGameNames()).toEqual(['Alpha', 'Bravo', 'Charlie']);
+      expect(window.location.search).toContain('sd=asc');
+
+      fireEvent.click(screen.getByText('Game'));
+      expect(getRenderedGameNames()).toEqual(['Alpha', 'Bravo', 'Charlie']);
+      expect(window.location.search).not.toContain('sd=');
+
+      fireEvent.click(screen.getByText('Game'));
+      expect(getRenderedGameNames()).toEqual(['Charlie', 'Bravo', 'Alpha']);
+      expect(window.location.search).toContain('sd=desc');
+    });
+
+    it('honors sort=time&sd=asc from URL query params', async () => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes('/collection?username=alice')) {
+          return createFetchResponse(
+            buildCollectionXml([
+              { objectId: 1, own: true, rating: 8 },
+              { objectId: 2, own: true, rating: 7 },
+              { objectId: 3, own: true, rating: 9 },
+            ]),
+          );
+        }
+        if (url.includes('/thing?id=')) {
+          return createFetchResponse(
+            buildThingXml([
+              { id: 1, name: 'Medium', minPlayTime: 30, maxPlayTime: 60 },
+              { id: 2, name: 'Short', minPlayTime: 15, maxPlayTime: 30 },
+              { id: 3, name: 'Long', minPlayTime: 90, maxPlayTime: 120 },
+            ]),
+          );
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      });
+
+      setUrlSearch('u=alice&sort=time&sd=asc');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Short')).toBeInTheDocument();
+      });
+
+      expect(getRenderedGameNames()).toEqual(['Short', 'Medium', 'Long']);
+    });
+  });
 });

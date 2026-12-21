@@ -4,6 +4,10 @@ export type SelectedTab = "user" | "game" | "thread" | "geeklist" | "advanced";
 
 export const sortOptions = ["game", "id", "gr-index", "user-rating", "player-rating", "geek-rating", "weight", "time", "thread", "geek-list", "year"] as const;
 export type SortOptions = typeof sortOptions[number];
+export type SortDirection = "asc" | "desc";
+
+export const getDefaultSortDirection = (sort: string): SortDirection =>
+  (sort === "game" || sort === "id" || sort === "thread" || sort === "geek-list") ? "asc" : "desc";
 
 export type DisplayMode = "vertical" | "horizontal";
 
@@ -28,6 +32,7 @@ export enum QueryParams {
   ThreadId = "t",
   GeekListId = "gl",
   Sort = "sort",
+  SortDirection = "sd",
   ShowGameId = "sid",
   ShowThreadSequence = "sts",
   ShowGeekListSequence = "sgl",
@@ -64,6 +69,7 @@ export const defaultQueryValues: { [key in QueryParams]: number | string | boole
   [QueryParams.ThreadId]: undefined,
   [QueryParams.GeekListId]: undefined,
   [QueryParams.Sort]: "gr-index",
+  [QueryParams.SortDirection]: undefined,
   [QueryParams.ShowGameId]: false,
   [QueryParams.ShowThreadSequence]: false,
   [QueryParams.ShowGeekListSequence]: false,

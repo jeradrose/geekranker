@@ -114,7 +114,7 @@ export interface SettingsDrawerProps {
   screenWidth: number;
   activeUsernames: string[];
   sort: string;
-  setSort: React.Dispatch<React.SetStateAction<string>>;
+  setSort: (value: string) => void;
   showGameId: boolean;
   setShowGameId: React.Dispatch<React.SetStateAction<boolean>>;
   showThreadSequence: boolean;
