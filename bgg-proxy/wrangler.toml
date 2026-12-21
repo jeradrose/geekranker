@@ -1,0 +1,6 @@
+name = "geekranker-bgg-proxy"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://www.geekranker.com,https://geekranker.com,http://localhost:3000"
