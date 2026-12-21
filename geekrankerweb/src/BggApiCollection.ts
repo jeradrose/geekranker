@@ -10,6 +10,7 @@ export interface BggCollectionGame {
   $: BggCollectionGameAttributes,
   stats: BggCollectionStats[],
   status: BggCollectionStatus[],
+  numplays?: string[],
 }
 
 export interface BggCollectionGameAttributes {
@@ -35,4 +36,10 @@ export interface BggCollectionStatus {
 export interface BggCollectionStatusAttributes {
   own: string,
   wishlist: string,
+  wanttoplay?: string,
+  wanttobuy?: string,
+  want?: string,
+  fortrade?: string,
+  preordered?: string,
+  prevowned?: string,
 }

@@ -1,4 +1,4 @@
-import { Game } from "../models";
+import { Game, UserStats } from "../models";
 import { SelectedTab } from "../Utilities";
 
 export type GameIdFilter = "all" | "only-selected" | "hide-selected";
@@ -8,18 +8,34 @@ export interface FilterOptions {
   includeOwned: boolean;
   includeWishlisted: boolean;
   includeRated: boolean;
+  includeWantToPlay?: boolean;
+  includeWantToBuy?: boolean;
+  includeWantInTrade?: boolean;
+  includeForTrade?: boolean;
+  includePreordered?: boolean;
+  includePrevOwned?: boolean;
   includeBase: boolean;
   includeExpansion: boolean;
   gameIdFilter: GameIdFilter;
   gameIds: number[];
 }
 
+export const matchesUserStatusFilters = (us: UserStats, options: FilterOptions): boolean =>
+  Boolean(
+    (options.includeOwned && us.isOwned) ||
+    (options.includeWishlisted && us.isWishlisted) ||
+    (options.includeRated && us.rating) ||
+    (options.includeWantToPlay && us.isWantToPlay) ||
+    (options.includeWantToBuy && us.isWantToBuy) ||
+    (options.includeWantInTrade && us.isWantInTrade) ||
+    (options.includeForTrade && us.isForTrade) ||
+    (options.includePreordered && us.isPreordered) ||
+    (options.includePrevOwned && us.isPrevOwned)
+  );
+
 export const getFilteredGames = (games: Game[], options: FilterOptions): Game[] => {
   const {
     tab,
-    includeOwned,
-    includeWishlisted,
-    includeRated,
     includeBase,
     includeExpansion,
     gameIdFilter,
@@ -32,7 +48,7 @@ export const getFilteredGames = (games: Game[], options: FilterOptions): Game[] 
         (
           (tab === 'advanced' || tab === 'user') &&
           (
-            g.userStats.filter(us => (includeOwned && us.isOwned) || (includeWishlisted && us.isWishlisted) || (includeRated && us.rating)).length &&
+            g.userStats.filter(us => matchesUserStatusFilters(us, options)).length &&
             ((includeBase && !g.isExpansion) || (includeExpansion && g.isExpansion))
           )
         ) ||

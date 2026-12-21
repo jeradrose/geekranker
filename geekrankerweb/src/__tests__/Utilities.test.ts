@@ -137,6 +137,8 @@ describe('Utilities', () => {
         'ID',
         'GR Index',
         'User Rating',
+        'Status',
+        'Plays',
         'Average Rating',
         'Geek Rating',
         'Weight',

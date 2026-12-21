@@ -36,6 +36,11 @@ export interface CollectionItemFixture {
   own?: boolean;
   wishlist?: boolean;
   wantToPlay?: boolean;
+  wantToBuy?: boolean;
+  wantInTrade?: boolean;
+  forTrade?: boolean;
+  preordered?: boolean;
+  prevOwned?: boolean;
   rating?: number | 'N/A';
   numPlays?: number;
 }
@@ -114,7 +119,7 @@ export const buildCollectionXml = (items: CollectionItemFixture[]): string => {
         <stats>
           <rating value="${ratingValue}" />
         </stats>
-        <status own="${item.own ? '1' : '0'}" wishlist="${item.wishlist ? '1' : '0'}" wanttoplay="${item.wantToPlay ? '1' : '0'}" />
+        <status own="${item.own ? '1' : '0'}" wishlist="${item.wishlist ? '1' : '0'}" wanttoplay="${item.wantToPlay ? '1' : '0'}" wanttobuy="${item.wantToBuy ? '1' : '0'}" want="${item.wantInTrade ? '1' : '0'}" fortrade="${item.forTrade ? '1' : '0'}" preordered="${item.preordered ? '1' : '0'}" prevowned="${item.prevOwned ? '1' : '0'}" />
         <numplays>${item.numPlays ?? 0}</numplays>
       </item>`;
     })

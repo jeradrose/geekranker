@@ -141,12 +141,28 @@ export interface SettingsDrawerProps {
   setShowYear: React.Dispatch<React.SetStateAction<boolean>>;
   showIndividualUserRatings: boolean;
   setShowIndividualUserRatings: React.Dispatch<React.SetStateAction<boolean>>;
+  showStatus?: boolean;
+  setShowStatus?: React.Dispatch<React.SetStateAction<boolean>>;
+  showPlays?: boolean;
+  setShowPlays?: React.Dispatch<React.SetStateAction<boolean>>;
   includeOwned: boolean;
   setIncludeOwned: React.Dispatch<React.SetStateAction<boolean>>;
   includeWishlisted: boolean;
   setIncludeWishlisted: React.Dispatch<React.SetStateAction<boolean>>;
   includeRated: boolean;
   setIncludeRated: React.Dispatch<React.SetStateAction<boolean>>;
+  includeWantToPlay?: boolean;
+  setIncludeWantToPlay?: React.Dispatch<React.SetStateAction<boolean>>;
+  includeWantToBuy?: boolean;
+  setIncludeWantToBuy?: React.Dispatch<React.SetStateAction<boolean>>;
+  includeWantInTrade?: boolean;
+  setIncludeWantInTrade?: React.Dispatch<React.SetStateAction<boolean>>;
+  includeForTrade?: boolean;
+  setIncludeForTrade?: React.Dispatch<React.SetStateAction<boolean>>;
+  includePreordered?: boolean;
+  setIncludePreordered?: React.Dispatch<React.SetStateAction<boolean>>;
+  includePrevOwned?: boolean;
+  setIncludePrevOwned?: React.Dispatch<React.SetStateAction<boolean>>;
   includeBase: boolean;
   setIncludeBase: React.Dispatch<React.SetStateAction<boolean>>;
   includeExpansion: boolean;
@@ -217,12 +233,28 @@ function SettingsDrawer({
   setShowYear,
   showIndividualUserRatings,
   setShowIndividualUserRatings,
+  showStatus = false,
+  setShowStatus,
+  showPlays = false,
+  setShowPlays,
   includeOwned,
   setIncludeOwned,
   includeWishlisted,
   setIncludeWishlisted,
   includeRated,
   setIncludeRated,
+  includeWantToPlay = false,
+  setIncludeWantToPlay,
+  includeWantToBuy = false,
+  setIncludeWantToBuy,
+  includeWantInTrade = false,
+  setIncludeWantInTrade,
+  includeForTrade = false,
+  setIncludeForTrade,
+  includePreordered = false,
+  setIncludePreordered,
+  includePrevOwned = false,
+  setIncludePrevOwned,
   includeBase,
   setIncludeBase,
   includeExpansion,
@@ -304,6 +336,8 @@ function SettingsDrawer({
           {toggle(showTime, setShowTime, "Time")}
           {toggle(showYear, setShowYear, "Year Published")}
           {(tab === 'advanced' || tab === 'user') && toggle(showIndividualUserRatings, setShowIndividualUserRatings, "Individual Users Ratings", activeUsernames.length < 2)}
+          {(tab === 'advanced' || tab === 'user') && setShowStatus && toggle(showStatus, setShowStatus, "Status")}
+          {(tab === 'advanced' || tab === 'user') && setShowPlays && toggle(showPlays, setShowPlays, "Plays")}
         </SettingsContent>
         {(tab === 'advanced' || tab === 'user') &&
           <>
@@ -313,8 +347,14 @@ function SettingsDrawer({
             <SettingsContent>
               <FilterLabel>Status:</FilterLabel>
               {toggle(includeOwned, setIncludeOwned, "Owned")}
+              {setIncludeWantToPlay && toggle(includeWantToPlay, setIncludeWantToPlay, "Want to Play")}
               {toggle(includeWishlisted, setIncludeWishlisted, "Wishlisted")}
               {toggle(includeRated, setIncludeRated, "Rated")}
+              {setIncludeWantToBuy && toggle(includeWantToBuy, setIncludeWantToBuy, "Want to Buy")}
+              {setIncludePreordered && toggle(includePreordered, setIncludePreordered, "Preordered")}
+              {setIncludeForTrade && toggle(includeForTrade, setIncludeForTrade, "For Trade")}
+              {setIncludeWantInTrade && toggle(includeWantInTrade, setIncludeWantInTrade, "Want in Trade")}
+              {setIncludePrevOwned && toggle(includePrevOwned, setIncludePrevOwned, "Prev. Owned")}
               {tab === 'advanced' &&
                 <>
                   <FilterLabel>Type:</FilterLabel>

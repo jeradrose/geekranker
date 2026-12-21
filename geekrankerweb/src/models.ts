@@ -48,6 +48,13 @@ export interface UserStats {
   rank: number | undefined;
   isOwned: boolean;
   isWishlisted: boolean;
+  isWantToPlay?: boolean;
+  isWantToBuy?: boolean;
+  isWantInTrade?: boolean;
+  isForTrade?: boolean;
+  isPreordered?: boolean;
+  isPrevOwned?: boolean;
+  numPlays?: number;
   cacheDate: Date;
   accessDate: Date;
 }

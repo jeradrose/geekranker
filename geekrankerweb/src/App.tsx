@@ -211,12 +211,20 @@ function App() {
   const [showPlayerCount, setShowPlayerCount] = useState<boolean>(getBoolQueryParam(QueryParams.ShowPlayerCount));
   const [showYear, setShowYear] = useState<boolean>(getBoolQueryParam(QueryParams.ShowYear));
   const [showIndividualUserRatings, setShowIndividualUserRatings] = useState<boolean>(getBoolQueryParam(QueryParams.ShowIndividualUserRatings));
+  const [showStatus, setShowStatus] = useState<boolean>(getBoolQueryParam(QueryParams.ShowStatus));
+  const [showPlays, setShowPlays] = useState<boolean>(getBoolQueryParam(QueryParams.ShowPlays));
   const [playerCountRange, setPlayerCountRange] = useState<number[]>(getNumberArrayQueryParam(QueryParams.PlayerCountRange));
 
   // Filter options
   const [includeOwned, setIncludeOwned] = useState<boolean>(getBoolQueryParam(QueryParams.IncludeOwned));
   const [includeWishlisted, setIncludeWishlisted] = useState<boolean>(getBoolQueryParam(QueryParams.IncludeWishlisted));
   const [includeRated, setIncludeRated] = useState<boolean>(getBoolQueryParam(QueryParams.IncludeRated));
+  const [includeWantToPlay, setIncludeWantToPlay] = useState<boolean>(getBoolQueryParam(QueryParams.IncludeWantToPlay));
+  const [includeWantToBuy, setIncludeWantToBuy] = useState<boolean>(getBoolQueryParam(QueryParams.IncludeWantToBuy));
+  const [includeWantInTrade, setIncludeWantInTrade] = useState<boolean>(getBoolQueryParam(QueryParams.IncludeWantInTrade));
+  const [includeForTrade, setIncludeForTrade] = useState<boolean>(getBoolQueryParam(QueryParams.IncludeForTrade));
+  const [includePreordered, setIncludePreordered] = useState<boolean>(getBoolQueryParam(QueryParams.IncludePreordered));
+  const [includePrevOwned, setIncludePrevOwned] = useState<boolean>(getBoolQueryParam(QueryParams.IncludePrevOwned));
   const [includeBase, setIncludeBase] = useState<boolean>(getBoolQueryParam(QueryParams.IncludeBase));
   const [includeExpansion, setIncludeExpansion] = useState<boolean>(getBoolQueryParam(QueryParams.IncludeExpansion));
   const [gameIdFilter, setGameIdFilter] = useState<GameIdFilter>(getTypedStringQueryParam<GameIdFilter>(QueryParams.GameIdFilter));
@@ -249,6 +257,12 @@ function App() {
   const activeIncludeOwned = (tab === 'user' || tab === 'advanced') ? includeOwned : false;
   const activeIncludeWishlisted = (tab === 'user' || tab === 'advanced') ? includeWishlisted : false;
   const activeIncludeRated = (tab === 'user' || tab === 'advanced') ? includeRated : false;
+  const activeIncludeWantToPlay = (tab === 'user' || tab === 'advanced') ? includeWantToPlay : false;
+  const activeIncludeWantToBuy = (tab === 'user' || tab === 'advanced') ? includeWantToBuy : false;
+  const activeIncludeWantInTrade = (tab === 'user' || tab === 'advanced') ? includeWantInTrade : false;
+  const activeIncludeForTrade = (tab === 'user' || tab === 'advanced') ? includeForTrade : false;
+  const activeIncludePreordered = (tab === 'user' || tab === 'advanced') ? includePreordered : false;
+  const activeIncludePrevOwned = (tab === 'user' || tab === 'advanced') ? includePrevOwned : false;
 
   // Loading state (seed synchronously on initial URL load to avoid intro flash)
   const [apiState, setApiState] = useState<ApiState>(() => {
@@ -307,9 +321,17 @@ function App() {
     [QueryParams.ShowTime]: showTime,
     [QueryParams.ShowYear]: showYear,
     [QueryParams.ShowIndividualUserRatings]: showIndividualUserRatings,
+    [QueryParams.ShowStatus]: showStatus,
+    [QueryParams.ShowPlays]: showPlays,
     [QueryParams.IncludeOwned]: includeOwned,
     [QueryParams.IncludeWishlisted]: includeWishlisted,
     [QueryParams.IncludeRated]: includeRated,
+    [QueryParams.IncludeWantToPlay]: includeWantToPlay,
+    [QueryParams.IncludeWantToBuy]: includeWantToBuy,
+    [QueryParams.IncludeWantInTrade]: includeWantInTrade,
+    [QueryParams.IncludeForTrade]: includeForTrade,
+    [QueryParams.IncludePreordered]: includePreordered,
+    [QueryParams.IncludePrevOwned]: includePrevOwned,
     [QueryParams.IncludeBase]: includeBase,
     [QueryParams.IncludeExpansion]: includeExpansion,
     [QueryParams.GameIdFilter]: gameIdFilter,
@@ -351,9 +373,17 @@ function App() {
       case QueryParams.ShowTime: return true;
       case QueryParams.ShowYear: return true;
       case QueryParams.ShowIndividualUserRatings: return tab === 'user';
+      case QueryParams.ShowStatus: return tab === 'user';
+      case QueryParams.ShowPlays: return tab === 'user';
       case QueryParams.IncludeOwned: return tab === 'user';
       case QueryParams.IncludeWishlisted: return tab === 'user';
       case QueryParams.IncludeRated: return tab === 'user';
+      case QueryParams.IncludeWantToPlay: return tab === 'user';
+      case QueryParams.IncludeWantToBuy: return tab === 'user';
+      case QueryParams.IncludeWantInTrade: return tab === 'user';
+      case QueryParams.IncludeForTrade: return tab === 'user';
+      case QueryParams.IncludePreordered: return tab === 'user';
+      case QueryParams.IncludePrevOwned: return tab === 'user';
       case QueryParams.IncludeBase: return tab === 'user';
       case QueryParams.IncludeExpansion: return tab === 'user';
       case QueryParams.GameIdFilter: return tab === 'game';
@@ -398,6 +428,12 @@ function App() {
     includeOwned,
     includeWishlisted,
     includeRated,
+    includeWantToPlay,
+    includeWantToBuy,
+    includeWantInTrade,
+    includeForTrade,
+    includePreordered,
+    includePrevOwned,
     includeBase,
     includeExpansion,
     gameIdFilter,
@@ -463,11 +499,14 @@ function App() {
     + getColumnWidth(200, showGeekListSequence)
     + getColumnWidth(200, showGrIndex)
     + getColumnWidth(200 * (showIndividualUserRatings ? activeUsernames.length : 1), showUserRating) // user rating(s)
+    + getColumnWidth(200, showStatus)
+    + getColumnWidth(200, showPlays)
     + getColumnWidth(200, showPlayerRating)
     + getColumnWidth(200, showGeekRating)
     + getColumnWidth(200 * (playerCountRange[1] - playerCountRange[0] + 1), showPlayerCount) // player count rating
     + getColumnWidth(200, showWeight)
     + getColumnWidth(200, showTime)
+    + getColumnWidth(200, showYear)
     ;
 
   const displayMode: DisplayMode = columnWidths + 35 > screenWidth && singleColumnView && getIsMobileView(screenWidth) ? "vertical" : "horizontal";
@@ -507,7 +546,26 @@ function App() {
     }));
 
     try {
-      const rankings = await getRankings(activeUsernames, activeGameIds, activeThreadId, activeGeekListId, apiState, guardedSetApiState, activeIncludeOwned, activeIncludeRated, activeIncludeWishlisted, signal);
+      const rankings = await getRankings(
+        activeUsernames,
+        activeGameIds,
+        activeThreadId,
+        activeGeekListId,
+        apiState,
+        guardedSetApiState,
+        activeIncludeOwned,
+        activeIncludeRated,
+        activeIncludeWishlisted,
+        signal,
+        {
+          includeWantToPlay: activeIncludeWantToPlay,
+          includeWantToBuy: activeIncludeWantToBuy,
+          includeWantInTrade: activeIncludeWantInTrade,
+          includeForTrade: activeIncludeForTrade,
+          includePreordered: activeIncludePreordered,
+          includePrevOwned: activeIncludePrevOwned,
+        },
+      );
 
       if (signal?.aborted) {
         return;
@@ -599,6 +657,8 @@ function App() {
       showGrIndex: getShowGrIndex(),
       showUserRating,
       showIndividualUserRatings,
+      showStatus,
+      showPlays,
       showPlayerRating,
       showGeekRating,
       showPlayerCount,
@@ -658,7 +718,7 @@ function App() {
 
   useMemo(() => {
     updateAllRanks();
-  }, [tab, includeOwned, includeWishlisted, includeRated, includeBase, includeExpansion, gameIdFilter])
+  }, [tab, includeOwned, includeWishlisted, includeRated, includeWantToPlay, includeWantToBuy, includeWantInTrade, includeForTrade, includePreordered, includePrevOwned, includeBase, includeExpansion, gameIdFilter])
 
   const prevUsernamesRef = useRef<string[]>(usernames);
   useEffect(() => {
@@ -716,7 +776,7 @@ function App() {
       }
       controller.abort();
     };
-  }, [tab, activeUsernamesKey, activeGameIdsKey, activeThreadId, activeGeekListId, activeIncludeOwned, activeIncludeWishlisted, activeIncludeRated]);
+  }, [tab, activeUsernamesKey, activeGameIdsKey, activeThreadId, activeGeekListId, activeIncludeOwned, activeIncludeWishlisted, activeIncludeRated, activeIncludeWantToPlay, activeIncludeWantToBuy, activeIncludeWantInTrade, activeIncludeForTrade, activeIncludePreordered, activeIncludePrevOwned]);
 
   const filteredGamesCount = getFilteredGames().length;
 
@@ -958,6 +1018,8 @@ function App() {
           showGeekListSequence={getShowGeekListSequence()}
           showGrIndex={getShowGrIndex()}
           showUserRating={showUserRating}
+          showStatus={showStatus}
+          showPlays={showPlays}
           showPlayerRating={showPlayerRating}
           showGeekRating={showGeekRating}
           showPlayerCount={showPlayerCount}
@@ -1032,12 +1094,28 @@ function App() {
         setShowYear={setShowYear}
         showIndividualUserRatings={showIndividualUserRatings}
         setShowIndividualUserRatings={setShowIndividualUserRatings}
+        showStatus={showStatus}
+        setShowStatus={setShowStatus}
+        showPlays={showPlays}
+        setShowPlays={setShowPlays}
         includeOwned={includeOwned}
         setIncludeOwned={setIncludeOwned}
         includeWishlisted={includeWishlisted}
         setIncludeWishlisted={setIncludeWishlisted}
         includeRated={includeRated}
         setIncludeRated={setIncludeRated}
+        includeWantToPlay={includeWantToPlay}
+        setIncludeWantToPlay={setIncludeWantToPlay}
+        includeWantToBuy={includeWantToBuy}
+        setIncludeWantToBuy={setIncludeWantToBuy}
+        includeWantInTrade={includeWantInTrade}
+        setIncludeWantInTrade={setIncludeWantInTrade}
+        includeForTrade={includeForTrade}
+        setIncludeForTrade={setIncludeForTrade}
+        includePreordered={includePreordered}
+        setIncludePreordered={setIncludePreordered}
+        includePrevOwned={includePrevOwned}
+        setIncludePrevOwned={setIncludePrevOwned}
         includeBase={includeBase}
         setIncludeBase={setIncludeBase}
         includeExpansion={includeExpansion}

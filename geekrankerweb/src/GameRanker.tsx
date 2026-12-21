@@ -7,6 +7,7 @@ import { Tooltip, Switch, FormControlLabel, Pagination, Select, MenuItem } from 
 
 import styled from "styled-components"
 import { getSortLabel, DisplayMode, SortOptions, SortDirection, getDefaultSortDirection, getGameUserRating, getBggGameUrl, getGamePlayerCountStats, getShowCondensedFooter } from './Utilities';
+import { getGamePlaysByUser, getGameStatusBadges, getGameTotalPlays } from './domain/status';
 
 import grMeeple from './images/gr-meeple.png'
 import grMeepleInactive from './images/gr-meeple-inactive.png'
@@ -205,6 +206,29 @@ const BarRank = styled.span`
   padding-left: 6px;
 `;
 
+const StatusBadgeList = styled.div`
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+`;
+
+const StatusPill = styled.span<{ $variant: string }>`
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 10px;
+  color: #fff;
+  background-color: ${props =>
+    props.$variant === 'wtp' ? '#F25D07'
+    : props.$variant === 'own' ? '#348CE9'
+    : props.$variant === 'wish' ? '#7B61FF'
+    : props.$variant === 'pre' ? '#0F9D58'
+    : '#607D8B'};
+`;
+
 interface GameRankerProps {
   usernames: string[],
   gameIds: number[],
@@ -235,6 +259,8 @@ interface GameRankerProps {
   showGeekListSequence: boolean,
   showGrIndex: boolean,
   showUserRating: boolean,
+  showStatus?: boolean,
+  showPlays?: boolean,
   showPlayerRating: boolean,
   showGeekRating: boolean,
   showPlayerCount: boolean,
@@ -280,6 +306,8 @@ function GameRanker({
   showGeekListSequence,
   showGrIndex,
   showUserRating,
+  showStatus = false,
+  showPlays = false,
   showPlayerRating,
   showGeekRating,
   showPlayerCount,
@@ -430,6 +458,45 @@ function GameRanker({
     );
   }
 
+  const statusBadgesCell = (game: Game) => {
+    const badges = getGameStatusBadges(game, usernames);
+    if (!badges.length) return null;
+
+    const tooltipText = badges
+      .map(b => (usernames.length > 1 ? `${b.label}: ${b.users.join(', ')}` : b.label))
+      .join(' · ');
+
+    return (
+      <Tooltip title={tooltipText}>
+        <StatusBadgeList>
+          {badges.map(badge => (
+            <StatusPill key={badge.key} $variant={badge.key}>
+              {usernames.length > 1 ? `${badge.shortLabel} (${badge.users.length})` : badge.shortLabel}
+            </StatusPill>
+          ))}
+        </StatusBadgeList>
+      </Tooltip>
+    );
+  };
+
+  const playsCell = (game: Game) => {
+    const totalPlays = getGameTotalPlays(game, usernames);
+    if (totalPlays <= 0) return null;
+
+    if (usernames.length > 1) {
+      const breakdown = getGamePlaysByUser(game, usernames)
+        .map(entry => `${entry.username}: ${entry.plays}`)
+        .join(', ');
+      return (
+        <Tooltip title={breakdown}>
+          <span>{totalPlays}</span>
+        </Tooltip>
+      );
+    }
+
+    return <span>{totalPlays}</span>;
+  };
+
   const slugify = (str: string) =>
     str
       .toLowerCase()
@@ -464,6 +531,8 @@ function GameRanker({
                 {showGeekListSequence && barHeader("geek-list")}
                 {showGrIndex && <Tooltip title="The score of all columns with orange meeples">{barHeader("gr-index")}</Tooltip>}
                 {showUserRating && (showIndividualUserRatings || usernames.length < 2 ? usernames.map(u => barHeaderDynamic(`user-${u}`, u.toUpperCase())) : barHeader(`user-rating`))}
+                {showStatus && barHeader("status")}
+                {showPlays && barHeader("plays")}
                 {showPlayerRating && barHeader("player-rating")}
                 {showGeekRating && barHeader("geek-rating")}
                 {showPlayerCount && playerCountArray.map(pc => barHeaderDynamic(`playercount-${pc}`, `${pc}-Player`))}
@@ -494,6 +563,8 @@ function GameRanker({
               usernames.map(u => <HorizontalCell key={`userRating-${g.gameId}-${u}`}>{userRatingBar(u, g)}</HorizontalCell>) :
               <HorizontalCell>{userRatingBar("", g)}</HorizontalCell>
             )}
+            {showStatus && <HorizontalCell>{statusBadgesCell(g)}</HorizontalCell>}
+            {showPlays && <HorizontalCell>{playsCell(g)}</HorizontalCell>}
             {showPlayerRating && <HorizontalCell>{bar(g.avgPlayerRating, 10, g.avgPlayerRatingRank)}</HorizontalCell>}
             {showGeekRating && <HorizontalCell>{bar(g.geekRating, 10, g.geekRatingRank)}</HorizontalCell>}
             {showPlayerCount && playerCountArray.map(pc => <HorizontalCell key={`h-pc-${pc}`}>{playerCountBar(pc, g)}</HorizontalCell>)}
@@ -516,6 +587,8 @@ function GameRanker({
               usernames.map(u => verticalCell(u, userRatingBar(u, g), g.gameId)) :
               verticalCell(getSortLabel("user-rating"), userRatingBar("", g))
             )}
+            {showStatus && verticalCell(getSortLabel("status"), statusBadgesCell(g))}
+            {showPlays && verticalCell(getSortLabel("plays"), playsCell(g))}
             {showPlayerRating && verticalCell(getSortLabel("player-rating"), bar(g.avgPlayerRating, 10, g.avgPlayerRatingRank))}
             {showGeekRating && verticalCell(getSortLabel("geek-rating"), bar(g.geekRating, 10, g.geekRatingRank))}
             {showPlayerCount && playerCountArray.map(pc => verticalCell(`${pc}-Player Rating`, playerCountBar(pc, g), pc))}

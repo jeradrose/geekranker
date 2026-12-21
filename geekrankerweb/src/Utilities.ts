@@ -2,7 +2,7 @@ import { Game, PlayerCountStats } from "./models";
 
 export type SelectedTab = "user" | "game" | "thread" | "geeklist" | "advanced";
 
-export const sortOptions = ["game", "id", "gr-index", "user-rating", "player-rating", "geek-rating", "weight", "time", "thread", "geek-list", "year"] as const;
+export const sortOptions = ["game", "id", "gr-index", "user-rating", "status", "plays", "player-rating", "geek-rating", "weight", "time", "thread", "geek-list", "year"] as const;
 export type SortOptions = typeof sortOptions[number];
 export type SortDirection = "asc" | "desc";
 
@@ -47,9 +47,17 @@ export enum QueryParams {
   ShowTime = "st",
   ShowYear = "sy",
   ShowIndividualUserRatings = "sir",
+  ShowStatus = "sst",
+  ShowPlays = "spl",
   IncludeOwned = "own",
   IncludeWishlisted = "wish",
   IncludeRated = "rated",
+  IncludeWantToPlay = "wtp",
+  IncludeWantToBuy = "wtb",
+  IncludeWantInTrade = "wit",
+  IncludeForTrade = "ft",
+  IncludePreordered = "pre",
+  IncludePrevOwned = "prev",
   IncludeBase = "base",
   IncludeExpansion = "exp",
   GameIdFilter = "fid",
@@ -84,9 +92,17 @@ export const defaultQueryValues: { [key in QueryParams]: number | string | boole
   [QueryParams.ShowTime]: true,
   [QueryParams.ShowYear]: false,
   [QueryParams.ShowIndividualUserRatings]: false,
+  [QueryParams.ShowStatus]: false,
+  [QueryParams.ShowPlays]: false,
   [QueryParams.IncludeOwned]: true,
   [QueryParams.IncludeWishlisted]: false,
   [QueryParams.IncludeRated]: false,
+  [QueryParams.IncludeWantToPlay]: false,
+  [QueryParams.IncludeWantToBuy]: false,
+  [QueryParams.IncludeWantInTrade]: false,
+  [QueryParams.IncludeForTrade]: false,
+  [QueryParams.IncludePreordered]: false,
+  [QueryParams.IncludePrevOwned]: false,
   [QueryParams.IncludeBase]: true,
   [QueryParams.IncludeExpansion]: false,
   [QueryParams.GameIdFilter]: "all",
@@ -141,6 +157,8 @@ export const getSortLabel = (sortOption: SortOptions) => {
     case "geek-list": return "# on GeekList";
     case "gr-index": return "GR Index";
     case "user-rating": return "User Rating";
+    case "status": return "Status";
+    case "plays": return "Plays";
     case "player-rating": return "Average Rating";
     case "geek-rating": return "Geek Rating";
     case "weight": return "Weight";

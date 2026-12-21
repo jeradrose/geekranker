@@ -1,5 +1,6 @@
 import { Game } from "../models";
 import { getBggGameUrl, getGamePlayerCountStats, getGameUserRating, getSortLabel } from "../Utilities";
+import { formatStatusBadgesForCsv, getGameTotalPlays } from "./status";
 
 export interface CsvExportOptions {
   games: Game[];
@@ -10,6 +11,8 @@ export interface CsvExportOptions {
   showGrIndex: boolean;
   showUserRating: boolean;
   showIndividualUserRatings: boolean;
+  showStatus?: boolean;
+  showPlays?: boolean;
   showPlayerRating: boolean;
   showGeekRating: boolean;
   showPlayerCount: boolean;
@@ -29,6 +32,8 @@ export const getCsvFromGames = (options: CsvExportOptions): string => {
     showGrIndex: showGrIndexCol,
     showUserRating,
     showIndividualUserRatings,
+    showStatus,
+    showPlays,
     showPlayerRating,
     showGeekRating,
     showPlayerCount,
@@ -53,6 +58,8 @@ export const getCsvFromGames = (options: CsvExportOptions): string => {
       header.push(getSortLabel("user-rating"));
     }
   }
+  if (showStatus) header.push(getSortLabel("status"));
+  if (showPlays) header.push(getSortLabel("plays"));
   if (showPlayerRating) header.push(getSortLabel("player-rating"));
   if (showGeekRating) header.push(getSortLabel("geek-rating"));
   if (showPlayerCount) header.push(...activePlayerCounts.map(pc => `${pc}-Player`));
@@ -79,6 +86,13 @@ export const getCsvFromGames = (options: CsvExportOptions): string => {
       } else {
         row.push((g.avgUserRating ?? "").toString());
       }
+    }
+    if (showStatus) {
+      row.push(`"${formatStatusBadgesForCsv(g, activeUsernames).replaceAll('"', '""')}"`);
+    }
+    if (showPlays) {
+      const plays = getGameTotalPlays(g, activeUsernames);
+      row.push(plays > 0 ? plays.toString() : "");
     }
     if (showPlayerRating) row.push(g.avgPlayerRating.toString());
     if (showGeekRating) row.push(g.geekRating.toString());

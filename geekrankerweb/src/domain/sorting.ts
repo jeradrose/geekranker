@@ -1,6 +1,7 @@
 import { Game } from "../models";
 import { SortDirection, getDefaultSortDirection, getGameUserRating } from "../Utilities";
 import { getAvgUserRatings } from "./scoring";
+import { getGameStatusSortScore, getGameTotalPlays } from "./status";
 
 export const getGamesSortedByPlayerCount = (
   games: Game[],
@@ -56,6 +57,8 @@ export const getSortedGames = (
                     (sort === 'year') ? [...filteredGames].sort((a, b) => dir * (a.yearPublished - b.yearPublished)) :
                       (sort === 'gr-index') ? [...filteredGames].sort((a, b) => dir * (a.grIndex - b.grIndex)) :
                         (sort === 'user-rating') ? [...filteredGames].sort((a, b) => dir * ((getAvgUserRatings(a, activeUsernames) || 0) - (getAvgUserRatings(b, activeUsernames) || 0))) :
-                          (sort as string).startsWith('user-') ? getGamesSortedByUserRatings(filteredGames, sort.split("-")[1], direction) :
-                            filteredGames;
+                          (sort === 'status') ? [...filteredGames].sort((a, b) => dir * (getGameStatusSortScore(a, activeUsernames) - getGameStatusSortScore(b, activeUsernames))) :
+                            (sort === 'plays') ? [...filteredGames].sort((a, b) => dir * (getGameTotalPlays(a, activeUsernames) - getGameTotalPlays(b, activeUsernames))) :
+                              (sort as string).startsWith('user-') ? getGamesSortedByUserRatings(filteredGames, sort.split("-")[1], direction) :
+                                filteredGames;
 };

@@ -22,6 +22,15 @@ const throwIfAborted = (signal?: AbortSignal) => {
   }
 };
 
+export interface ExtraStatusFilters {
+  includeWantToPlay?: boolean;
+  includeWantToBuy?: boolean;
+  includeWantInTrade?: boolean;
+  includeForTrade?: boolean;
+  includePreordered?: boolean;
+  includePrevOwned?: boolean;
+}
+
 export const getRankings = async (
   usernames: string[],
   gameIds: number[],
@@ -33,6 +42,7 @@ export const getRankings = async (
   includeRated: boolean,
   includeWishlisted: boolean,
   signal?: AbortSignal,
+  extraStatusFilters: ExtraStatusFilters = {},
 ): Promise<GetRankingsResponse> => {
   throwIfAborted(signal);
 
@@ -51,7 +61,13 @@ export const getRankings = async (
     .filter(s =>
       (s.isOwned && includeOwned) ||
       (s.isWishlisted && includeWishlisted) ||
-      (!s.isOwned && !s.isWishlisted && includeRated)
+      (Boolean(s.rating) && includeRated) ||
+      (Boolean(s.isWantToPlay) && Boolean(extraStatusFilters.includeWantToPlay)) ||
+      (Boolean(s.isWantToBuy) && Boolean(extraStatusFilters.includeWantToBuy)) ||
+      (Boolean(s.isWantInTrade) && Boolean(extraStatusFilters.includeWantInTrade)) ||
+      (Boolean(s.isForTrade) && Boolean(extraStatusFilters.includeForTrade)) ||
+      (Boolean(s.isPreordered) && Boolean(extraStatusFilters.includePreordered)) ||
+      (Boolean(s.isPrevOwned) && Boolean(extraStatusFilters.includePrevOwned))
     )
     .map(s => s.gameId);
 
@@ -243,7 +259,15 @@ export const getUsers = async (usernames: string[], gameExpirations: GameExpirat
     .map(u => safeParseJson<unknown>(localStorage.getItem(`user-${u}`)))
     .filter((parsed): parsed is UserStats[] => Array.isArray(parsed))
     .flat()
-    .filter((us: UserStats) => Boolean(us && typeof us.username === 'string' && typeof us.gameId === 'number' && !getDateHasExpired(us.cacheDate)));
+    .filter((us: UserStats) =>
+      Boolean(
+        us &&
+        typeof us.username === 'string' &&
+        typeof us.gameId === 'number' &&
+        typeof us.isWantToPlay === 'boolean' &&
+        !getDateHasExpired(us.cacheDate)
+      )
+    );
 
   const missingUsernames = usernames.filter(u => !userStats.find(us => us.username === u));
 
@@ -338,11 +362,19 @@ const bggCollectionToUserStats = (bggCollection: BggCollection, username: string
     .map(g => {
       const ratingValue = g.stats?.[0]?.rating?.[0]?.$?.value;
       const parsedRating = ratingValue && ratingValue !== "N/A" ? parseFloat(ratingValue) : undefined;
+      const statusAttrs = g.status?.[0]?.$;
       return {
         username,
         gameId: parseInt(g.$.objectid),
-        isOwned: g.status?.[0]?.$?.own === "1",
-        isWishlisted: g.status?.[0]?.$?.wishlist === "1",
+        isOwned: statusAttrs?.own === "1",
+        isWishlisted: statusAttrs?.wishlist === "1",
+        isWantToPlay: statusAttrs?.wanttoplay === "1",
+        isWantToBuy: statusAttrs?.wanttobuy === "1",
+        isWantInTrade: statusAttrs?.want === "1",
+        isForTrade: statusAttrs?.fortrade === "1",
+        isPreordered: statusAttrs?.preordered === "1",
+        isPrevOwned: statusAttrs?.prevowned === "1",
+        numPlays: parseInt(firstString(g.numplays) || "0") || 0,
         rating: parsedRating !== undefined && !isNaN(parsedRating) ? parsedRating : undefined,
         rank: undefined,
         cacheDate: new Date(),
