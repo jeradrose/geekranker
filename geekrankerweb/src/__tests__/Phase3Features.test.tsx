@@ -1,3 +1,4 @@
+import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
@@ -176,9 +177,14 @@ describe('Phase 3 features', () => {
         throw new Error(`Unexpected URL: ${url}`);
       });
 
-      render(<App />);
+      render(
+        <React.StrictMode>
+          <App />
+        </React.StrictMode>,
+      );
 
       expect(screen.getByPlaceholderText('BGG Username(s)')).toHaveValue('alice');
+      expect(localStorage.getItem('savedUsernames')).toBe('alice');
       expect(screen.getByText(/welcome to geek ranker/i)).toBeInTheDocument();
       expect(fetchSpy).not.toHaveBeenCalled();
 

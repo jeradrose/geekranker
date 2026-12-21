@@ -660,19 +660,15 @@ function App() {
     updateAllRanks();
   }, [tab, includeOwned, includeWishlisted, includeRated, includeBase, includeExpansion, gameIdFilter])
 
-  const hasSyncedUsernamesRef = useRef(false);
+  const prevUsernamesRef = useRef<string[]>(usernames);
   useEffect(() => {
     const formatted = usernames.map(u => u.indexOf(' ') >= 0 ? `"${u}"` : u).join(' ');
-    if (!hasSyncedUsernamesRef.current) {
-      hasSyncedUsernamesRef.current = true;
-      if (usernames.length) {
-        localStorage.setItem(SAVED_USERNAMES_KEY, formatted);
-      }
-      return;
-    }
-    setUsernamesInput(formatted);
-    if (formatted) {
+    if (usernames.length) {
       localStorage.setItem(SAVED_USERNAMES_KEY, formatted);
+    }
+    if (prevUsernamesRef.current !== usernames) {
+      prevUsernamesRef.current = usernames;
+      setUsernamesInput(formatted);
     }
   }, [usernames]);
 
