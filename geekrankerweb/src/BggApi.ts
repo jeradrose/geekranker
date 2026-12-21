@@ -128,6 +128,8 @@ const fetchFromBgg = async <T>(url: string, apiState: ApiState, setApiState: Set
           setApiState(prev => ({
             ...prev,
             isRequestPending: true,
+            retryAttempt: tries,
+            maxRetries,
           }));
           await delay(2000 * (tries + 1), signal);
           return await fetchFromBgg(url, apiState, setApiState, tries + 1, signal);
@@ -138,9 +140,22 @@ const fetchFromBgg = async <T>(url: string, apiState: ApiState, setApiState: Set
           ...prev,
           isTooManyRetries: true,
           isRequestPending: undefined,
+          retryAttempt: undefined,
+          maxRetries: undefined,
         }));
         throw new Error("Too many retries waiting for BGG API");
       }
+
+      setApiState(prev =>
+        prev.isRequestPending
+          ? {
+              ...prev,
+              isRequestPending: undefined,
+              retryAttempt: undefined,
+              maxRetries: undefined,
+            }
+          : prev
+      );
 
       const parser = new xml2js.Parser();
       return await parser.parseStringPromise(responseText);
@@ -156,6 +171,8 @@ const fetchFromBgg = async <T>(url: string, apiState: ApiState, setApiState: Set
         ...prev,
         isTooManyRetries: true,
         isRequestPending: undefined,
+        retryAttempt: undefined,
+        maxRetries: undefined,
       }));
     } else {
       const message = response.status === 401
@@ -165,6 +182,8 @@ const fetchFromBgg = async <T>(url: string, apiState: ApiState, setApiState: Set
         ...prev,
         errorMessage: message,
         isRequestPending: undefined,
+        retryAttempt: undefined,
+        maxRetries: undefined,
       }));
     }
     throw new Error(response.statusText || `HTTP ${response.status}`);
@@ -181,6 +200,8 @@ const fetchFromBgg = async <T>(url: string, apiState: ApiState, setApiState: Set
           ...prev,
           errorMessage: "Failed to load data from the BGG API. Please try again.",
           isRequestPending: undefined,
+          retryAttempt: undefined,
+          maxRetries: undefined,
         };
       });
     }

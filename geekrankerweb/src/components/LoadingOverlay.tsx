@@ -1,4 +1,5 @@
 import styled, { keyframes } from "styled-components";
+import { Button } from "@mui/material";
 import { ApiState } from "../Utilities";
 import grMeeple from "../images/gr-meeple.png";
 
@@ -21,7 +22,7 @@ const LoadingState = styled.div`
   left: 0;
   align-items: center;
   width: 300px;
-  height: 100px;
+  min-height: 100px;
 
   border-radius: 20px;
   background-color: #fcfcfc;
@@ -88,6 +89,13 @@ const GameProgressRank = styled.div`
   color: #348CE9;
 `;
 
+const LoadingSubtext = styled.div`
+  font-size: 12px;
+  color: #666;
+  text-align: center;
+  margin-top: 2px;
+`;
+
 const ErrorState = styled.div`
   color: #F25D07;
   display: inline-flex;
@@ -110,9 +118,10 @@ const ErrorState = styled.div`
 interface LoadingOverlayProps {
   apiState: ApiState;
   screenWidth: number;
+  onCancel?: () => void;
 }
 
-function LoadingOverlay({ apiState, screenWidth }: LoadingOverlayProps) {
+function LoadingOverlay({ apiState, screenWidth, onCancel }: LoadingOverlayProps) {
   const hasProgress = (apiState.maxItem || 0) > 1;
 
   return (
@@ -150,6 +159,20 @@ function LoadingOverlay({ apiState, screenWidth }: LoadingOverlayProps) {
                 </>
               }
             </GameProgress>
+            {apiState.isRequestPending ? (
+              <LoadingSubtext>
+                Queued at BGG — waiting for response{apiState.retryAttempt && apiState.maxRetries ? ` (attempt ${apiState.retryAttempt}/${apiState.maxRetries})` : ''}...
+              </LoadingSubtext>
+            ) : apiState.currentlyLoading === "games" && hasProgress ? (
+              <LoadingSubtext>
+                Batch {(apiState.currentItem || 0) + 1} of {apiState.maxItem}
+              </LoadingSubtext>
+            ) : null}
+            {onCancel && (
+              <Button size="small" onClick={onCancel} sx={{ mt: 0.5, textTransform: 'none' }}>
+                Cancel
+              </Button>
+            )}
           </LoadingState>
         </EmptyState>
       }

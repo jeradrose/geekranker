@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import {
+  BGG_QUEUED_XML,
   buildCollectionXml,
   buildThingXml,
   createFetchResponse,
@@ -304,6 +305,77 @@ describe('Phase 3 features', () => {
       });
 
       expect(getRenderedGameNames()).toEqual(['Short', 'Medium', 'Long']);
+    });
+  });
+
+  describe('UX-09: queued BGG status text and cancel button', () => {
+    it('shows queued retry attempt text during HTTP 202 wait and clears it once 200 succeeds', async () => {
+      vi.useFakeTimers();
+      let collectionCalls = 0;
+
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes('/collection?username=alice')) {
+          collectionCalls++;
+          if (collectionCalls === 1) {
+            return createFetchResponse(BGG_QUEUED_XML, 202, 'Accepted');
+          }
+          return createFetchResponse(buildCollectionXml([{ objectId: 174430, own: true, rating: 9 }]));
+        }
+        if (url.includes('/thing?id=174430')) {
+          return createFetchResponse(buildThingXml([{ id: 174430, name: 'Gloomhaven' }]));
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      });
+
+      setUrlSearch('u=alice');
+      render(<App />);
+
+      await vi.advanceTimersByTimeAsync(100);
+      expect(screen.getByText(/queued at bgg — waiting for response \(attempt 1\/10\)\.\.\./i)).toBeInTheDocument();
+
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(screen.getByText('Gloomhaven')).toBeInTheDocument();
+      expect(screen.queryByText(/queued at bgg/i)).not.toBeInTheDocument();
+    });
+
+    it('cancels an active fetch, hides the overlay, re-enables Load Games, and ignores late responses', async () => {
+      let aliceSignal: AbortSignal | undefined;
+      let resolveAlice!: (response: Response) => void;
+
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        const url = String(input);
+        if (url.includes('/collection?username=alice')) {
+          aliceSignal = init?.signal ?? undefined;
+          return await new Promise<Response>((resolve) => {
+            resolveAlice = resolve;
+          });
+        }
+        if (url.includes('/thing?id=174430')) {
+          return createFetchResponse(buildThingXml([{ id: 174430, name: 'Late Game' }]));
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      });
+
+      setUrlSearch('u=alice');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(aliceSignal).toBeDefined();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /^cancel$/i }));
+
+      expect(aliceSignal?.aborted).toBe(true);
+      expect(screen.queryByText(/loading users/i)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^load games$/i })).toBeEnabled();
+      expect(screen.getByText(/loading cancelled\./i)).toBeInTheDocument();
+
+      resolveAlice(createFetchResponse(buildCollectionXml([{ objectId: 174430, own: true, rating: 9 }])));
+      await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 20));
+
+      expect(screen.queryByText('Late Game')).not.toBeInTheDocument();
     });
   });
 });

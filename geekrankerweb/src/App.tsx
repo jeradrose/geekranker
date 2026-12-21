@@ -160,6 +160,7 @@ function App() {
   const geekListIdRef = useRef<HTMLInputElement>(null);
 
   const renderCount = useRef<number>(0);
+  const activeAbortControllerRef = useRef<AbortController | null>(null);
 
   // User option nullable defaults
   const idealTimeDefault = 60;
@@ -491,6 +492,8 @@ function App() {
               currentItem: undefined,
               maxItem: undefined,
               isRequestPending: undefined,
+              retryAttempt: undefined,
+              maxRetries: undefined,
             }
           : prev
       );
@@ -575,6 +578,8 @@ function App() {
           currentItem: undefined,
           maxItem: undefined,
           isRequestPending: undefined,
+              retryAttempt: undefined,
+              maxRetries: undefined,
         }));
       }
     }
@@ -689,10 +694,30 @@ function App() {
     return () => window.removeEventListener("resize", updateMedia);
   });
 
+  const cancelLoading = () => {
+    activeAbortControllerRef.current?.abort();
+    activeAbortControllerRef.current = null;
+    setApiState(prev => ({
+      ...prev,
+      currentlyLoading: undefined,
+      currentItem: undefined,
+      maxItem: undefined,
+      isRequestPending: undefined,
+      retryAttempt: undefined,
+      maxRetries: undefined,
+    }));
+    setSnackbarMessage("Loading cancelled.");
+    setOpenSnackbar(true);
+  };
+
   useEffect(() => {
     const controller = new AbortController();
+    activeAbortControllerRef.current = controller;
     getApiData(controller.signal);
     return () => {
+      if (activeAbortControllerRef.current === controller) {
+        activeAbortControllerRef.current = null;
+      }
       controller.abort();
     };
   }, [tab, activeUsernamesKey, activeGameIdsKey, activeThreadId, activeGeekListId, activeIncludeOwned, activeIncludeWishlisted, activeIncludeRated]);
@@ -955,7 +980,7 @@ function App() {
           page={page}
           setPage={setPage}
         />
-        <LoadingOverlay apiState={apiState} screenWidth={screenWidth} />
+        <LoadingOverlay apiState={apiState} screenWidth={screenWidth} onCancel={cancelLoading} />
         {getSortedGames().length === 0 && !apiState.currentlyLoading && !apiState.isTooManyRetries && !apiState.errorMessage &&
           <IntroCards
             tab={tab}

@@ -18,6 +18,8 @@ export interface ApiState {
   currentItem?: number,
   maxItem?: number,
   isRequestPending?: boolean,
+  retryAttempt?: number,
+  maxRetries?: number,
   isTooManyRetries?: boolean,
   isNotFound?: boolean,
   usernamesNotFound?: string[],

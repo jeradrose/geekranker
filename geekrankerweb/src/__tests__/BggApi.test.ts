@@ -117,20 +117,34 @@ describe('BggApi', () => {
     expect(fetchSpy).toHaveBeenNthCalledWith(2, `https://proxy.example.com/bgg?foo=bar&url=${expectedTarget}`, undefined);
   });
 
-  it('retries queued BGG responses and sets isRequestPending', async () => {
+  it('retries queued BGG responses, sets retry metadata during wait, and clears it on success', async () => {
     vi.useFakeTimers();
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(createFetchResponse(BGG_QUEUED_XML, 202, 'Accepted'))
       .mockResolvedValueOnce(createFetchResponse(buildCollectionXml([{ objectId: 174430, own: true, rating: 8 }])));
-    const { setApiState, getState } = createMockSetApiState({ currentlyLoading: 'users' });
+    const states: ApiState[] = [];
+    let state: ApiState = { currentlyLoading: 'users' };
+    const setApiState = vi.fn<SetApiState>((updater) => {
+      state = typeof updater === 'function' ? updater(state) : updater;
+      states.push(state);
+    });
 
     const promise = getBggCollection('alice', {}, setApiState);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(state).toEqual({
+      currentlyLoading: 'users',
+      isRequestPending: true,
+      retryAttempt: 1,
+      maxRetries: 10,
+    });
+
     await vi.advanceTimersByTimeAsync(4000);
     const result = await promise;
 
     expect(fetchSpy).toHaveBeenCalledTimes(2);
-    expect(getState()).toEqual({ currentlyLoading: 'users', isRequestPending: true });
+    expect(states[0]).toMatchObject({ isRequestPending: true, retryAttempt: 1, maxRetries: 10 });
+    expect(state).toEqual({ currentlyLoading: 'users' });
     expect(result.item).toHaveLength(1);
   });
 
