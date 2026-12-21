@@ -88,6 +88,33 @@ const SliderValue = styled.div`
   color: #348CE9;
 `;
 
+const PlayerCountChipGrid = styled.div<{ $dimmed?: boolean }>`
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin: 4px 0 10px 30px;
+  opacity: ${props => props.$dimmed ? 0.5 : 1};
+`;
+
+const PlayerCountChip = styled.button<{ $active: boolean; $variant: 'column' | 'score' }>`
+  border: 1px solid ${props => props.$active ? (props.$variant === 'score' ? '#F25D07' : '#348CE9') : '#ccc'};
+  background-color: ${props => props.$active ? (props.$variant === 'score' ? '#F25D07' : '#348CE9') : '#fff'};
+  color: ${props => props.$active ? '#fff' : '#555'};
+  border-radius: 12px;
+  padding: 4px 0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+
+  &:hover {
+    border-color: ${props => props.$variant === 'score' ? '#F25D07' : '#348CE9'};
+  }
+`;
+
+const PLAYER_COUNT_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
 const toggle = (
   value: boolean,
   setter: (value: React.SetStateAction<boolean>) => void,
@@ -132,8 +159,10 @@ export interface SettingsDrawerProps {
   setShowGeekRating: React.Dispatch<React.SetStateAction<boolean>>;
   showPlayerCount: boolean;
   setShowPlayerCount: React.Dispatch<React.SetStateAction<boolean>>;
-  playerCountRange: number[];
-  setPlayerCountRange: React.Dispatch<React.SetStateAction<number[]>>;
+  playerCounts: number[];
+  onTogglePlayerCount: (count: number) => void;
+  scoredPlayerCounts: number[];
+  onToggleScoredPlayerCount: (count: number) => void;
   showWeight: boolean;
   setShowWeight: React.Dispatch<React.SetStateAction<boolean>>;
   showTime: boolean;
@@ -226,8 +255,10 @@ function SettingsDrawer({
   setShowGeekRating,
   showPlayerCount,
   setShowPlayerCount,
-  playerCountRange,
-  setPlayerCountRange,
+  playerCounts,
+  onTogglePlayerCount,
+  scoredPlayerCounts,
+  onToggleScoredPlayerCount,
   showWeight,
   setShowWeight,
   showTime,
@@ -332,11 +363,24 @@ function SettingsDrawer({
           {toggle(showPlayerRating, setShowPlayerRating, "Average Rating")}
           {toggle(showGeekRating, setShowGeekRating, "Geek Rating")}
           {toggle(showPlayerCount, setShowPlayerCount, `Player Count Rating(s)`)}
-          <SliderContainer>
-            <SliderValue style={{ color: (showPlayerCount ? "" : "#000"), opacity: (showPlayerCount ? 1 : .38) }}>{playerCountRange[0]}</SliderValue>
-            <StyledSlider min={1} max={10} step={1} value={playerCountRange} onChange={(event, value) => handleSliderChange(event, () => setPlayerCountRange(value as number[]))} />
-            <SliderValue style={{ color: (showPlayerCount ? "" : "#000"), opacity: (showPlayerCount ? 1 : .38) }}>{playerCountRange[1]}</SliderValue>
-          </SliderContainer>
+          <PlayerCountChipGrid role="group" aria-label="Visible player counts" $dimmed={!showPlayerCount}>
+            {PLAYER_COUNT_OPTIONS.map(count => {
+              const isSelected = playerCounts.includes(count);
+              return (
+                <PlayerCountChip
+                  key={`col-pc-${count}`}
+                  type="button"
+                  $active={isSelected}
+                  $variant="column"
+                  aria-pressed={isSelected}
+                  aria-label={`Column ${count} player`}
+                  onClick={() => onTogglePlayerCount(count)}
+                >
+                  {count}p
+                </PlayerCountChip>
+              );
+            })}
+          </PlayerCountChipGrid>
           {toggle(showWeight, setShowWeight, "Weight")}
           {toggle(showTime, setShowTime, "Time")}
           {toggle(showYear, setShowYear, "Year Published")}
@@ -400,6 +444,24 @@ function SettingsDrawer({
           {toggle(scorePlayerRating, setScorePlayerRating, "Avg. Player Rating")}
           {toggle(scoreGeekRating, setScoreGeekRating, "Geek Rating")}
           {toggle(scorePlayerCount, setScorePlayerCount, "Player Count")}
+          <PlayerCountChipGrid role="group" aria-label="Scored player counts" $dimmed={!scorePlayerCount}>
+            {PLAYER_COUNT_OPTIONS.map(count => {
+              const isScored = scorePlayerCount && scoredPlayerCounts.includes(count);
+              return (
+                <PlayerCountChip
+                  key={`score-pc-${count}`}
+                  type="button"
+                  $active={isScored}
+                  $variant="score"
+                  aria-pressed={isScored}
+                  aria-label={`Score ${count} player`}
+                  onClick={() => onToggleScoredPlayerCount(count)}
+                >
+                  {count}p
+                </PlayerCountChip>
+              );
+            })}
+          </PlayerCountChipGrid>
           {toggle(scoreIdealWeight, setScoreIdealWeight, "Ideal Weight")}
           <SliderContainer>
             <SliderValue style={{ color: (scoreIdealWeight ? "" : "#000"), opacity: (scoreIdealWeight ? 1 : .38) }}>{idealWeight}</SliderValue>

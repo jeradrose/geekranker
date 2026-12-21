@@ -294,4 +294,81 @@ describe('Phase 3 Batch 2 features', () => {
       expect(screen.queryByText(/welcome to geek ranker/i)).not.toBeInTheDocument();
     });
   });
+
+  describe('UX-01: clickable 1-10 player-count chips and independent scoring toggles', () => {
+    const setupPlayerCountMocks = () => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes('/collection?username=alice')) {
+          return createFetchResponse(buildCollectionXml([{ objectId: 1, own: true, rating: 8 }]));
+        }
+        if (url.includes('/thing?id=1')) {
+          return createFetchResponse(
+            buildThingXml([
+              {
+                id: 1,
+                name: 'Versatile Game',
+                average: 8.0,
+                playerCountPolls: [
+                  { numPlayers: '2', best: 10, recommended: 0, notRecommended: 0 },
+                  { numPlayers: '3', best: 0, recommended: 0, notRecommended: 10 },
+                  { numPlayers: '4', best: 6, recommended: 0, notRecommended: 4 },
+                  { numPlayers: '5', best: 8, recommended: 2, notRecommended: 0 },
+                ],
+              },
+            ]),
+          );
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      });
+    };
+
+    it('adds/removes visible player-count columns using clickable chips and supports legacy ?pc=2+4 URLs', async () => {
+      setupPlayerCountMocks();
+      setUrlSearch('u=alice&pc=2+4');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Versatile Game')).toBeInTheDocument();
+      });
+
+      expect(screen.getByText('2-Player')).toBeInTheDocument();
+      expect(screen.getByText('3-Player')).toBeInTheDocument();
+      expect(screen.getByText('4-Player')).toBeInTheDocument();
+      expect(screen.queryByText('5-Player')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /open settings/i }));
+      const drawer = screen.getByRole('presentation');
+      fireEvent.click(within(drawer).getByRole('button', { name: 'Column 5 player' }));
+      fireEvent.click(within(drawer).getByRole('button', { name: 'Column 3 player' }));
+
+      await waitFor(() => {
+        expect(screen.getByText('5-Player')).toBeInTheDocument();
+        expect(screen.queryByText('3-Player')).not.toBeInTheDocument();
+      });
+      expect(window.location.search).toContain('pc=2%2C4%2C5');
+    });
+
+    it('toggles individual player-count header meeples independently and syncs scpcs URL param', async () => {
+      setupPlayerCountMocks();
+      setUrlSearch('u=alice&pc=2+4&scur=0&scpr=0');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Versatile Game')).toBeInTheDocument();
+      });
+
+      const threePlayerHeader = screen.getByText('3-Player').parentElement!;
+      const threePlayerMeeple = within(threePlayerHeader).getByRole('img', { name: 'Included in the GR Index' });
+      fireEvent.click(threePlayerMeeple);
+
+      await waitFor(() => {
+        expect(within(threePlayerHeader).getByRole('img', { name: 'Excluded from the GR Index' })).toBeInTheDocument();
+        expect(window.location.search).toContain('scpcs=2%2C4');
+      });
+
+      const twoPlayerHeader = screen.getByText('2-Player').parentElement!;
+      expect(within(twoPlayerHeader).getByRole('img', { name: 'Included in the GR Index' })).toBeInTheDocument();
+    });
+  });
 });

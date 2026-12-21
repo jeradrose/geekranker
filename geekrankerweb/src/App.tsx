@@ -11,7 +11,7 @@ import { TextField, Button, IconButton, Tabs, Tab, FormControl, Select, MenuItem
 import { createTheme, ThemeProvider } from '@mui/material';
 
 import { Game } from './models';
-import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getNumberArrayQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, DisplayMode, ListMatchMode, SortDirection, getDefaultSortDirection, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState } from './Utilities';
+import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, DisplayMode, ListMatchMode, SortDirection, getDefaultSortDirection, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState, parsePlayerCounts, serializePlayerCounts } from './Utilities';
 import GameRanker from './GameRanker';
 import { getRankings } from './GrApi';
 import { FilterOptions, GameIdFilter, getFilteredGames as filterGames } from './domain/filtering';
@@ -213,7 +213,14 @@ function App() {
   const [showIndividualUserRatings, setShowIndividualUserRatings] = useState<boolean>(getBoolQueryParam(QueryParams.ShowIndividualUserRatings));
   const [showStatus, setShowStatus] = useState<boolean>(getBoolQueryParam(QueryParams.ShowStatus));
   const [showPlays, setShowPlays] = useState<boolean>(getBoolQueryParam(QueryParams.ShowPlays));
-  const [playerCountRange, setPlayerCountRange] = useState<number[]>(getNumberArrayQueryParam(QueryParams.PlayerCountRange));
+  const [playerCounts, setPlayerCounts] = useState<number[]>(() => parsePlayerCounts(getQueryParam(QueryParams.PlayerCountRange), [2, 3, 4]));
+  const [excludedScoredPlayerCounts, setExcludedScoredPlayerCounts] = useState<number[]>(() => {
+    const rawScored = getQueryParam(QueryParams.ScoredPlayerCounts);
+    if (!rawScored) return [];
+    const initialVisible = parsePlayerCounts(getQueryParam(QueryParams.PlayerCountRange), [2, 3, 4]);
+    const initialScored = parsePlayerCounts(rawScored, initialVisible);
+    return initialVisible.filter(pc => !initialScored.includes(pc));
+  });
 
   // Filter options
   const [includeOwned, setIncludeOwned] = useState<boolean>(getBoolQueryParam(QueryParams.IncludeOwned));
@@ -247,6 +254,56 @@ function App() {
   const [gamesPerPage, setGamesPerPage] = useState<number>(parseInt(localStorage.getItem("gamesPerPage") || "100"));
   const [page, setPage] = useState<number>(1);
   const [showTips, setShowTips] = useState<boolean>(false);
+
+  const activeScoredPlayerCounts = scorePlayerCount
+    ? playerCounts.filter(pc => !excludedScoredPlayerCounts.includes(pc))
+    : [];
+
+  const handleTogglePlayerCount = (count: number) => {
+    if (playerCounts.includes(count)) {
+      if (playerCounts.length <= 1) return;
+      const next = playerCounts.filter(pc => pc !== count);
+      setPlayerCounts(next);
+      setExcludedScoredPlayerCounts(prev => prev.filter(pc => pc !== count));
+    } else {
+      setPlayerCounts([...playerCounts, count].sort((a, b) => a - b));
+      setExcludedScoredPlayerCounts(prev => prev.filter(pc => pc !== count));
+    }
+  };
+
+  const handleToggleScoredPlayerCount = (count: number) => {
+    if (!scorePlayerCount) {
+      if (!playerCounts.includes(count)) {
+        setPlayerCounts([...playerCounts, count].sort((a, b) => a - b));
+      }
+      setScorePlayerCount(true);
+      setExcludedScoredPlayerCounts(playerCounts.filter(pc => pc !== count));
+      return;
+    }
+
+    if (activeScoredPlayerCounts.includes(count)) {
+      const nextScored = activeScoredPlayerCounts.filter(pc => pc !== count);
+      if (nextScored.length === 0) {
+        setScorePlayerCount(false);
+        setExcludedScoredPlayerCounts([]);
+      } else {
+        setExcludedScoredPlayerCounts(prev => [...new Set([...prev, count])]);
+      }
+    } else {
+      if (!playerCounts.includes(count)) {
+        setPlayerCounts([...playerCounts, count].sort((a, b) => a - b));
+      }
+      setExcludedScoredPlayerCounts(prev => prev.filter(pc => pc !== count));
+    }
+  };
+
+  const handleSetScorePlayerCount: React.Dispatch<React.SetStateAction<boolean>> = (value) => {
+    const next = typeof value === 'function' ? value(scorePlayerCount) : value;
+    if (next) {
+      setExcludedScoredPlayerCounts([]);
+    }
+    setScorePlayerCount(next);
+  };
 
   // Tab-scoped active inputs (only Advanced combines all sources)
   const activeUsernames = (tab === 'user' || tab === 'advanced') ? usernames : [];
@@ -338,7 +395,10 @@ function App() {
     [QueryParams.IncludeExpansion]: includeExpansion,
     [QueryParams.GameIdFilter]: gameIdFilter,
     [QueryParams.ScorePlayerCount]: scorePlayerCount,
-    [QueryParams.PlayerCountRange]: `${playerCountRange[0]} ${playerCountRange[1]}`,
+    [QueryParams.PlayerCountRange]: serializePlayerCounts(playerCounts),
+    [QueryParams.ScoredPlayerCounts]: (scorePlayerCount && excludedScoredPlayerCounts.length > 0 && activeScoredPlayerCounts.length > 0)
+      ? serializePlayerCounts(activeScoredPlayerCounts)
+      : undefined,
     [QueryParams.IdealWieght]: scoreIdealWeight ? idealWeight : undefined,
     [QueryParams.IdealTime]: scoreIdealTime ? idealTime : undefined,
     [QueryParams.IdealYear]: scoreIdealYear ? idealYear : undefined,
@@ -392,6 +452,7 @@ function App() {
       case QueryParams.GameIdFilter: return tab === 'game';
       case QueryParams.ScorePlayerCount: return true;
       case QueryParams.PlayerCountRange: return true;
+      case QueryParams.ScoredPlayerCounts: return true;
       case QueryParams.IdealWieght: return true;
       case QueryParams.IdealTime: return true;
       case QueryParams.IdealYear: return true;
@@ -456,7 +517,8 @@ function App() {
     scoreIdealYear,
     idealYear,
     scorePlayerCount,
-    playerCountRange,
+    playerCountRange: [playerCounts[0] ?? 2, playerCounts[playerCounts.length - 1] ?? 4],
+    scoredPlayerCounts: activeScoredPlayerCounts,
     scoreIdealWeight,
     idealWeight,
     scoreIdealTime,
@@ -511,7 +573,7 @@ function App() {
     + getColumnWidth(200, showPlays)
     + getColumnWidth(200, showPlayerRating)
     + getColumnWidth(200, showGeekRating)
-    + getColumnWidth(200 * (playerCountRange[1] - playerCountRange[0] + 1), showPlayerCount) // player count rating
+    + getColumnWidth(200 * playerCounts.length, showPlayerCount) // player count rating
     + getColumnWidth(200, showWeight)
     + getColumnWidth(200, showTime)
     + getColumnWidth(200, showYear)
@@ -653,7 +715,7 @@ function App() {
 
   const updateAllCalculatedScores = (games: Game[] = allGames) => applyCalculatedScores(games, scoringOptions);
 
-  const getPlayerCountArray = () => Array.from({ length: playerCountRange[1] - playerCountRange[0] + 1 }, (v, k) => k + playerCountRange[0]);
+  const getPlayerCountArray = () => playerCounts;
 
   const downloadCsv = () => {
     const csvContent = getCsvFromGames({
@@ -715,7 +777,8 @@ function App() {
     idealWeight,
     idealTime,
     idealYear,
-    playerCountRange,
+    playerCounts.join(','),
+    excludedScoredPlayerCounts.join(','),
     scoreUserRating,
     scorePlayerRating,
     scoreGeekRating,
@@ -1011,7 +1074,9 @@ function App() {
           setScoreIdealTime={setScoreIdealTime}
           idealTime={idealTime}
           scorePlayerCount={scorePlayerCount}
-          setScorePlayerCount={setScorePlayerCount}
+          setScorePlayerCount={handleSetScorePlayerCount}
+          scoredPlayerCounts={activeScoredPlayerCounts}
+          onToggleScoredPlayerCount={handleToggleScoredPlayerCount}
           scoreUserRating={scoreUserRating}
           setScoreUserRating={handleSetScoreUserRating}
           scorePlayerRating={scorePlayerRating}
@@ -1108,8 +1173,10 @@ function App() {
         setShowGeekRating={setShowGeekRating}
         showPlayerCount={showPlayerCount}
         setShowPlayerCount={setShowPlayerCount}
-        playerCountRange={playerCountRange}
-        setPlayerCountRange={setPlayerCountRange}
+        playerCounts={playerCounts}
+        onTogglePlayerCount={handleTogglePlayerCount}
+        scoredPlayerCounts={activeScoredPlayerCounts}
+        onToggleScoredPlayerCount={handleToggleScoredPlayerCount}
         showWeight={showWeight}
         setShowWeight={setShowWeight}
         showTime={showTime}
@@ -1155,7 +1222,7 @@ function App() {
         scoreGeekRating={scoreGeekRating}
         setScoreGeekRating={setScoreGeekRating}
         scorePlayerCount={scorePlayerCount}
-        setScorePlayerCount={setScorePlayerCount}
+        setScorePlayerCount={handleSetScorePlayerCount}
         scoreIdealWeight={scoreIdealWeight}
         setScoreIdealWeight={setScoreIdealWeight}
         idealWeight={idealWeight}

@@ -245,6 +245,8 @@ interface GameRankerProps {
   scorePlayerCount: boolean,
   setScorePlayerCount: (value: boolean) => void,
   playerCountArray: number[],
+  scoredPlayerCounts?: number[],
+  onToggleScoredPlayerCount?: (count: number) => void,
   scoreUserRating: boolean,
   setScoreUserRating: (value: boolean) => void,
   scorePlayerRating: boolean,
@@ -292,6 +294,8 @@ function GameRanker({
   setScoreIdealYear,
   setScorePlayerCount,
   playerCountArray,
+  scoredPlayerCounts,
+  onToggleScoredPlayerCount,
   scoreUserRating,
   setScoreUserRating,
   scorePlayerRating,
@@ -415,7 +419,16 @@ function GameRanker({
         {thisSort === 'gr-index' && meeple(true)}
         {(label || getSortLabel(thisSort as SortOptions))}{sortArrow(thisSort)}
       </BarHeaderSort>
-      {thisSort.startsWith('playercount-') && meeple(scorePlayerCount, () => setScorePlayerCount(!scorePlayerCount))}
+      {thisSort.startsWith('playercount-') && (() => {
+        const pc = parseInt(thisSort.split('-')[1]);
+        const isCountScored = scorePlayerCount && (scoredPlayerCounts ? scoredPlayerCounts.includes(pc) : true);
+        return meeple(
+          isCountScored,
+          onToggleScoredPlayerCount
+            ? () => onToggleScoredPlayerCount(pc)
+            : () => setScorePlayerCount(!scorePlayerCount),
+        );
+      })()}
       {thisSort === 'time' && meeple(scoreIdealTime, () => setScoreIdealTime(!scoreIdealTime))}
       {thisSort === 'weight' && meeple(scoreIdealWeight, () => setScoreIdealWeight(!scoreIdealWeight))}
       {thisSort === 'year' && meeple(scoreIdealYear, () => setScoreIdealYear(!scoreIdealYear))}

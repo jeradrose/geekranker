@@ -164,4 +164,25 @@ describe('getGrIndex (FEAT-02 arithmetic mean)', () => {
     expect(getGrIndex(game, baseOptions({ scoreIdealWeight: true, idealWeight: -1 }))).toBe(0);
     expect(getGrIndex(game, baseOptions({ scoreIdealTime: true, idealTime: 0 }))).toBe(0);
   });
+
+  it('scores only selected non-contiguous scoredPlayerCounts when provided', () => {
+    const game = createGame({
+      playerCountStats: [
+        { playerCount: 2, bestVotes: 10, recommendedVotes: 0, notRecommendedVotes: 0, totalVotes: 10, bestPercent: 1, recommendedPercent: 0, notRecommendedPercent: 0, score: 10, rank: 1 },
+        { playerCount: 3, bestVotes: 0, recommendedVotes: 0, notRecommendedVotes: 10, totalVotes: 10, bestPercent: 0, recommendedPercent: 0, notRecommendedPercent: 1, score: 0, rank: 1 },
+        { playerCount: 4, bestVotes: 6, recommendedVotes: 0, notRecommendedVotes: 4, totalVotes: 10, bestPercent: 0.6, recommendedPercent: 0, notRecommendedPercent: 0.4, score: 6, rank: 1 },
+      ],
+    });
+
+    const score = getGrIndex(
+      game,
+      baseOptions({
+        scorePlayerCount: true,
+        playerCountRange: [2, 4],
+        scoredPlayerCounts: [2, 4],
+      }),
+    );
+
+    expect(score).toBeCloseTo(8.0, 5);
+  });
 });

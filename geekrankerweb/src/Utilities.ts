@@ -65,6 +65,7 @@ export enum QueryParams {
   GameIdFilter = "fid",
   ScorePlayerCount = "scpc",
   PlayerCountRange = "pc",
+  ScoredPlayerCounts = "scpcs",
   IdealWieght = "iw",
   IdealTime = "it",
   IdealYear = "iy",
@@ -111,6 +112,7 @@ export const defaultQueryValues: { [key in QueryParams]: number | string | boole
   [QueryParams.GameIdFilter]: "all",
   [QueryParams.ScorePlayerCount]: true,
   [QueryParams.PlayerCountRange]: "2 4",
+  [QueryParams.ScoredPlayerCounts]: undefined,
   [QueryParams.IdealWieght]: undefined,
   [QueryParams.IdealTime]: undefined,
   [QueryParams.IdealYear]: undefined,
@@ -144,6 +146,44 @@ export const getNumberArrayQueryParam = (queryParam: QueryParams): number[] => {
   const arrayString = !param ? defaultQueryValues[queryParam] as string : param;
   return [parseInt(arrayString.split(" ")[0]), parseInt(arrayString.split(" ")[1])];
 }
+
+export const parsePlayerCounts = (raw: string | null | undefined, fallback: number[] = [2, 3, 4]): number[] => {
+  if (!raw || !raw.trim()) {
+    return [...fallback];
+  }
+
+  const clampValid = (nums: number[]): number[] =>
+    [...new Set(nums.filter(n => !isNaN(n) && n >= 1 && n <= 10))].sort((a, b) => a - b);
+
+  if (raw.includes(",")) {
+    const parsed = clampValid(raw.split(",").map(s => parseInt(s.trim())));
+    return parsed.length ? parsed : [...fallback];
+  }
+
+  const parts = raw.trim().split(/\s+/).map(s => parseInt(s)).filter(n => !isNaN(n));
+  if (parts.length === 2 && parts[0] <= parts[1]) {
+    const min = Math.max(1, parts[0]);
+    const max = Math.min(10, parts[1]);
+    if (min <= max) {
+      return Array.from({ length: max - min + 1 }, (_, i) => min + i);
+    }
+  }
+
+  const parsed = clampValid(parts);
+  return parsed.length ? parsed : [...fallback];
+};
+
+export const serializePlayerCounts = (counts: number[]): string => {
+  const sorted = [...new Set(counts.filter(n => !isNaN(n) && n >= 1 && n <= 10))].sort((a, b) => a - b);
+  if (!sorted.length) {
+    return "";
+  }
+  const isContiguous = sorted.length >= 2 && sorted.every((val, i) => i === 0 || val === sorted[i - 1] + 1);
+  if (isContiguous) {
+    return `${sorted[0]} ${sorted[sorted.length - 1]}`;
+  }
+  return sorted.join(",");
+};
 
 export const getBoolQueryParam = (queryParam: QueryParams): boolean => {
   const param = getQueryParam(queryParam);

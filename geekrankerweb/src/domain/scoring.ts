@@ -11,6 +11,7 @@ export interface ScoringOptions {
   idealYear: number;
   scorePlayerCount: boolean;
   playerCountRange: number[];
+  scoredPlayerCounts?: number[];
   scoreIdealWeight: boolean;
   idealWeight: number;
   scoreIdealTime: boolean;
@@ -34,6 +35,7 @@ export const getGrIndex = (game: Game, options: ScoringOptions): number => {
     idealYear,
     scorePlayerCount,
     playerCountRange,
+    scoredPlayerCounts,
     scoreIdealWeight,
     idealWeight,
     scoreIdealTime,
@@ -69,12 +71,17 @@ export const getGrIndex = (game: Game, options: ScoringOptions): number => {
   }
 
   if (scorePlayerCount) {
-    const playerCountStats = game.playerCountStats.filter(s => s.playerCount >= playerCountRange[0] && s.playerCount <= playerCountRange[1]);
+    const activeCounts = scoredPlayerCounts
+      ?? Array.from({ length: playerCountRange[1] - playerCountRange[0] + 1 }, (_, i) => i + playerCountRange[0]);
 
-    if (!playerCountStats.length) {
-      factors.push(0);
-    } else {
-      factors.push((playerCountStats.map(s => s.score).reduce((a, b) => a + b) / (playerCountRange[1] - playerCountRange[0] + 1)) / 10);
+    if (activeCounts.length > 0) {
+      const matchedStats = game.playerCountStats.filter(s => activeCounts.includes(s.playerCount));
+
+      if (!matchedStats.length) {
+        factors.push(0);
+      } else {
+        factors.push((matchedStats.map(s => s.score).reduce((a, b) => a + b, 0) / activeCounts.length) / 10);
+      }
     }
   }
 

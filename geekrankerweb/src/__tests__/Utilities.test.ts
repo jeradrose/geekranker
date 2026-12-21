@@ -11,6 +11,8 @@ import {
   getIdFromString,
   getIsMobileView,
   getNumberArrayQueryParam,
+  parsePlayerCounts,
+  serializePlayerCounts,
   getNumberQueryParam,
   getQueryParam,
   getShowCondensedFooter,
@@ -113,6 +115,16 @@ describe('Utilities', () => {
       expect(getNumberArrayQueryParam(QueryParams.PlayerCountRange)).toEqual([2, 4]);
       setUrlSearch('pc=1+5');
       expect(getNumberArrayQueryParam(QueryParams.PlayerCountRange)).toEqual([1, 5]);
+    });
+
+    it('parses and serializes contiguous and non-contiguous player counts', () => {
+      expect(parsePlayerCounts(null)).toEqual([2, 3, 4]);
+      expect(parsePlayerCounts('2 4')).toEqual([2, 3, 4]);
+      expect(parsePlayerCounts('2,4,5')).toEqual([2, 4, 5]);
+      expect(parsePlayerCounts('3')).toEqual([3]);
+      expect(serializePlayerCounts([2, 3, 4])).toBe('2 4');
+      expect(serializePlayerCounts([4, 2, 5])).toBe('2,4,5');
+      expect(serializePlayerCounts([3])).toBe('3');
     });
 
     it('parses boolean query params across truthy, falsy, and default cases', () => {
