@@ -371,4 +371,58 @@ describe('Phase 3 Batch 2 features', () => {
       expect(within(twoPlayerHeader).getByRole('img', { name: 'Included in the GR Index' })).toBeInTheDocument();
     });
   });
+
+  describe('Filter performance and URL sync regressions', () => {
+    it('keeps loaded games visible without flashing intro cards on status filter toggle and skips unchanged replaceState calls', async () => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes('/collection?username=alice')) {
+          return createFetchResponse(
+            buildCollectionXml([
+              { objectId: 1, own: true, rating: 8 },
+              { objectId: 2, own: false, wantToPlay: true, rating: 7 },
+            ]),
+          );
+        }
+        if (url.includes('/thing?id=')) {
+          return createFetchResponse(
+            buildThingXml([
+              { id: 1, name: 'Owned Game', average: 7.5 },
+              { id: 2, name: 'WTP Game', average: 7.2 },
+            ]),
+          );
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      });
+
+      const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
+      setUrlSearch('u=alice');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Owned Game')).toBeInTheDocument();
+      });
+
+      const callsAfterLoad = replaceStateSpy.mock.calls.length;
+
+      // Typing in the username input does not change URL query params and should not call replaceState.
+      const input = screen.getByPlaceholderText('BGG Username(s)');
+      fireEvent.change(input, { target: { value: 'alice typing' } });
+      expect(replaceStateSpy.mock.calls.length).toBe(callsAfterLoad);
+
+      // Toggling Want to Play updates visible games without flashing the Welcome intro cards.
+      fireEvent.click(screen.getByRole('button', { name: /open settings/i }));
+      const drawer = screen.getByRole('presentation');
+      fireEvent.click(within(drawer).getByLabelText('Want to Play'));
+
+      expect(screen.queryByText(/welcome to geek ranker/i)).not.toBeInTheDocument();
+
+      await waitFor(() => {
+        expect(screen.getByText('Owned Game')).toBeInTheDocument();
+        expect(screen.getByText('WTP Game')).toBeInTheDocument();
+      });
+      expect(screen.queryByText(/welcome to geek ranker/i)).not.toBeInTheDocument();
+      expect(window.location.search).toContain('wtp=1');
+    });
+  });
 });

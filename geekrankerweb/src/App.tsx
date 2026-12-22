@@ -319,6 +319,8 @@ function App() {
   const activeGameIds = (tab === 'game' || tab === 'advanced') ? gameIds : [];
   const activeThreadId = (tab === 'thread' || tab === 'advanced') ? threadId : undefined;
   const activeGeekListId = (tab === 'geeklist' || tab === 'advanced') ? geekListId : undefined;
+  const playerCountsKey = playerCounts.join(',');
+  const excludedScoredPlayerCountsKey = excludedScoredPlayerCounts.join(',');
   const activeUsernamesKey = activeUsernames.join('\0');
   const activeGameIdsKey = activeGameIds.join(',');
   const activeIncludeOwned = (tab === 'user' || tab === 'advanced') ? includeOwned : false;
@@ -487,13 +489,13 @@ function App() {
       }
     });
 
-    let url = location.pathname;
+    const url = params.toString()
+      ? `${window.location.pathname}?${params}`
+      : window.location.pathname;
 
-    if (params.toString()) {
-      url += `?${params}`;
+    if (url !== window.location.pathname + window.location.search) {
+      window.history.replaceState({}, '', url);
     }
-
-    window.history.replaceState({}, '', url);
   });
 
   const filterOptions: FilterOptions = {
@@ -589,6 +591,7 @@ function App() {
     ;
 
   const displayMode: DisplayMode = columnWidths + 35 > screenWidth && singleColumnView && getIsMobileView(screenWidth) ? "vertical" : "horizontal";
+  const lastSourceKeyRef = useRef<string>("");
 
   const getApiData = async (signal?: AbortSignal) => {
     const guardedSetApiState: SetApiState = (updater) => {
@@ -597,11 +600,18 @@ function App() {
       }
     };
 
-    setAllGames([]);
-    setGeekListTitle("");
-    setThreadTitle("");
+    const hasAnySource = Boolean(activeUsernames.length || activeGameIds.length || activeThreadId || activeGeekListId);
+    const sourceKey = `${tab}|${activeUsernamesKey}|${activeGameIdsKey}|${activeThreadId ?? ""}|${activeGeekListId ?? ""}`;
+    const isSameSource = sourceKey === lastSourceKeyRef.current && hasAnySource;
+    lastSourceKeyRef.current = sourceKey;
 
-    if (!activeUsernames.length && !activeGameIds.length && !activeThreadId && !activeGeekListId) {
+    if (!isSameSource) {
+      setAllGames([]);
+      setGeekListTitle("");
+      setThreadTitle("");
+    }
+
+    if (!hasAnySource) {
       guardedSetApiState(prev =>
         prev.currentlyLoading
           ? {
@@ -726,9 +736,80 @@ function App() {
 
   const getPlayerCountArray = () => playerCounts;
 
+  useMemo(() => {
+    updateAllCalculatedScores();
+    updateAllRanks();
+  }, [
+    scorePlayerCount,
+    scoreIdealWeight,
+    scoreIdealTime,
+    idealWeight,
+    idealTime,
+    idealYear,
+    playerCountsKey,
+    excludedScoredPlayerCountsKey,
+    scoreUserRating,
+    scorePlayerRating,
+    scoreGeekRating,
+    scoreIdealYear,
+    tab,
+    activeUsernamesKey,
+  ])
+
+  useMemo(() => {
+    updateAllRanks();
+  }, [tab, includeOwned, includeWishlisted, includeRated, includeWantToPlay, includeWantToBuy, includeWantInTrade, includeForTrade, includePreordered, includePrevOwned, includeBase, includeExpansion, gameIdFilter, listMatchMode])
+
+  const filteredGames = useMemo(
+    () => filterGames(allGames, filterOptions),
+    [
+      allGames,
+      tab,
+      includeOwned,
+      includeWishlisted,
+      includeRated,
+      includeWantToPlay,
+      includeWantToBuy,
+      includeWantInTrade,
+      includeForTrade,
+      includePreordered,
+      includePrevOwned,
+      includeBase,
+      includeExpansion,
+      gameIdFilter,
+      activeGameIdsKey,
+      listMatchMode,
+      activeUsernamesKey,
+      activeThreadId,
+      activeGeekListId,
+    ]
+  );
+
+  const sortedGames = useMemo(
+    () => sortGames(filteredGames, sort, activeUsernames, sortDirection),
+    [
+      filteredGames,
+      sort,
+      sortDirection,
+      activeUsernamesKey,
+      scorePlayerCount,
+      scoreIdealWeight,
+      scoreIdealTime,
+      scoreIdealYear,
+      idealWeight,
+      idealTime,
+      idealYear,
+      playerCountsKey,
+      excludedScoredPlayerCountsKey,
+      scoreUserRating,
+      scorePlayerRating,
+      scoreGeekRating,
+    ]
+  );
+
   const downloadCsv = () => {
     const csvContent = getCsvFromGames({
-      games: getSortedGames(),
+      games: sortedGames,
       activeUsernames,
       showGameId: getShowGameId(),
       showThreadSequence: getShowThreadSequence(),
@@ -758,7 +839,7 @@ function App() {
   const copyThingLinkListToClipboard = () => {
     setSnackbarMessage("BGG Thing links copied to clipboard");
     setOpenSnackbar(true);
-    const bggThingLinks = getFilteredGames().map(g => `[thing=${g.gameId}]${g.name}[/thing]`).join('\n');
+    const bggThingLinks = filteredGames.map(g => `[thing=${g.gameId}]${g.name}[/thing]`).join('\n');
     navigator.clipboard.writeText(bggThingLinks);
   }
 
@@ -775,30 +856,6 @@ function App() {
       localStorage.setItem(SAVED_USERNAMES_KEY, savedUsernames);
     }
   }
-
-  useMemo(() => {
-    updateAllCalculatedScores();
-    updateAllRanks();
-  }, [
-    scorePlayerCount,
-    scoreIdealWeight,
-    scoreIdealTime,
-    idealWeight,
-    idealTime,
-    idealYear,
-    playerCounts.join(','),
-    excludedScoredPlayerCounts.join(','),
-    scoreUserRating,
-    scorePlayerRating,
-    scoreGeekRating,
-    scoreIdealYear,
-    tab,
-    activeUsernamesKey,
-  ])
-
-  useMemo(() => {
-    updateAllRanks();
-  }, [tab, includeOwned, includeWishlisted, includeRated, includeWantToPlay, includeWantToBuy, includeWantInTrade, includeForTrade, includePreordered, includePrevOwned, includeBase, includeExpansion, gameIdFilter, listMatchMode])
 
   const prevUsernamesRef = useRef<string[]>(usernames);
   useEffect(() => {
@@ -828,7 +885,7 @@ function App() {
     updateMedia();
     window.addEventListener("resize", updateMedia);
     return () => window.removeEventListener("resize", updateMedia);
-  });
+  }, []);
 
   const cancelLoading = () => {
     activeAbortControllerRef.current?.abort();
@@ -858,7 +915,7 @@ function App() {
     };
   }, [tab, activeUsernamesKey, activeGameIdsKey, activeThreadId, activeGeekListId, activeIncludeOwned, activeIncludeWishlisted, activeIncludeRated, activeIncludeWantToPlay, activeIncludeWantToBuy, activeIncludeWantInTrade, activeIncludeForTrade, activeIncludePreordered, activeIncludePrevOwned]);
 
-  const filteredGamesCount = getFilteredGames().length;
+  const filteredGamesCount = filteredGames.length;
 
   useEffect(() => {
     const maxPage = Math.max(1, Math.ceil(filteredGamesCount / gamesPerPage));
@@ -1078,7 +1135,7 @@ function App() {
           setGameIds={setGameIds}
           displayMode={displayMode}
           screenWidth={screenWidth}
-          games={getSortedGames()}
+          games={sortedGames}
           scoreIdealTime={scoreIdealTime}
           setScoreIdealTime={setScoreIdealTime}
           idealTime={idealTime}
@@ -1121,7 +1178,7 @@ function App() {
           setPage={setPage}
         />
         <LoadingOverlay apiState={apiState} screenWidth={screenWidth} onCancel={cancelLoading} />
-        {getSortedGames().length === 0 && !apiState.currentlyLoading && !apiState.isTooManyRetries && !apiState.errorMessage && (
+        {sortedGames.length === 0 && !apiState.currentlyLoading && !apiState.isTooManyRetries && !apiState.errorMessage && (
           allGames.length > 0 ? (
             <EmptyState style={{ width: screenWidth }}>
               <div style={{
