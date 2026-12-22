@@ -159,9 +159,15 @@ Shipped the highest-leverage architecture, scoring, filtering, and loading UX im
 
 ## Phase 4: XML Cleanup, Analytics & Deeper BGG Features (P2)
 
-- **XML Parser Cleanup (`TECH-06B`):** Replace `xml2js` (+ Node polyfills `buffer`, `timers`) with native browser `DOMParser` now that Phase 1–2 XML tests are green (removes webpack/Node polyfill bloat and simplifies parsing).
-- **Privacy-Friendly Analytics (`FEAT-10`):** Add Cloudflare Web Analytics (free, zero cookies) or Plausible/Umami.
-- **Power-User Features:** Game Detail quick-preview drawer (`UX-10`), Hide games from any list (`FEAT-06`), customizable Best/Recommended player count weights (`FEAT-07`), Year/Weight/Time range filters (`FEAT-09`), BGG Mechanics/Categories/Designers with cache schema versioning (`FEAT-08` + `TECH-04`), Score Breakdown tooltip (`UX-03`), Quick Search bar (`UX-04`), and In-App Help guide (`FEAT-12`).
+- [x] **XML Parser Cleanup (`TECH-06B`):** Replaced `xml2js` (+ Node polyfills `buffer`, `timers`, `vite-plugin-node-polyfills`) with native browser `DOMParser` (`src/xmlParser.ts`, `XmlParser.test.ts`).
+- [x] **P2/P3 Bug Sweep (`BUG-17`–`BUG-20`, `BUG-22`–`BUG-23`, `BUG-25`–`BUG-30`):** Fixed `target="_blank"`, `www.` paste regex, `30 - 0` playtime/unweighted scoring, hyphenated username sorting, vertical `ID` label, dynamic Sort dropdown options, single-line inputs, sorted `[thing]` export, tied $O(n \log n)$ `updateRanks`, empty thread/GeekList state, and intro/CSS typos.
+- [x] **Power-User UX (`UX-13`, `UX-04`, `FEAT-06`, `UX-03`, `UX-10`):** Added `All` settings toggle in Settings header, quick title search (`"Find game..."`), hide/restore games (`?hide=` + `UNDO` snackbar), GR Index hover/tap breakdown popper, Game Detail slide-over drawer with 100% stacked poll bars, and isolated horizontal table scroll (`Phase4Batch2.test.tsx`).
+- [x] **Year / Weight / Playtime Range Filters (`FEAT-09`):** Added Min/Max range inputs in Settings drawer across all tabs, URL sync (`wmin`/`wmax`/`tmin`/`tmax`/`ymin`/`ymax`), removable toolbar chips, and empty-filter clear button (`Filtering.test.ts`, `Phase4Batch3.test.tsx`).
+- [x] **Privacy-Friendly Analytics (`FEAT-10`):** Added optional cookie-less Cloudflare Web Analytics beacon (`src/analytics.ts`, `REACT_APP_CF_ANALYTICS_TOKEN`) enabled only in production builds on non-local hostnames (`Analytics.test.ts`).
+- [ ] **Deferred Post-Deploy (Phase 4 Backlog):**
+  - `FEAT-08` + `TECH-04` — BGG mechanics/categories/designers + cache schema versioning (defer until `TECH-02` proxy caching is live).
+  - `UX-05`, `UX-06`, `UX-08` — custom GR Index factor weight sliders, Game Night presets, and Owned By / Wanted By row badges.
+  - `FEAT-07`, `FEAT-11`, `FEAT-12` — custom Best/Rec player-count vote weighting, chip/tag username input, and in-app Help guide.
 
 ---
 
@@ -179,4 +185,4 @@ Shipped the highest-leverage architecture, scoring, filtering, and loading UX im
 
 ## Recommended Immediate Next Action
 
-After deploying the `bgg-proxy` Cloudflare Worker (`TECH-02`) and merging `feat/bgg-proxy-worker`, move into **Phase 4** (`TECH-06B` `xml2js` → `DOMParser`, `UX-13` show all/advanced settings toggle, `UX-10` game detail drawer, `FEAT-06`–`FEAT-12`, and the remaining P2/P3 bug sweep).
+Review and merge `phase-4/range-filters-and-analytics`, then deploy the **`bgg-proxy` Cloudflare Worker (`TECH-02`)**, optionally configure **`REACT_APP_CF_ANALYTICS_TOKEN` (`FEAT-10`)**, push local `master`, and publish GitHub Pages (`npm run deploy`). Use real post-deploy usage and feedback to prioritize deferred Phase 4 items (`FEAT-08`+`TECH-04`, `UX-05`, `UX-06`, `UX-08`) and Phase 5 (`FEAT-13`).
