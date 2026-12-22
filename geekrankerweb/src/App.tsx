@@ -45,12 +45,14 @@ const theme = createTheme({
 });
 
 const GlobalStyle = createGlobalStyle`
-  html, body {
+  html {
     width: 100%;
     overflow-x: clip;
+    overflow-y: scroll;
   }
 
   body {
+    width: 100%;
     font-family: 'Open Sans';
     font-weight: 600;
     color: #333;
@@ -58,7 +60,6 @@ const GlobalStyle = createGlobalStyle`
     padding: 0;
     background-color: #eee;
     margin-bottom: 40px;
-    overflow-y: scroll;
   }
 `;
 

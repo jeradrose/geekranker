@@ -137,7 +137,7 @@ const toggle = (
     style={{ userSelect: 'none', font: 'inherit' }}
     control={
       <Switch
-        checked={value}
+        checked={Boolean(value)}
         disabled={disabled}
         onChange={() => setter(!value)}
       />
