@@ -230,11 +230,26 @@ export const updateRanks = <T>(
   idGetter: (item: T) => number,
   rankSetter: (item: T, rank: number | undefined) => void
 ) => {
-  const ranks = list
-    .sort((a, b) => (scoreGetter(b) || 0) - (scoreGetter(a) || 0))
-    .map(i => idGetter(i));
+  const sorted = [...list].sort((a, b) => (scoreGetter(b) || 0) - (scoreGetter(a) || 0));
+  const rankById = new Map<number, number>();
+  let lastScore: number | undefined;
+  let lastRank = 0;
 
-  list.map(i => rankSetter(i, scoreGetter(i) && ranks.indexOf(idGetter(i)) + 1));
+  for (let i = 0; i < sorted.length; i++) {
+    const item = sorted[i];
+    const score = scoreGetter(item);
+    if (!score) {
+      continue;
+    }
+    const rank = lastScore === score ? lastRank : i + 1;
+    rankById.set(idGetter(item), rank);
+    lastScore = score;
+    lastRank = rank;
+  }
+
+  for (const item of list) {
+    rankSetter(item, rankById.get(idGetter(item)));
+  }
 }
 
 export const getGameUserRating = (username: string, game: Game): number | undefined => {

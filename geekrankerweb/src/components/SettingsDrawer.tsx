@@ -337,22 +337,50 @@ function SettingsDrawer({
           </SettingsHeader>
         </SettingsHeaderContainer>
         <SettingsContent>
-          {(tab === 'advanced' || displayMode === 'vertical') &&
-            <FormControl variant='standard' sx={{ mb: 2 }}>
-              <InputLabel>Sort</InputLabel>
-              <Select
-                value={sort}
-                onChange={event => setSort(event.target.value)}
-                size="small"
-              >
-                {sortOptions.map((sortOption: SortOptions) => (
-                  <MenuItem key={`sort-select-${sortOption}`} value={sortOption}>
-                    {getSortLabel(sortOption)}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          }
+          {(tab === 'advanced' || displayMode === 'vertical') && (() => {
+            const dynamicPlayerOptions = playerCounts.map(pc => ({ value: `playercount-${pc}`, label: `${pc}-Player` }));
+            const dynamicUserOptions = activeUsernames.map(u => ({ value: `user-${u}`, label: u.toUpperCase() }));
+            const knownValues = new Set<string>([
+              ...sortOptions,
+              ...dynamicPlayerOptions.map(o => o.value),
+              ...dynamicUserOptions.map(o => o.value),
+            ]);
+            return (
+              <FormControl variant='standard' sx={{ mb: 2 }}>
+                <InputLabel>Sort</InputLabel>
+                <Select
+                  value={sort}
+                  onChange={event => setSort(event.target.value)}
+                  size="small"
+                >
+                  {sortOptions.map((sortOption: SortOptions) => (
+                    <MenuItem key={`sort-select-${sortOption}`} value={sortOption}>
+                      {getSortLabel(sortOption)}
+                    </MenuItem>
+                  ))}
+                  {dynamicPlayerOptions.map(option => (
+                    <MenuItem key={`sort-select-${option.value}`} value={option.value}>
+                      {option.label}
+                    </MenuItem>
+                  ))}
+                  {dynamicUserOptions.map(option => (
+                    <MenuItem key={`sort-select-${option.value}`} value={option.value}>
+                      {option.label}
+                    </MenuItem>
+                  ))}
+                  {!knownValues.has(sort) && (
+                    <MenuItem key={`sort-select-fallback-${sort}`} value={sort}>
+                      {sort.startsWith('playercount-')
+                        ? `${sort.slice('playercount-'.length)}-Player`
+                        : sort.startsWith('user-')
+                          ? sort.slice('user-'.length).toUpperCase()
+                          : sort}
+                    </MenuItem>
+                  )}
+                </Select>
+              </FormControl>
+            );
+          })()}
           {tab === 'advanced' && <>
             {toggle(showGameId, setShowGameId, "Game ID")}
             {toggle(showThreadSequence, setShowThreadSequence, "Thread #")}

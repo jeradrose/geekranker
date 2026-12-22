@@ -600,7 +600,7 @@ function GameRanker({
               </ThumbnailContainer>
               <GameName>{g.name}</GameName>
             </ImageAndNameVertical>
-            {showGameId && verticalCell(getSortLabel("game"), toggleGameId(g.gameId))}
+            {showGameId && verticalCell(getSortLabel("id"), toggleGameId(g.gameId))}
             {showThreadSequence && showThreadSequence && verticalCell(getSortLabel("thread"), g.threadSequence)}
             {showGeekListSequence && showGeekListSequence && verticalCell(getSortLabel("geek-list"), g.geekListSequence)}
             {showGrIndex && verticalCell(getSortLabel("gr-index"), bar(g.grIndex ?? 0, 10, g.grIndexRank ?? 0))}

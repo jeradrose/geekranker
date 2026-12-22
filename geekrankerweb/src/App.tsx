@@ -99,19 +99,6 @@ const Input = styled(TextField)`
   // background-color: #fff;
 `;
 
-const SpinButtonCover = styled.div`
-  height: 20px;
-  width: 20px;
-  background-color: #eee;
-  position: absolute;
-  z-index: 10;
-  right: 40px;
-`;
-
-const ClearIcon = styled(Clear)`
-  padding-right: -120px;
-`;
-
 const BggLink = styled.a`
   position: absolute;
   color: #348CE9;
@@ -845,7 +832,7 @@ function App() {
   const copyThingLinkListToClipboard = () => {
     setSnackbarMessage("BGG Thing links copied to clipboard");
     setOpenSnackbar(true);
-    const bggThingLinks = filteredGames.map(g => `[thing=${g.gameId}]${g.name}[/thing]`).join('\n');
+    const bggThingLinks = sortedGames.map(g => `[thing=${g.gameId}]${g.name}[/thing]`).join('\n');
     navigator.clipboard.writeText(bggThingLinks);
   }
 
@@ -976,6 +963,7 @@ function App() {
 
   const inputKeyPress = (e: React.KeyboardEvent, ref: React.RefObject<HTMLInputElement>) => {
     if (e.key === "Enter") {
+      e.preventDefault();
       ref.current?.blur();
       setTextFieldStateValues();
     }
@@ -1020,33 +1008,32 @@ function App() {
     return (tab === inputTab || tab === 'advanced') && (
       <InputContainer>
         <Input
-          type={isNumber ? "number" : "text"}
+          id={`input-${inputTab}`}
+          name={inputTab}
+          type="text"
           size='small'
           variant='standard'
           label={tab === 'advanced' ? placeholder : undefined}
           placeholder={tab !== 'advanced' ? placeholder : undefined}
-          inputProps={{ autoCapitalize: "none" }}
           onKeyDown={e => inputKeyPress(e, ref)}
           onChange={e => setValue(e.target.value)}
           value={value}
           inputRef={ref}
           onPaste={e => filterPaste(e, ref)}
-          multiline
           InputProps={{
             inputProps: {
               autoCapitalize: 'none',
-              inputMode: isNumber ? 'numeric' : 'text'
+              inputMode: isNumber ? 'numeric' : 'text',
             },
             style: { paddingRight: 0 },
             endAdornment: (
-              <IconButton disabled={!value} onClick={() => setValue && setValue("")}>
-                <ClearIcon />
+              <IconButton aria-label={`Clear ${inputTab} input`} disabled={!value} onClick={() => setValue && setValue("")}>
+                <Clear />
               </IconButton>
             )
           }}
         />
         {linkText && <BggLink href={linkUrl} target="_blank" rel="noopener noreferrer" style={{ top: tab === 'advanced' ? 22.5 : 6.5 }}>{linkText}</BggLink>}
-        {isNumber && <SpinButtonCover style={{ top: tab === 'advanced' ? 25 : 10 }} />}
       </InputContainer>
     );
   }
@@ -1200,6 +1187,22 @@ function App() {
                 textAlign: 'center',
               }}>
                 No games match your current filters. Adjust Filters in Settings to see more games.
+              </div>
+            </EmptyState>
+          ) : (tab === 'thread' && threadTitle) || (tab === 'geeklist' && geekListTitle) ? (
+            <EmptyState style={{ width: screenWidth }}>
+              <div style={{
+                margin: 15,
+                padding: 15,
+                maxWidth: 500,
+                borderRadius: 20,
+                backgroundColor: '#fcfcfc',
+                border: '3px solid #348CE9',
+                textAlign: 'center',
+              }}>
+                {tab === 'thread'
+                  ? "No linked board games were found in this thread."
+                  : "No board games were found in this GeekList."}
               </div>
             </EmptyState>
           ) : (

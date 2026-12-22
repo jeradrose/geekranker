@@ -185,6 +185,30 @@ describe('Utilities', () => {
       expect(items.find((i) => i.id === 3)?.rank).toBeFalsy();
       expect(items.find((i) => i.id === 4)?.rank).toBeFalsy();
     });
+
+    it('BUG-28: assigns tied standard competition ranks without mutating input array order', () => {
+      const items = [
+        { id: 10, score: 8.0 as number | undefined, rank: undefined as number | undefined },
+        { id: 20, score: 10.0, rank: undefined },
+        { id: 30, score: 10.0, rank: undefined },
+        { id: 40, score: 0, rank: undefined },
+      ];
+
+      updateRanks(
+        items,
+        (i) => i.score,
+        (i) => i.id,
+        (i, r) => {
+          i.rank = r;
+        },
+      );
+
+      expect(items.map((i) => i.id)).toEqual([10, 20, 30, 40]);
+      expect(items.find((i) => i.id === 20)?.rank).toBe(1);
+      expect(items.find((i) => i.id === 30)?.rank).toBe(1);
+      expect(items.find((i) => i.id === 10)?.rank).toBe(3);
+      expect(items.find((i) => i.id === 40)?.rank).toBeUndefined();
+    });
   });
 
   describe('game helpers and viewport breakpoints', () => {

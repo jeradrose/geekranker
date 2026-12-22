@@ -9,10 +9,11 @@ import {
   buildCollectionXml,
   buildGeekListXml,
   buildThingXml,
+  buildThreadXml,
   createFetchResponse,
 } from './fixtures/bggXml';
 import { Game } from '../models';
-import { setUrlSearch } from './testUtils';
+import { mockClipboard, setUrlSearch } from './testUtils';
 
 const createGame = (overrides: Partial<Game> = {}): Game => ({
   gameId: 1,
@@ -333,5 +334,144 @@ describe('P2 bug regressions (BUG-17..BUG-20, BUG-22..BUG-23)', () => {
       listMatchMode: 'all',
     });
     expect(intersectResult.map(g => g.name)).toEqual(['On List Only', 'On List and Selected']);
+  });
+
+  it('BUG-25: labels vertical Game ID row "ID" and includes dynamic Sort select options', async () => {
+    const game = createGame({ gameId: 174430, name: 'Gloomhaven' });
+    render(
+      <GameRanker
+        usernames={['alice']}
+        gameIds={[]}
+        setGameIds={vi.fn()}
+        games={[game]}
+        scoreIdealTime={false}
+        setScoreIdealTime={vi.fn()}
+        idealTime={60}
+        scoreIdealWeight={false}
+        setScoreIdealWeight={vi.fn()}
+        idealWeight={3}
+        scoreIdealYear={false}
+        setScoreIdealYear={vi.fn()}
+        scorePlayerCount={false}
+        setScorePlayerCount={vi.fn()}
+        playerCountArray={[2, 3, 4]}
+        scoreUserRating={false}
+        setScoreUserRating={vi.fn()}
+        scorePlayerRating={false}
+        setScorePlayerRating={vi.fn()}
+        scoreGeekRating={false}
+        setScoreGeekRating={vi.fn()}
+        sort="gr-index"
+        setSort={vi.fn()}
+        showGameId={true}
+        showThreadSequence={false}
+        showGeekListSequence={false}
+        showGrIndex={false}
+        showUserRating={false}
+        showPlayerRating={false}
+        showGeekRating={false}
+        showPlayerCount={false}
+        showWeight={false}
+        showTime={false}
+        showYear={false}
+        showIndividualUserRatings={false}
+        displayMode="vertical"
+        screenWidth={375}
+        gamesPerPage={100}
+        setGamesPerPage={vi.fn()}
+        page={1}
+        setPage={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('ID')).toBeInTheDocument();
+    expect(screen.queryByText('Game')).not.toBeInTheDocument();
+
+    setUrlSearch('tab=advanced&sort=playercount-3');
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /open settings/i }));
+    const drawer = screen.getByRole('presentation');
+    expect(within(drawer).getByText('3-Player')).toBeInTheDocument();
+    expect(warnSpy.mock.calls.some(call => String(call[0]).includes('out-of-range'))).toBe(false);
+    warnSpy.mockRestore();
+  });
+
+  it('BUG-26: renders single-line text inputs with id/name and prevents Enter newline', () => {
+    setUrlSearch('tab=thread');
+    render(<App />);
+    const threadInput = screen.getByPlaceholderText(/bgg thread/i);
+    expect(threadInput.tagName).toBe('INPUT');
+    expect(threadInput).toHaveAttribute('type', 'text');
+    expect(threadInput).toHaveAttribute('id', 'input-thread');
+    expect(threadInput).toHaveAttribute('name', 'thread');
+    expect(threadInput).toHaveAttribute('inputmode', 'numeric');
+
+    const enterNotPrevented = fireEvent.keyDown(threadInput, { key: 'Enter' });
+    expect(enterNotPrevented).toBe(false);
+  });
+
+  it('BUG-27: copies [thing] links in active sorted order', async () => {
+    const { writeText } = mockClipboard();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/collection?username=alice')) {
+        return createFetchResponse(
+          buildCollectionXml([
+            { objectId: 1, own: true, rating: 5 },
+            { objectId: 2, own: true, rating: 9 },
+          ]),
+        );
+      }
+      if (url.includes('/thing?id=')) {
+        return createFetchResponse(
+          buildThingXml([
+            { id: 1, name: 'Lower Rated', average: 6.0 },
+            { id: 2, name: 'Higher Rated', average: 9.0 },
+          ]),
+        );
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    setUrlSearch('u=alice&sort=player-rating&sd=desc');
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Higher Rated')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /copy bgg thing links/i }));
+    expect(writeText).toHaveBeenCalledWith('[thing=2]Higher Rated[/thing]\n[thing=1]Lower Rated[/thing]');
+  });
+
+  it('BUG-30: shows clear empty-result feedback for zero-game threads and geeklists', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/thread?id=3029809')) {
+        return createFetchResponse(buildThreadXml('Empty Thread', ['No game links here']));
+      }
+      if (url.includes('/geeklist/292379')) {
+        return createFetchResponse(buildGeekListXml(292379, 'Empty GeekList', []));
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    setUrlSearch('tab=thread&t=3029809');
+    const { unmount } = render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('No linked board games were found in this thread.')).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/welcome to geek ranker/i)).not.toBeInTheDocument();
+    unmount();
+
+    setUrlSearch('tab=geeklist&gl=292379');
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('No board games were found in this GeekList.')).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/welcome to geek ranker/i)).not.toBeInTheDocument();
   });
 });
