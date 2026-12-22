@@ -228,6 +228,8 @@ export interface SettingsDrawerProps {
   setSingleColumnView: React.Dispatch<React.SetStateAction<boolean>>;
   handleSliderChange: (event: Event, callback: () => void) => void;
   onClearCache: () => void;
+  showAllSettings?: boolean;
+  setShowAllSettings?: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 function SettingsDrawer({
@@ -324,7 +326,11 @@ function SettingsDrawer({
   setSingleColumnView,
   handleSliderChange,
   onClearCache,
+  showAllSettings = false,
+  setShowAllSettings,
 }: SettingsDrawerProps) {
+  const isAdvancedSettings = tab === 'advanced' || Boolean(showAllSettings);
+
   return (
     <Drawer anchor='right' open={open} onClose={onClose}>
       <Settings>
@@ -336,8 +342,13 @@ function SettingsDrawer({
             <Close fontSize='small' style={{ cursor: "pointer" }} onClick={onClose} />
           </SettingsHeader>
         </SettingsHeaderContainer>
+        {tab !== 'advanced' && setShowAllSettings && (
+          <SettingsContent style={{ marginTop: 8, marginBottom: 0, paddingBottom: 8, borderBottom: '1px solid #e0e0e0' }}>
+            {toggle(Boolean(showAllSettings), setShowAllSettings, "Show all settings")}
+          </SettingsContent>
+        )}
         <SettingsContent>
-          {(tab === 'advanced' || displayMode === 'vertical') && (() => {
+          {(isAdvancedSettings || displayMode === 'vertical') && (() => {
             const dynamicPlayerOptions = playerCounts.map(pc => ({ value: `playercount-${pc}`, label: `${pc}-Player` }));
             const dynamicUserOptions = activeUsernames.map(u => ({ value: `user-${u}`, label: u.toUpperCase() }));
             const knownValues = new Set<string>([
@@ -381,7 +392,7 @@ function SettingsDrawer({
               </FormControl>
             );
           })()}
-          {tab === 'advanced' && <>
+          {isAdvancedSettings && <>
             {toggle(showGameId, setShowGameId, "Game ID")}
             {toggle(showThreadSequence, setShowThreadSequence, "Thread #")}
             {toggle(showGeekListSequence, setShowGeekListSequence, "GeekList #")}
@@ -412,11 +423,11 @@ function SettingsDrawer({
           {toggle(showWeight, setShowWeight, "Weight")}
           {toggle(showTime, setShowTime, "Time")}
           {toggle(showYear, setShowYear, "Year Published")}
-          {(tab === 'advanced' || tab === 'user') && toggle(showIndividualUserRatings, setShowIndividualUserRatings, "Individual Users Ratings", activeUsernames.length < 2)}
-          {(tab === 'advanced' || tab === 'user') && setShowStatus && toggle(showStatus, setShowStatus, "Status")}
-          {(tab === 'advanced' || tab === 'user') && setShowPlays && toggle(showPlays, setShowPlays, "Plays")}
+          {(isAdvancedSettings || tab === 'user') && toggle(showIndividualUserRatings, setShowIndividualUserRatings, "Individual Users Ratings", activeUsernames.length < 2)}
+          {(isAdvancedSettings || tab === 'user') && setShowStatus && toggle(showStatus, setShowStatus, "Status")}
+          {(isAdvancedSettings || tab === 'user') && setShowPlays && toggle(showPlays, setShowPlays, "Plays")}
         </SettingsContent>
-        {(tab === 'advanced' || tab === 'user') &&
+        {(isAdvancedSettings || tab === 'user') &&
           <>
             <SettingsHeader>
               Filters
@@ -432,7 +443,7 @@ function SettingsDrawer({
               {setIncludeForTrade && toggle(includeForTrade, setIncludeForTrade, "For Trade")}
               {setIncludeWantInTrade && toggle(includeWantInTrade, setIncludeWantInTrade, "Want in Trade")}
               {setIncludePrevOwned && toggle(includePrevOwned, setIncludePrevOwned, "Prev. Owned")}
-              {(tab === 'advanced' || (tab === 'user' && activeUsernames.length >= 2)) && onListMatchModeChange && (
+              {(isAdvancedSettings || (tab === 'user' && activeUsernames.length >= 2)) && onListMatchModeChange && (
                 <>
                   <FilterLabel>List Matching:</FilterLabel>
                   <RadioGroup
@@ -444,14 +455,14 @@ function SettingsDrawer({
                   </RadioGroup>
                 </>
               )}
-              {tab === 'advanced' &&
+              {isAdvancedSettings &&
                 <>
                   <FilterLabel>Type:</FilterLabel>
                   {toggle(includeBase, setIncludeBase, "Base Games")}
                   {toggle(includeExpansion, setIncludeExpansion, "Expansions")}
                 </>
               }
-              {(tab === 'advanced' &&
+              {(isAdvancedSettings &&
                 <>
                   <FilterLabel>Filter Game IDs:</FilterLabel>
                   <RadioGroup value={gameIdFilter} onChange={handleGameIdFilterChange}>
@@ -531,7 +542,7 @@ function SettingsDrawer({
             </SettingsContent>
           </>
         }
-        {(tab === 'advanced') &&
+        {isAdvancedSettings &&
           <>
             <SettingsHeader>
               Cache

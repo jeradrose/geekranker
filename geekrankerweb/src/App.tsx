@@ -176,6 +176,7 @@ function App() {
   const [geekListTitle, setGeekListTitle] = useState<string>("");
 
   const [showDrawer, setShowDrawer] = useState<boolean>(false);
+  const [showAllSettings, setShowAllSettings] = useState<boolean>(false);
 
   // Standard options
   const [sort, setSort] = useState<string>(getStringQueryParam(QueryParams.Sort));
@@ -404,10 +405,10 @@ function App() {
     [QueryParams.ScoreGeekRating]: scoreGeekRating,
   }
 
-  const getShowGameId = () => (tab === 'advanced' && showGameId);
-  const getShowThreadSequence = () => ((tab === 'advanced' && showThreadSequence) || tab === 'thread');
-  const getShowGeekListSequence = () => ((tab === 'advanced' && showGeekListSequence) || tab === 'geeklist');
-  const getShowGrIndex = () => (tab !== 'advanced' || showGrIndex);
+  const getShowGameId = () => showGameId;
+  const getShowThreadSequence = () => tab === 'thread' || showThreadSequence;
+  const getShowGeekListSequence = () => tab === 'geeklist' || showGeekListSequence;
+  const getShowGrIndex = () => showGrIndex;
 
   const getShouldIncludeQueryParam = (queryParam: QueryParams): boolean => {
     if (tab === 'advanced') return true;
@@ -420,10 +421,10 @@ function App() {
       case QueryParams.GeekListId: return tab === 'geeklist';
       case QueryParams.Sort: return true;
       case QueryParams.SortDirection: return true;
-      case QueryParams.ShowGameId: return false;
-      case QueryParams.ShowThreadSequence: return false;
-      case QueryParams.ShowGeekListSequence: return false;
-      case QueryParams.ShowGrIndex: return false;
+      case QueryParams.ShowGameId: return true;
+      case QueryParams.ShowThreadSequence: return true;
+      case QueryParams.ShowGeekListSequence: return true;
+      case QueryParams.ShowGrIndex: return true;
       case QueryParams.ShowUserRating: return true;
       case QueryParams.ShowPlayerRating: return true;
       case QueryParams.ShowGeekRating: return true;
@@ -1319,6 +1320,8 @@ function App() {
         setSingleColumnView={setSingleColumnView}
         handleSliderChange={handleSliderChange}
         onClearCache={() => clearCache()}
+        showAllSettings={showAllSettings}
+        setShowAllSettings={setShowAllSettings}
       />
     </>
   );
