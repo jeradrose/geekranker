@@ -74,6 +74,12 @@ export enum QueryParams {
   ScoreGeekRating = "scgr",
   GameIds = "g",
   HiddenGameIds = "hide",
+  MinWeight = "wmin",
+  MaxWeight = "wmax",
+  MinTime = "tmin",
+  MaxTime = "tmax",
+  MinYear = "ymin",
+  MaxYear = "ymax",
 }
 
 export const defaultQueryValues: { [key in QueryParams]: number | string | boolean | undefined } = {
@@ -121,6 +127,12 @@ export const defaultQueryValues: { [key in QueryParams]: number | string | boole
   [QueryParams.ScorePlayerRating]: true,
   [QueryParams.ScoreGeekRating]: false,
   [QueryParams.HiddenGameIds]: undefined,
+  [QueryParams.MinWeight]: undefined,
+  [QueryParams.MaxWeight]: undefined,
+  [QueryParams.MinTime]: undefined,
+  [QueryParams.MaxTime]: undefined,
+  [QueryParams.MinYear]: undefined,
+  [QueryParams.MaxYear]: undefined,
 }
 
 export const getQueryParam = (queryParam: QueryParams) =>
@@ -199,6 +211,38 @@ export const parseIdList = (raw: string | null | undefined): number[] => {
 export const serializeIdList = (ids: number[]): string | undefined => {
   const normalized = [...new Set(ids.filter(n => !isNaN(n) && n > 0))].sort((a, b) => a - b);
   return normalized.length ? normalized.join(",") : undefined;
+};
+
+export const parseOptionalNumber = (
+  raw: string | null | undefined,
+  options?: { min?: number; max?: number },
+): number | undefined => {
+  if (raw === null || raw === undefined) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed)) return undefined;
+  if (options?.min !== undefined && parsed < options.min) return undefined;
+  if (options?.max !== undefined && parsed > options.max) return undefined;
+  return parsed;
+};
+
+export const formatRangeFilterLabel = (
+  prefix: string,
+  min?: number,
+  max?: number,
+  suffix = "",
+): string | null => {
+  if (min !== undefined && max !== undefined) {
+    return `${prefix} ${min}–${max}${suffix}`;
+  }
+  if (min !== undefined) {
+    return `${prefix} ${min}${suffix}+`;
+  }
+  if (max !== undefined) {
+    return `${prefix} ≤${max}${suffix}`;
+  }
+  return null;
 };
 
 export const getBoolQueryParam = (queryParam: QueryParams): boolean => {

@@ -25,6 +25,12 @@ export interface FilterOptions {
   hasGameIds?: boolean;
   searchQuery?: string;
   hiddenGameIds?: number[];
+  minWeight?: number;
+  maxWeight?: number;
+  minTime?: number;
+  maxTime?: number;
+  minYear?: number;
+  maxYear?: number;
 }
 
 export const matchesUserStatusFilters = (us: UserStats, options: FilterOptions): boolean =>
@@ -57,9 +63,34 @@ export const getFilteredGames = (games: Game[], options: FilterOptions): Game[] 
   const applyPostFilters = (matched: Game[]): Game[] => {
     const hiddenSet = options.hiddenGameIds?.length ? new Set(options.hiddenGameIds) : null;
     const normalizedQuery = options.searchQuery?.trim().toLowerCase();
+    const { minWeight, maxWeight, minTime, maxTime, minYear, maxYear } = options;
+    const hasWeightRange = minWeight !== undefined || maxWeight !== undefined;
+    const hasTimeRange = minTime !== undefined || maxTime !== undefined;
+    const hasYearRange = minYear !== undefined || maxYear !== undefined;
+
     return matched.filter(g => {
       if (hiddenSet && hiddenSet.has(g.gameId)) return false;
       if (normalizedQuery && !g.name.toLowerCase().includes(normalizedQuery)) return false;
+
+      if (hasWeightRange) {
+        if (g.avgWeight <= 0) return false;
+        if (minWeight !== undefined && g.avgWeight < minWeight) return false;
+        if (maxWeight !== undefined && g.avgWeight > maxWeight) return false;
+      }
+
+      if (hasTimeRange) {
+        const playTime = g.maxPlayTime > 0 ? g.maxPlayTime : g.minPlayTime;
+        if (playTime <= 0) return false;
+        if (minTime !== undefined && playTime < minTime) return false;
+        if (maxTime !== undefined && playTime > maxTime) return false;
+      }
+
+      if (hasYearRange) {
+        if (!g.yearPublished) return false;
+        if (minYear !== undefined && g.yearPublished < minYear) return false;
+        if (maxYear !== undefined && g.yearPublished > maxYear) return false;
+      }
+
       return true;
     });
   };

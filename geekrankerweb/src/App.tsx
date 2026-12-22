@@ -450,6 +450,12 @@ function App() {
     [QueryParams.ScorePlayerRating]: scorePlayerRating,
     [QueryParams.ScoreGeekRating]: scoreGeekRating,
     [QueryParams.HiddenGameIds]: serializeIdList(hiddenGameIds),
+    [QueryParams.MinWeight]: undefined,
+    [QueryParams.MaxWeight]: undefined,
+    [QueryParams.MinTime]: undefined,
+    [QueryParams.MaxTime]: undefined,
+    [QueryParams.MinYear]: undefined,
+    [QueryParams.MaxYear]: undefined,
   }
 
   const getShowGameId = () => showGameId;
@@ -505,6 +511,12 @@ function App() {
       case QueryParams.ScorePlayerRating: return true;
       case QueryParams.ScoreGeekRating: return true;
       case QueryParams.HiddenGameIds: return true;
+      case QueryParams.MinWeight: return true;
+      case QueryParams.MaxWeight: return true;
+      case QueryParams.MinTime: return true;
+      case QueryParams.MaxTime: return true;
+      case QueryParams.MinYear: return true;
+      case QueryParams.MaxYear: return true;
     }
   }
 

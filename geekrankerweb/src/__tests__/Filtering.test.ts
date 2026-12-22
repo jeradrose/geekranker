@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest';
+import { Game } from '../models';
+import { FilterOptions, getFilteredGames } from '../domain/filtering';
+import { formatRangeFilterLabel, parseOptionalNumber } from '../Utilities';
+
+const createGame = (overrides: Partial<Game> = {}): Game => {
+  const gameId = overrides.gameId ?? 1;
+  return {
+    gameId,
+    name: overrides.name ?? `Game ${gameId}`,
+    imageUrl: '',
+    playerCountStats: [],
+    userStats: overrides.userStats ?? [
+      {
+        username: 'alice',
+        gameId,
+        rating: 8,
+        rank: 1,
+        isOwned: true,
+        isWishlisted: false,
+        cacheDate: new Date(),
+        accessDate: new Date(),
+      },
+    ],
+    grIndex: 7.5,
+    grIndexRank: 1,
+    avgWeight: 2.5,
+    avgWeightRank: 1,
+    avgPlayerRating: 7.5,
+    avgPlayerRatingRank: 1,
+    avgUserRating: 8,
+    avgUserRatingRank: 1,
+    geekRating: 7.0,
+    geekRatingRank: 1,
+    minPlayTime: 30,
+    maxPlayTime: 60,
+    isExpansion: false,
+    threadSequence: 0,
+    geekListSequence: 0,
+    yearPublished: 2020,
+    ...overrides,
+  };
+};
+
+const baseFilterOptions = (overrides: Partial<FilterOptions> = {}): FilterOptions => ({
+  tab: 'user',
+  includeOwned: true,
+  includeWishlisted: false,
+  includeRated: false,
+  includeBase: true,
+  includeExpansion: false,
+  gameIdFilter: 'all',
+  gameIds: [],
+  activeUsernames: ['alice'],
+  ...overrides,
+});
+
+describe('FEAT-09: range filter helpers', () => {
+  it('parses optional numbers with blank, non-finite, and min/max handling', () => {
+    expect(parseOptionalNumber(null)).toBeUndefined();
+    expect(parseOptionalNumber(undefined)).toBeUndefined();
+    expect(parseOptionalNumber('')).toBeUndefined();
+    expect(parseOptionalNumber('   ')).toBeUndefined();
+    expect(parseOptionalNumber('abc')).toBeUndefined();
+    expect(parseOptionalNumber('Infinity')).toBeUndefined();
+    expect(parseOptionalNumber('2.5')).toBe(2.5);
+    expect(parseOptionalNumber(' 2020 ')).toBe(2020);
+    expect(parseOptionalNumber('-1', { min: 0 })).toBeUndefined();
+    expect(parseOptionalNumber('0', { min: 0 })).toBe(0);
+    expect(parseOptionalNumber('6', { min: 1, max: 5 })).toBeUndefined();
+    expect(parseOptionalNumber('5', { min: 1, max: 5 })).toBe(5);
+  });
+
+  it('formats range filter labels for min/max, min-only, max-only, and empty', () => {
+    expect(formatRangeFilterLabel('Weight', 2, 3.5)).toBe('Weight 2–3.5');
+    expect(formatRangeFilterLabel('Time', 30, undefined, 'm')).toBe('Time 30m+');
+    expect(formatRangeFilterLabel('Time', undefined, 60, 'm')).toBe('Time ≤60m');
+    expect(formatRangeFilterLabel('Year', 2018, 2024)).toBe('Year 2018–2024');
+    expect(formatRangeFilterLabel('Year', undefined, undefined)).toBeNull();
+  });
+});
+
+describe('FEAT-09: getFilteredGames range filtering', () => {
+  const games = [
+    createGame({ gameId: 1, name: 'Light Fast Old', avgWeight: 1.5, minPlayTime: 20, maxPlayTime: 30, yearPublished: 2010 }),
+    createGame({ gameId: 2, name: 'Medium Mid Recent', avgWeight: 2.5, minPlayTime: 45, maxPlayTime: 60, yearPublished: 2020 }),
+    createGame({ gameId: 3, name: 'Heavy Long New', avgWeight: 4.0, minPlayTime: 120, maxPlayTime: 180, yearPublished: 2024 }),
+    createGame({ gameId: 4, name: 'Unknown Stats', avgWeight: 0, minPlayTime: 0, maxPlayTime: 0, yearPublished: 0 }),
+    createGame({ gameId: 5, name: 'MinTime Only', avgWeight: 3.0, minPlayTime: 30, maxPlayTime: 0, yearPublished: 2018 }),
+  ];
+
+  it('keeps unknown zero values when no range filters are active', () => {
+    const result = getFilteredGames(games, baseFilterOptions());
+    expect(result.map(g => g.gameId)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('filters inclusively by weight min/max and excludes unweighted games when active', () => {
+    expect(
+      getFilteredGames(games, baseFilterOptions({ minWeight: 2.5, maxWeight: 4.0 })).map(g => g.gameId)
+    ).toEqual([2, 3, 5]);
+
+    expect(
+      getFilteredGames(games, baseFilterOptions({ minWeight: 3.0 })).map(g => g.gameId)
+    ).toEqual([3, 5]);
+
+    expect(
+      getFilteredGames(games, baseFilterOptions({ maxWeight: 2.5 })).map(g => g.gameId)
+    ).toEqual([1, 2]);
+  });
+
+  it('filters inclusively by playtime using maxPlayTime or fallback minPlayTime, excluding 0', () => {
+    expect(
+      getFilteredGames(games, baseFilterOptions({ minTime: 30, maxTime: 60 })).map(g => g.gameId)
+    ).toEqual([1, 2, 5]);
+
+    expect(
+      getFilteredGames(games, baseFilterOptions({ maxTime: 30 })).map(g => g.gameId)
+    ).toEqual([1, 5]);
+
+    expect(
+      getFilteredGames(games, baseFilterOptions({ minTime: 180 })).map(g => g.gameId)
+    ).toEqual([3]);
+  });
+
+  it('filters inclusively by year published and excludes year 0 when active', () => {
+    expect(
+      getFilteredGames(games, baseFilterOptions({ minYear: 2018, maxYear: 2024 })).map(g => g.gameId)
+    ).toEqual([2, 3, 5]);
+
+    expect(
+      getFilteredGames(games, baseFilterOptions({ minYear: 2020 })).map(g => g.gameId)
+    ).toEqual([2, 3]);
+
+    expect(
+      getFilteredGames(games, baseFilterOptions({ maxYear: 2018 })).map(g => g.gameId)
+    ).toEqual([1, 5]);
+  });
+
+  it('returns no games when min exceeds max', () => {
+    expect(
+      getFilteredGames(games, baseFilterOptions({ minWeight: 4, maxWeight: 2 }))
+    ).toEqual([]);
+    expect(
+      getFilteredGames(games, baseFilterOptions({ minTime: 120, maxTime: 60 }))
+    ).toEqual([]);
+    expect(
+      getFilteredGames(games, baseFilterOptions({ minYear: 2024, maxYear: 2015 }))
+    ).toEqual([]);
+  });
+
+  it('applies range filters in listMatchMode "all" and on geeklist tab', () => {
+    const geekListGames = [
+      createGame({ gameId: 10, name: 'GL Match', geekListSequence: 1, avgWeight: 2.5, maxPlayTime: 60, yearPublished: 2020 }),
+      createGame({ gameId: 11, name: 'GL Too Heavy', geekListSequence: 2, avgWeight: 4.5, maxPlayTime: 180, yearPublished: 2023 }),
+    ];
+
+    expect(
+      getFilteredGames(geekListGames, baseFilterOptions({
+        tab: 'user',
+        listMatchMode: 'all',
+        maxWeight: 3.0,
+      })).map(g => g.gameId)
+    ).toEqual([10]);
+
+    expect(
+      getFilteredGames(geekListGames, baseFilterOptions({
+        tab: 'geeklist',
+        hasGeekList: true,
+        minYear: 2022,
+      })).map(g => g.gameId)
+    ).toEqual([11]);
+  });
+});
