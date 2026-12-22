@@ -169,6 +169,7 @@ function App() {
 
   const renderCount = useRef<number>(0);
   const activeAbortControllerRef = useRef<AbortController | null>(null);
+  const savedSearchScrollXRef = useRef<number>(0);
 
   // User option nullable defaults
   const idealTimeDefault = 60;
@@ -1189,11 +1190,27 @@ function App() {
               name="quick-search"
               size="small"
               variant="outlined"
-              placeholder="Quick search games..."
+              placeholder="Find game..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
+              onTouchStart={() => { savedSearchScrollXRef.current = window.scrollX; }}
+              onMouseDown={() => { savedSearchScrollXRef.current = window.scrollX; }}
+              onFocus={() => {
+                const targetX = savedSearchScrollXRef.current;
+                if (window.scrollX !== targetX) {
+                  window.scrollTo(targetX, window.scrollY);
+                }
+                if (typeof requestAnimationFrame === 'function') {
+                  requestAnimationFrame(() => {
+                    if (window.scrollX !== targetX) {
+                      window.scrollTo(targetX, window.scrollY);
+                    }
+                  });
+                }
+              }}
               sx={{ width: { xs: '100%', sm: 280 }, backgroundColor: '#fff' }}
               InputProps={{
+                sx: { fontSize: '16px' },
                 startAdornment: (
                   <InputAdornment position="start">
                     <Search fontSize="small" />
@@ -1204,6 +1221,7 @@ function App() {
                     <IconButton
                       aria-label="Clear search"
                       size="small"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => setSearchQuery("")}
                     >
                       <Clear fontSize="small" />
@@ -1212,11 +1230,9 @@ function App() {
                 ) : undefined,
               }}
             />
-            {searchQuery.trim() && (
-              <span style={{ fontSize: 13, color: '#555' }}>
-                Showing {filteredGames.length} of {unsearchedGames.length}
-              </span>
-            )}
+            <span style={{ fontSize: 13, color: '#555', whiteSpace: 'nowrap' }}>
+              Showing {filteredGames.length} of {unsearchedGames.length}
+            </span>
             {hiddenGameIds.length > 0 && (
               <Button
                 size="small"
@@ -1279,6 +1295,7 @@ function App() {
           onHideGame={handleHideGame}
           onSelectGame={(game) => setSelectedGameId(game.gameId)}
           getGrIndexBreakdown={(game) => getGrIndexBreakdown(game, scoringOptions)}
+          hasLoadedGames={allGames.length > 0}
         />
         <LoadingOverlay apiState={apiState} screenWidth={screenWidth} onCancel={cancelLoading} />
         {sortedGames.length === 0 && !apiState.currentlyLoading && !apiState.isTooManyRetries && !apiState.errorMessage && (

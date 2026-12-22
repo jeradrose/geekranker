@@ -57,6 +57,9 @@ describe('Phase 4 Batch 2 power-user UX features', () => {
       fireEvent.click(screen.getByRole('button', { name: /open settings/i }));
       const drawer = screen.getByRole('presentation');
 
+      expect(within(drawer).getByText('Settings')).toBeInTheDocument();
+      expect(within(drawer).getByText('All')).toBeInTheDocument();
+      expect(within(drawer).getByText('Columns')).toBeInTheDocument();
       expect(within(drawer).queryByLabelText('Base Games')).not.toBeInTheDocument();
       expect(within(drawer).queryByRole('button', { name: /clear cache/i })).not.toBeInTheDocument();
 
@@ -92,7 +95,8 @@ describe('Phase 4 Batch 2 power-user UX features', () => {
         expect(screen.getByText('Gloomhaven')).toBeInTheDocument();
       });
 
-      const searchInput = screen.getByPlaceholderText('Quick search games...');
+      expect(screen.getByText('Showing 3 of 3')).toBeInTheDocument();
+      const searchInput = screen.getByPlaceholderText('Find game...');
       fireEvent.change(searchInput, { target: { value: 'gloom' } });
 
       expect(screen.getByText('Gloomhaven')).toBeInTheDocument();

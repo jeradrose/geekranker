@@ -322,6 +322,7 @@ interface GameRankerProps {
   onHideGame?: (gameId: number) => void,
   onSelectGame?: (game: Game) => void,
   getGrIndexBreakdown?: (game: Game) => GrIndexFactor[],
+  hasLoadedGames?: boolean,
 }
 
 function GameRanker({
@@ -374,6 +375,7 @@ function GameRanker({
   onHideGame,
   onSelectGame,
   getGrIndexBreakdown,
+  hasLoadedGames = false,
 }: GameRankerProps) {
   const renderCount = useRef<number>(0);
   const [grPopover, setGrPopover] = useState<{ anchorEl: HTMLElement; game: Game } | null>(null);
@@ -598,7 +600,7 @@ function GameRanker({
       {displayMode === "horizontal" &&
         <GamesHeader>
           <HeaderRow style={{ minWidth: screenWidth }}>
-            {games.length > 0 &&
+            {(games.length > 0 || hasLoadedGames) &&
               <>
                 <ImageAndNameHeader onClick={() => setSort("game")}>
                   Game{sortArrow("game")}

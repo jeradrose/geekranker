@@ -7,6 +7,7 @@ import {
   Drawer,
   FormControl,
   FormControlLabel,
+  IconButton,
   InputLabel,
   MenuItem,
   Radio,
@@ -31,6 +32,17 @@ const Settings = styled.div`
   display: flex;
   flex-direction: column;
   user-select: none;
+`;
+
+const SettingsTopBar = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background-color: #1f6fc7;
+  color: #fff;
+  font-weight: bold;
+  padding: 8px 10px 8px 15px;
 `;
 
 const SettingsHeaderContainer = styled.div`
@@ -334,19 +346,46 @@ function SettingsDrawer({
   return (
     <Drawer anchor='right' open={open} onClose={onClose}>
       <Settings>
-        <SettingsHeaderContainer>
-          <SettingsHeader>
-            Columns
-          </SettingsHeader>
-          <SettingsHeader>
-            <Close fontSize='small' style={{ cursor: "pointer" }} onClick={onClose} />
-          </SettingsHeader>
-        </SettingsHeaderContainer>
-        {tab !== 'advanced' && setShowAllSettings && (
-          <SettingsContent style={{ marginTop: 8, marginBottom: 0, paddingBottom: 8, borderBottom: '1px solid #e0e0e0' }}>
-            {toggle(Boolean(showAllSettings), setShowAllSettings, "Show all settings")}
-          </SettingsContent>
-        )}
+        <SettingsTopBar>
+          <span>Settings</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            {tab !== 'advanced' && setShowAllSettings && (
+              <FormControlLabel
+                sx={{
+                  m: 0,
+                  color: '#fff',
+                  '& .MuiFormControlLabel-label': { fontSize: 13, fontWeight: 600 },
+                }}
+                control={
+                  <Switch
+                    size="small"
+                    checked={Boolean(showAllSettings)}
+                    onChange={() => setShowAllSettings(!showAllSettings)}
+                    inputProps={{ 'aria-label': 'Show all settings' }}
+                    sx={{
+                      '& .MuiSwitch-switchBase.Mui-checked': { color: '#fff' },
+                      '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { backgroundColor: '#90caf9', opacity: 1 },
+                      '& .MuiSwitch-track': { backgroundColor: 'rgba(255,255,255,0.45)', opacity: 1 },
+                    }}
+                  />
+                }
+                label="All"
+                labelPlacement="start"
+              />
+            )}
+            <IconButton
+              aria-label="Close settings"
+              size="small"
+              onClick={onClose}
+              sx={{ color: '#fff' }}
+            >
+              <Close fontSize="small" />
+            </IconButton>
+          </div>
+        </SettingsTopBar>
+        <SettingsHeader>
+          Columns
+        </SettingsHeader>
         <SettingsContent>
           {(isAdvancedSettings || displayMode === 'vertical') && (() => {
             const dynamicPlayerOptions = playerCounts.map(pc => ({ value: `playercount-${pc}`, label: `${pc}-Player` }));
