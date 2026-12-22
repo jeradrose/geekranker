@@ -1,13 +1,14 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { Game } from './models';
 import "typeface-open-sans";
 import ArrowDownward from '@mui/icons-material/ArrowDownward';
 import ArrowUpward from '@mui/icons-material/ArrowUpward';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
-import { Tooltip, Switch, FormControlLabel, IconButton, Pagination, Select, MenuItem } from '@mui/material';
+import { Button, Tooltip, Switch, FormControlLabel, IconButton, Pagination, Popover, Select, MenuItem } from '@mui/material';
 
 import styled from "styled-components"
 import { getSortLabel, DisplayMode, SortOptions, SortDirection, getDefaultSortDirection, getGameUserRating, getBggGameUrl, getGamePlayerCountStats, getShowCondensedFooter } from './Utilities';
+import { GrIndexFactor } from './domain/scoring';
 import { getGamePlaysByUser, getGameStatusBadges, getGameTotalPlays } from './domain/status';
 
 import grMeeple from './images/gr-meeple.png'
@@ -320,7 +321,7 @@ interface GameRankerProps {
   setPage: (value: number) => void,
   onHideGame?: (gameId: number) => void,
   onSelectGame?: (game: Game) => void,
-  getGrIndexTooltip?: (game: Game) => string,
+  getGrIndexBreakdown?: (game: Game) => GrIndexFactor[],
 }
 
 function GameRanker({
@@ -372,9 +373,20 @@ function GameRanker({
   setPage,
   onHideGame,
   onSelectGame,
-  getGrIndexTooltip,
+  getGrIndexBreakdown,
 }: GameRankerProps) {
   const renderCount = useRef<number>(0);
+  const [grPopover, setGrPopover] = useState<{ anchorEl: HTMLElement; game: Game } | null>(null);
+
+  const openGrPopover = (event: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>, game: Game) => {
+    if (!getGrIndexBreakdown) return;
+    setGrPopover({ anchorEl: event.currentTarget, game });
+  };
+
+  const grPopoverFactors = grPopover && getGrIndexBreakdown ? getGrIndexBreakdown(grPopover.game) : [];
+  const grPopoverAvg = grPopoverFactors.length
+    ? grPopoverFactors.reduce((sum, f) => sum + f.score, 0) / grPopoverFactors.length
+    : 0;
 
   const innerBar = (value: number, maxValue: number, rank: number, idealValue?: number | false) =>
     value > 0 &&
@@ -648,7 +660,23 @@ function GameRanker({
             {showThreadSequence && <HorizontalCell>{g.threadSequence ? g.threadSequence : ""}</HorizontalCell>}
             {showGeekListSequence && <HorizontalCell>{g.geekListSequence ? g.geekListSequence : ""
             }</HorizontalCell>}
-            {showGrIndex && <HorizontalCell title={getGrIndexTooltip?.(g)}>{bar(g.grIndex ?? 0, 10, g.grIndexRank ?? 0)}</HorizontalCell>}
+            {showGrIndex && (
+              <HorizontalCell
+                role={getGrIndexBreakdown ? 'button' : undefined}
+                tabIndex={getGrIndexBreakdown ? 0 : undefined}
+                aria-label={getGrIndexBreakdown ? `GR Index breakdown for ${g.name}` : undefined}
+                style={getGrIndexBreakdown ? { cursor: 'pointer' } : undefined}
+                onClick={getGrIndexBreakdown ? (e) => openGrPopover(e, g) : undefined}
+                onKeyDown={getGrIndexBreakdown ? (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openGrPopover(e, g);
+                  }
+                } : undefined}
+              >
+                {bar(g.grIndex ?? 0, 10, g.grIndexRank ?? 0)}
+              </HorizontalCell>
+            )}
             {showUserRating && (showIndividualUserRatings || usernames.length < 2 ?
               usernames.map(u => <HorizontalCell key={`userRating-${g.gameId}-${u}`}>{userRatingBar(u, g)}</HorizontalCell>) :
               <HorizontalCell>{userRatingBar("", g)}</HorizontalCell>
@@ -698,7 +726,19 @@ function GameRanker({
             {showThreadSequence && showThreadSequence && verticalCell(getSortLabel("thread"), g.threadSequence)}
             {showGeekListSequence && showGeekListSequence && verticalCell(getSortLabel("geek-list"), g.geekListSequence)}
             {showGrIndex && (
-              <div title={getGrIndexTooltip?.(g)}>
+              <div
+                role={getGrIndexBreakdown ? 'button' : undefined}
+                tabIndex={getGrIndexBreakdown ? 0 : undefined}
+                aria-label={getGrIndexBreakdown ? `GR Index breakdown for ${g.name}` : undefined}
+                style={getGrIndexBreakdown ? { cursor: 'pointer' } : undefined}
+                onClick={getGrIndexBreakdown ? (e) => openGrPopover(e, g) : undefined}
+                onKeyDown={getGrIndexBreakdown ? (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openGrPopover(e, g);
+                  }
+                } : undefined}
+              >
                 {verticalCell(getSortLabel("gr-index"), bar(g.grIndex ?? 0, 10, g.grIndexRank ?? 0))}
               </div>
             )}
@@ -716,6 +756,61 @@ function GameRanker({
             {showYear && verticalCell(getSortLabel("year"), g.yearPublished)}
           </GameVertically>
       )}
+      <Popover
+        open={Boolean(grPopover)}
+        anchorEl={grPopover?.anchorEl ?? null}
+        onClose={() => setGrPopover(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+        PaperProps={{ sx: { p: 1.5, maxWidth: 'calc(100vw - 24px)', minWidth: 240 } }}
+      >
+        {grPopover && (
+          <div style={{ fontSize: 13 }}>
+            <div style={{ fontWeight: 700, color: '#1f3b5c', marginBottom: 8 }}>
+              GR Index Breakdown — {grPopoverAvg.toFixed(2)}
+            </div>
+            {grPopoverFactors.length === 0 ? (
+              <div style={{ color: '#666' }}>No GR Index scoring factors are currently enabled.</div>
+            ) : (
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid #e0e6ed', color: '#666' }}>
+                    <th style={{ textAlign: 'left', padding: '2px 8px 4px 0', fontWeight: 600 }}>Factor</th>
+                    <th style={{ textAlign: 'left', padding: '2px 8px 4px 0', fontWeight: 600 }}>Value</th>
+                    <th style={{ textAlign: 'right', padding: '2px 0 4px 0', fontWeight: 600 }}>Score</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {grPopoverFactors.map(factor => (
+                    <tr key={factor.key} style={{ borderBottom: '1px solid #f4f4f4' }}>
+                      <td style={{ padding: '4px 8px 4px 0', fontWeight: 600 }}>{factor.label}</td>
+                      <td style={{ padding: '4px 8px 4px 0', color: '#555' }}>{factor.rawValue}</td>
+                      <td style={{ padding: '4px 0', textAlign: 'right', color: '#F25D07', fontWeight: 700 }}>
+                        {factor.score.toFixed(2)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {onSelectGame && (
+              <div style={{ marginTop: 8, textAlign: 'right' }}>
+                <Button
+                  size="small"
+                  onClick={() => {
+                    const game = grPopover.game;
+                    setGrPopover(null);
+                    onSelectGame(game);
+                  }}
+                  sx={{ textTransform: 'none', p: '2px 6px' }}
+                >
+                  Game details →
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </Popover>
       <FooterRow style={{ width: screenWidth, fontSize: 13 }}>
         <div style={{ width: !getShowCondensedFooter(screenWidth) ? 200 : undefined, textAlign: "left" }}>
           {!games.length ?

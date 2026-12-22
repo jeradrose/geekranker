@@ -16,7 +16,7 @@ import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQu
 import GameRanker from './GameRanker';
 import { getRankings } from './GrApi';
 import { FilterOptions, GameIdFilter, getFilteredGames as filterGames } from './domain/filtering';
-import { ScoringOptions, formatGrIndexBreakdownTooltip, getRatedGameStats, updateAllCalculatedScores as applyCalculatedScores, updateAllRanks as applyRanks } from './domain/scoring';
+import { ScoringOptions, getGrIndexBreakdown, getRatedGameStats, updateAllCalculatedScores as applyCalculatedScores, updateAllRanks as applyRanks } from './domain/scoring';
 import { getSortedGames as sortGames } from './domain/sorting';
 import { downloadCsvFile, getCsvFromGames } from './domain/csv';
 import LoadingOverlay, { EmptyState } from './components/LoadingOverlay';
@@ -1278,7 +1278,7 @@ function App() {
           setPage={setPage}
           onHideGame={handleHideGame}
           onSelectGame={(game) => setSelectedGameId(game.gameId)}
-          getGrIndexTooltip={(game) => formatGrIndexBreakdownTooltip(game, scoringOptions)}
+          getGrIndexBreakdown={(game) => getGrIndexBreakdown(game, scoringOptions)}
         />
         <LoadingOverlay apiState={apiState} screenWidth={screenWidth} onCancel={cancelLoading} />
         {sortedGames.length === 0 && !apiState.currentlyLoading && !apiState.isTooManyRetries && !apiState.errorMessage && (

@@ -226,14 +226,17 @@ describe('Phase 4 Batch 2 power-user UX features', () => {
         expect(screen.getByText('Gloomhaven')).toBeInTheDocument();
       });
 
-      // Native HTML tooltip on GR Index cell (UX-03)
-      const grTooltipEl = document.querySelector('[title*="Avg. Player Rating:"]');
-      expect(grTooltipEl).not.toBeNull();
-      expect(grTooltipEl?.getAttribute('title')).toContain('User Rating: 9.00');
+      // Click GR Index cell to open breakdown Popover table (UX-03)
+      fireEvent.click(screen.getByRole('button', { name: 'GR Index breakdown for Gloomhaven' }));
+      const popoverTable = await screen.findByRole('table');
+      expect(within(popoverTable).getByText('User Rating')).toBeInTheDocument();
+      expect(within(popoverTable).getByText('Avg. Player Rating')).toBeInTheDocument();
+      expect(within(popoverTable).getByText('Player Count')).toBeInTheDocument();
+      expect(within(popoverTable).getByText('9.00')).toBeInTheDocument();
 
-      // Open Game Detail drawer by clicking game title link (UX-10)
-      fireEvent.click(screen.getByRole('link', { name: /gloomhaven/i }));
-      const dialog = screen.getByRole('dialog', { name: 'Details for Gloomhaven' });
+      // Open Game Detail drawer via Popover button (UX-10)
+      fireEvent.click(screen.getByRole('button', { name: /game details →/i }));
+      const dialog = await screen.findByRole('dialog', { name: 'Details for Gloomhaven' });
 
       expect(within(dialog).getByText(/GR Index Breakdown/i)).toBeInTheDocument();
       expect(within(dialog).getByText('User Rating')).toBeInTheDocument();
