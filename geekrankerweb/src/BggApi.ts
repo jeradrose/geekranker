@@ -1,4 +1,4 @@
-import xml2js from "xml2js";
+import { parseXmlToJson } from "./xmlParser";
 import { BggCollection, BggCollectionResult } from "./BggApiCollection";
 import { BggGame, BggGamesResult } from "./BggApiGames";
 import { BggGeekList, BggGeekListResult } from "./BggApiGeekList";
@@ -157,8 +157,7 @@ const fetchFromBgg = async <T>(url: string, apiState: ApiState, setApiState: Set
           : prev
       );
 
-      const parser = new xml2js.Parser();
-      return await parser.parseStringPromise(responseText);
+      return parseXmlToJson<T>(responseText);
     }
 
     if (signal?.aborted) {
