@@ -12,7 +12,7 @@ import { TextField, Button, IconButton, InputAdornment, Tabs, Tab, FormControl, 
 import { createTheme, ThemeProvider } from '@mui/material';
 
 import { Game } from './models';
-import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, DisplayMode, ListMatchMode, SortDirection, getDefaultSortDirection, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState, parsePlayerCounts, serializePlayerCounts, parseIdList, serializeIdList } from './Utilities';
+import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, DisplayMode, ListMatchMode, SortDirection, getDefaultSortDirection, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState, parsePlayerCounts, serializePlayerCounts, parseIdList, serializeIdList, parseOptionalNumber, formatRangeFilterLabel } from './Utilities';
 import GameRanker from './GameRanker';
 import { getRankings } from './GrApi';
 import { FilterOptions, GameIdFilter, getFilteredGames as filterGames } from './domain/filtering';
@@ -256,6 +256,33 @@ function App() {
   const [includeBase, setIncludeBase] = useState<boolean>(getBoolQueryParam(QueryParams.IncludeBase));
   const [includeExpansion, setIncludeExpansion] = useState<boolean>(getBoolQueryParam(QueryParams.IncludeExpansion));
   const [gameIdFilter, setGameIdFilter] = useState<GameIdFilter>(getTypedStringQueryParam<GameIdFilter>(QueryParams.GameIdFilter));
+  const [minWeightInput, setMinWeightInput] = useState<string>(() => getQueryParam(QueryParams.MinWeight) || "");
+  const [maxWeightInput, setMaxWeightInput] = useState<string>(() => getQueryParam(QueryParams.MaxWeight) || "");
+  const [minTimeInput, setMinTimeInput] = useState<string>(() => getQueryParam(QueryParams.MinTime) || "");
+  const [maxTimeInput, setMaxTimeInput] = useState<string>(() => getQueryParam(QueryParams.MaxTime) || "");
+  const [minYearInput, setMinYearInput] = useState<string>(() => getQueryParam(QueryParams.MinYear) || "");
+  const [maxYearInput, setMaxYearInput] = useState<string>(() => getQueryParam(QueryParams.MaxYear) || "");
+
+  const minWeight = parseOptionalNumber(minWeightInput, { min: 0 });
+  const maxWeight = parseOptionalNumber(maxWeightInput, { min: 0 });
+  const minTime = parseOptionalNumber(minTimeInput, { min: 0 });
+  const maxTime = parseOptionalNumber(maxTimeInput, { min: 0 });
+  const minYear = parseOptionalNumber(minYearInput);
+  const maxYear = parseOptionalNumber(maxYearInput);
+
+  const weightRangeLabel = formatRangeFilterLabel("Weight", minWeight, maxWeight);
+  const timeRangeLabel = formatRangeFilterLabel("Time", minTime, maxTime, "m");
+  const yearRangeLabel = formatRangeFilterLabel("Year", minYear, maxYear);
+  const hasActiveRangeFilters = Boolean(weightRangeLabel || timeRangeLabel || yearRangeLabel);
+
+  const handleClearRangeFilters = () => {
+    setMinWeightInput("");
+    setMaxWeightInput("");
+    setMinTimeInput("");
+    setMaxTimeInput("");
+    setMinYearInput("");
+    setMaxYearInput("");
+  };
 
   // Scoring options
   const [scorePlayerCount, setScorePlayerCount] = useState<boolean>(getBoolQueryParam(QueryParams.ScorePlayerCount));
@@ -450,12 +477,12 @@ function App() {
     [QueryParams.ScorePlayerRating]: scorePlayerRating,
     [QueryParams.ScoreGeekRating]: scoreGeekRating,
     [QueryParams.HiddenGameIds]: serializeIdList(hiddenGameIds),
-    [QueryParams.MinWeight]: undefined,
-    [QueryParams.MaxWeight]: undefined,
-    [QueryParams.MinTime]: undefined,
-    [QueryParams.MaxTime]: undefined,
-    [QueryParams.MinYear]: undefined,
-    [QueryParams.MaxYear]: undefined,
+    [QueryParams.MinWeight]: minWeight,
+    [QueryParams.MaxWeight]: maxWeight,
+    [QueryParams.MinTime]: minTime,
+    [QueryParams.MaxTime]: maxTime,
+    [QueryParams.MinYear]: minYear,
+    [QueryParams.MaxYear]: maxYear,
   }
 
   const getShowGameId = () => showGameId;
@@ -567,6 +594,12 @@ function App() {
     hasGameIds: activeGameIds.length > 0,
     searchQuery,
     hiddenGameIds,
+    minWeight,
+    maxWeight,
+    minTime,
+    maxTime,
+    minYear,
+    maxYear,
   };
 
   const scoringOptions: ScoringOptions = {
@@ -813,7 +846,7 @@ function App() {
 
   useMemo(() => {
     updateAllRanks();
-  }, [tab, includeOwned, includeWishlisted, includeRated, includeWantToPlay, includeWantToBuy, includeWantInTrade, includeForTrade, includePreordered, includePrevOwned, includeBase, includeExpansion, gameIdFilter, listMatchMode, hiddenGameIdsKey])
+  }, [tab, includeOwned, includeWishlisted, includeRated, includeWantToPlay, includeWantToBuy, includeWantInTrade, includeForTrade, includePreordered, includePrevOwned, includeBase, includeExpansion, gameIdFilter, listMatchMode, hiddenGameIdsKey, minWeight, maxWeight, minTime, maxTime, minYear, maxYear])
 
   const unsearchedGames = useMemo(
     () => filterGames(allGames, { ...filterOptions, searchQuery: "" }),
@@ -838,6 +871,12 @@ function App() {
       activeThreadId,
       activeGeekListId,
       hiddenGameIdsKey,
+      minWeight,
+      maxWeight,
+      minTime,
+      maxTime,
+      minYear,
+      maxYear,
     ]
   );
 
@@ -1232,6 +1271,51 @@ function App() {
             <span style={{ fontSize: 13, color: '#555', whiteSpace: 'nowrap' }}>
               Showing {filteredGames.length} of {unsearchedGames.length}
             </span>
+            {weightRangeLabel && (
+              <Button
+                size="small"
+                variant="outlined"
+                aria-label="Clear weight range filter"
+                endIcon={<Clear fontSize="small" />}
+                onClick={() => {
+                  setMinWeightInput("");
+                  setMaxWeightInput("");
+                }}
+                sx={{ textTransform: 'none' }}
+              >
+                {weightRangeLabel}
+              </Button>
+            )}
+            {timeRangeLabel && (
+              <Button
+                size="small"
+                variant="outlined"
+                aria-label="Clear playtime range filter"
+                endIcon={<Clear fontSize="small" />}
+                onClick={() => {
+                  setMinTimeInput("");
+                  setMaxTimeInput("");
+                }}
+                sx={{ textTransform: 'none' }}
+              >
+                {timeRangeLabel}
+              </Button>
+            )}
+            {yearRangeLabel && (
+              <Button
+                size="small"
+                variant="outlined"
+                aria-label="Clear year range filter"
+                endIcon={<Clear fontSize="small" />}
+                onClick={() => {
+                  setMinYearInput("");
+                  setMaxYearInput("");
+                }}
+                sx={{ textTransform: 'none' }}
+              >
+                {yearRangeLabel}
+              </Button>
+            )}
             {hiddenGameIds.length > 0 && (
               <Button
                 size="small"
@@ -1310,25 +1394,36 @@ function App() {
                 textAlign: 'center',
               }}>
                 <div>No games match your current filters. Adjust Filters in Settings to see more games.</div>
-                {searchQuery.trim() && (
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    onClick={() => setSearchQuery("")}
-                    sx={{ mt: 1.5, mr: hiddenGameIds.length > 0 ? 1 : 0 }}
-                  >
-                    Clear search
-                  </Button>
-                )}
-                {hiddenGameIds.length > 0 && (
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    onClick={handleRestoreHiddenGames}
-                    sx={{ mt: 1.5 }}
-                  >
-                    Show hidden games
-                  </Button>
+                {(searchQuery.trim() || hiddenGameIds.length > 0 || hasActiveRangeFilters) && (
+                  <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+                    {searchQuery.trim() && (
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={() => setSearchQuery("")}
+                      >
+                        Clear search
+                      </Button>
+                    )}
+                    {hasActiveRangeFilters && (
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={handleClearRangeFilters}
+                      >
+                        Clear range filters
+                      </Button>
+                    )}
+                    {hiddenGameIds.length > 0 && (
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={handleRestoreHiddenGames}
+                      >
+                        Show hidden games
+                      </Button>
+                    )}
+                  </div>
                 )}
               </div>
             </EmptyState>
@@ -1473,6 +1568,19 @@ function App() {
         onClearCache={() => clearCache()}
         showAllSettings={showAllSettings}
         setShowAllSettings={setShowAllSettings}
+        minWeightInput={minWeightInput}
+        setMinWeightInput={setMinWeightInput}
+        maxWeightInput={maxWeightInput}
+        setMaxWeightInput={setMaxWeightInput}
+        minTimeInput={minTimeInput}
+        setMinTimeInput={setMinTimeInput}
+        maxTimeInput={maxTimeInput}
+        setMaxTimeInput={setMaxTimeInput}
+        minYearInput={minYearInput}
+        setMinYearInput={setMinYearInput}
+        maxYearInput={maxYearInput}
+        setMaxYearInput={setMaxYearInput}
+        onClearRangeFilters={handleClearRangeFilters}
       />
       <GameDetailDrawer
         game={selectedGame}

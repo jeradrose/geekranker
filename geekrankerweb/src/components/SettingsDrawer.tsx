@@ -15,6 +15,7 @@ import {
   Select,
   Slider,
   Switch,
+  TextField,
 } from "@mui/material";
 import {
   DisplayMode,
@@ -98,6 +99,19 @@ const SliderValue = styled.div`
   padding-right: 5px;
   font-weight: bold;
   color: #348CE9;
+`;
+
+const RangeRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+`;
+
+const RangeDash = styled.span`
+  color: #777;
+  font-size: 14px;
+  flex-shrink: 0;
 `;
 
 const PlayerCountChipGrid = styled.div<{ $dimmed?: boolean }>`
@@ -242,6 +256,19 @@ export interface SettingsDrawerProps {
   onClearCache: () => void;
   showAllSettings?: boolean;
   setShowAllSettings?: React.Dispatch<React.SetStateAction<boolean>>;
+  minWeightInput?: string;
+  setMinWeightInput?: (value: string) => void;
+  maxWeightInput?: string;
+  setMaxWeightInput?: (value: string) => void;
+  minTimeInput?: string;
+  setMinTimeInput?: (value: string) => void;
+  maxTimeInput?: string;
+  setMaxTimeInput?: (value: string) => void;
+  minYearInput?: string;
+  setMinYearInput?: (value: string) => void;
+  maxYearInput?: string;
+  setMaxYearInput?: (value: string) => void;
+  onClearRangeFilters?: () => void;
 }
 
 function SettingsDrawer({
@@ -340,8 +367,37 @@ function SettingsDrawer({
   onClearCache,
   showAllSettings = false,
   setShowAllSettings,
+  minWeightInput = "",
+  setMinWeightInput,
+  maxWeightInput = "",
+  setMaxWeightInput,
+  minTimeInput = "",
+  setMinTimeInput,
+  maxTimeInput = "",
+  setMaxTimeInput,
+  minYearInput = "",
+  setMinYearInput,
+  maxYearInput = "",
+  setMaxYearInput,
+  onClearRangeFilters,
 }: SettingsDrawerProps) {
   const isAdvancedSettings = tab === 'advanced' || Boolean(showAllSettings);
+  const hasRangeFilterControls = Boolean(
+    setMinWeightInput &&
+    setMaxWeightInput &&
+    setMinTimeInput &&
+    setMaxTimeInput &&
+    setMinYearInput &&
+    setMaxYearInput
+  );
+  const hasAnyRangeInput = Boolean(
+    minWeightInput.trim() ||
+    maxWeightInput.trim() ||
+    minTimeInput.trim() ||
+    maxTimeInput.trim() ||
+    minYearInput.trim() ||
+    maxYearInput.trim()
+  );
 
   return (
     <Drawer anchor='right' open={open} onClose={onClose}>
@@ -467,12 +523,12 @@ function SettingsDrawer({
           {(isAdvancedSettings || tab === 'user') && setShowStatus && toggle(showStatus, setShowStatus, "Status")}
           {(isAdvancedSettings || tab === 'user') && setShowPlays && toggle(showPlays, setShowPlays, "Plays")}
         </SettingsContent>
-        {(isAdvancedSettings || tab === 'user') &&
-          <>
-            <SettingsHeader>
-              Filters
-            </SettingsHeader>
-            <SettingsContent>
+        <SettingsHeader>
+          Filters
+        </SettingsHeader>
+        <SettingsContent>
+          {(isAdvancedSettings || tab === 'user') &&
+            <>
               <FilterLabel>Status:</FilterLabel>
               {toggle(includeOwned, setIncludeOwned, "Owned")}
               {setIncludeWantToPlay && toggle(includeWantToPlay, setIncludeWantToPlay, "Want to Play")}
@@ -512,9 +568,112 @@ function SettingsDrawer({
                   </RadioGroup>
                 </>
               )}
-            </SettingsContent>
-          </>
-        }
+            </>
+          }
+          {hasRangeFilterControls && (
+            <>
+              <FilterLabel>Weight (1–5):</FilterLabel>
+              <RangeRow>
+                <TextField
+                  size="small"
+                  variant="outlined"
+                  placeholder="Min"
+                  value={minWeightInput}
+                  onChange={event => setMinWeightInput!(event.target.value)}
+                  sx={{ flex: 1, minWidth: 0, backgroundColor: '#fff' }}
+                  inputProps={{
+                    'aria-label': 'Min weight',
+                    inputMode: 'decimal',
+                    style: { fontSize: 16, padding: '6px 8px' },
+                  }}
+                />
+                <RangeDash>–</RangeDash>
+                <TextField
+                  size="small"
+                  variant="outlined"
+                  placeholder="Max"
+                  value={maxWeightInput}
+                  onChange={event => setMaxWeightInput!(event.target.value)}
+                  sx={{ flex: 1, minWidth: 0, backgroundColor: '#fff' }}
+                  inputProps={{
+                    'aria-label': 'Max weight',
+                    inputMode: 'decimal',
+                    style: { fontSize: 16, padding: '6px 8px' },
+                  }}
+                />
+              </RangeRow>
+              <FilterLabel>Playtime (min):</FilterLabel>
+              <RangeRow>
+                <TextField
+                  size="small"
+                  variant="outlined"
+                  placeholder="Min"
+                  value={minTimeInput}
+                  onChange={event => setMinTimeInput!(event.target.value)}
+                  sx={{ flex: 1, minWidth: 0, backgroundColor: '#fff' }}
+                  inputProps={{
+                    'aria-label': 'Min playtime',
+                    inputMode: 'numeric',
+                    style: { fontSize: 16, padding: '6px 8px' },
+                  }}
+                />
+                <RangeDash>–</RangeDash>
+                <TextField
+                  size="small"
+                  variant="outlined"
+                  placeholder="Max"
+                  value={maxTimeInput}
+                  onChange={event => setMaxTimeInput!(event.target.value)}
+                  sx={{ flex: 1, minWidth: 0, backgroundColor: '#fff' }}
+                  inputProps={{
+                    'aria-label': 'Max playtime',
+                    inputMode: 'numeric',
+                    style: { fontSize: 16, padding: '6px 8px' },
+                  }}
+                />
+              </RangeRow>
+              <FilterLabel>Year:</FilterLabel>
+              <RangeRow>
+                <TextField
+                  size="small"
+                  variant="outlined"
+                  placeholder="Min"
+                  value={minYearInput}
+                  onChange={event => setMinYearInput!(event.target.value)}
+                  sx={{ flex: 1, minWidth: 0, backgroundColor: '#fff' }}
+                  inputProps={{
+                    'aria-label': 'Min year',
+                    inputMode: 'numeric',
+                    style: { fontSize: 16, padding: '6px 8px' },
+                  }}
+                />
+                <RangeDash>–</RangeDash>
+                <TextField
+                  size="small"
+                  variant="outlined"
+                  placeholder="Max"
+                  value={maxYearInput}
+                  onChange={event => setMaxYearInput!(event.target.value)}
+                  sx={{ flex: 1, minWidth: 0, backgroundColor: '#fff' }}
+                  inputProps={{
+                    'aria-label': 'Max year',
+                    inputMode: 'numeric',
+                    style: { fontSize: 16, padding: '6px 8px' },
+                  }}
+                />
+              </RangeRow>
+              {hasAnyRangeInput && onClearRangeFilters && (
+                <Button
+                  size="small"
+                  onClick={onClearRangeFilters}
+                  sx={{ mt: 1, alignSelf: 'flex-start', textTransform: 'none' }}
+                >
+                  Clear range filters
+                </Button>
+              )}
+            </>
+          )}
+        </SettingsContent>
         <SettingsHeader>
           Scoring
         </SettingsHeader>
