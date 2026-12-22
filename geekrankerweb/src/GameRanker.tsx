@@ -1,10 +1,10 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Game } from './models';
 import "typeface-open-sans";
 import ArrowDownward from '@mui/icons-material/ArrowDownward';
 import ArrowUpward from '@mui/icons-material/ArrowUpward';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
-import { Button, Tooltip, Switch, FormControlLabel, IconButton, Pagination, Popover, Select, MenuItem } from '@mui/material';
+import { Button, ClickAwayListener, Paper, Popper, Tooltip, Switch, FormControlLabel, IconButton, Pagination, Select, MenuItem } from '@mui/material';
 
 import styled from "styled-components"
 import { getSortLabel, DisplayMode, SortOptions, SortDirection, getDefaultSortDirection, getGameUserRating, getBggGameUrl, getGamePlayerCountStats, getShowCondensedFooter } from './Utilities';
@@ -379,11 +379,58 @@ function GameRanker({
 }: GameRankerProps) {
   const renderCount = useRef<number>(0);
   const [grPopover, setGrPopover] = useState<{ anchorEl: HTMLElement; game: Game } | null>(null);
+  const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const openGrPopover = (event: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>, game: Game) => {
-    if (!getGrIndexBreakdown) return;
-    setGrPopover({ anchorEl: event.currentTarget, game });
+  const cancelOpenTimer = () => {
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
   };
+
+  const cancelCloseTimer = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const cancelTimers = () => {
+    cancelOpenTimer();
+    cancelCloseTimer();
+  };
+
+  const closeGrPopper = () => {
+    cancelTimers();
+    setGrPopover(null);
+  };
+
+  const openGrPopperImmediate = (anchorEl: HTMLElement, game: Game) => {
+    if (!getGrIndexBreakdown) return;
+    cancelTimers();
+    setGrPopover({ anchorEl, game });
+  };
+
+  const scheduleHoverOpen = (anchorEl: HTMLElement, game: Game) => {
+    if (!getGrIndexBreakdown) return;
+    cancelTimers();
+    openTimerRef.current = setTimeout(() => {
+      openTimerRef.current = null;
+      setGrPopover({ anchorEl, game });
+    }, 120);
+  };
+
+  const scheduleHoverClose = () => {
+    cancelOpenTimer();
+    cancelCloseTimer();
+    closeTimerRef.current = setTimeout(() => {
+      closeTimerRef.current = null;
+      setGrPopover(null);
+    }, 150);
+  };
+
+  useEffect(() => () => cancelTimers(), []);
 
   const grPopoverFactors = grPopover && getGrIndexBreakdown ? getGrIndexBreakdown(grPopover.game) : [];
   const grPopoverAvg = grPopoverFactors.length
@@ -668,11 +715,19 @@ function GameRanker({
                 tabIndex={getGrIndexBreakdown ? 0 : undefined}
                 aria-label={getGrIndexBreakdown ? `GR Index breakdown for ${g.name}` : undefined}
                 style={getGrIndexBreakdown ? { cursor: 'pointer' } : undefined}
-                onClick={getGrIndexBreakdown ? (e) => openGrPopover(e, g) : undefined}
+                onPointerEnter={getGrIndexBreakdown ? (e) => {
+                  if (e.pointerType === 'mouse') scheduleHoverOpen(e.currentTarget, g);
+                } : undefined}
+                onPointerLeave={getGrIndexBreakdown ? (e) => {
+                  if (e.pointerType === 'mouse') scheduleHoverClose();
+                } : undefined}
+                onClick={getGrIndexBreakdown ? (e) => openGrPopperImmediate(e.currentTarget, g) : undefined}
                 onKeyDown={getGrIndexBreakdown ? (e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    openGrPopover(e, g);
+                    openGrPopperImmediate(e.currentTarget, g);
+                  } else if (e.key === 'Escape') {
+                    closeGrPopper();
                   }
                 } : undefined}
               >
@@ -733,11 +788,19 @@ function GameRanker({
                 tabIndex={getGrIndexBreakdown ? 0 : undefined}
                 aria-label={getGrIndexBreakdown ? `GR Index breakdown for ${g.name}` : undefined}
                 style={getGrIndexBreakdown ? { cursor: 'pointer' } : undefined}
-                onClick={getGrIndexBreakdown ? (e) => openGrPopover(e, g) : undefined}
+                onPointerEnter={getGrIndexBreakdown ? (e) => {
+                  if (e.pointerType === 'mouse') scheduleHoverOpen(e.currentTarget, g);
+                } : undefined}
+                onPointerLeave={getGrIndexBreakdown ? (e) => {
+                  if (e.pointerType === 'mouse') scheduleHoverClose();
+                } : undefined}
+                onClick={getGrIndexBreakdown ? (e) => openGrPopperImmediate(e.currentTarget, g) : undefined}
                 onKeyDown={getGrIndexBreakdown ? (e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    openGrPopover(e, g);
+                    openGrPopperImmediate(e.currentTarget, g);
+                  } else if (e.key === 'Escape') {
+                    closeGrPopper();
                   }
                 } : undefined}
               >
@@ -758,61 +821,79 @@ function GameRanker({
             {showYear && verticalCell(getSortLabel("year"), g.yearPublished)}
           </GameVertically>
       )}
-      <Popover
+      <Popper
         open={Boolean(grPopover)}
         anchorEl={grPopover?.anchorEl ?? null}
-        onClose={() => setGrPopover(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-        PaperProps={{ sx: { p: 1.5, maxWidth: 'calc(100vw - 24px)', minWidth: 240 } }}
+        placement="bottom-start"
+        style={{ zIndex: 1300 }}
       >
-        {grPopover && (
-          <div style={{ fontSize: 13 }}>
-            <div style={{ fontWeight: 700, color: '#1f3b5c', marginBottom: 8 }}>
-              GR Index Breakdown — {grPopoverAvg.toFixed(2)}
-            </div>
-            {grPopoverFactors.length === 0 ? (
-              <div style={{ color: '#666' }}>No GR Index scoring factors are currently enabled.</div>
-            ) : (
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                <thead>
-                  <tr style={{ borderBottom: '1px solid #e0e6ed', color: '#666' }}>
-                    <th style={{ textAlign: 'left', padding: '2px 8px 4px 0', fontWeight: 600 }}>Factor</th>
-                    <th style={{ textAlign: 'left', padding: '2px 8px 4px 0', fontWeight: 600 }}>Value</th>
-                    <th style={{ textAlign: 'right', padding: '2px 0 4px 0', fontWeight: 600 }}>Score</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {grPopoverFactors.map(factor => (
-                    <tr key={factor.key} style={{ borderBottom: '1px solid #f4f4f4' }}>
-                      <td style={{ padding: '4px 8px 4px 0', fontWeight: 600 }}>{factor.label}</td>
-                      <td style={{ padding: '4px 8px 4px 0', color: '#555' }}>{factor.rawValue}</td>
-                      <td style={{ padding: '4px 0', textAlign: 'right', color: '#F25D07', fontWeight: 700 }}>
-                        {factor.score.toFixed(2)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-            {onSelectGame && (
-              <div style={{ marginTop: 8, textAlign: 'right' }}>
-                <Button
-                  size="small"
-                  onClick={() => {
-                    const game = grPopover.game;
-                    setGrPopover(null);
-                    onSelectGame(game);
-                  }}
-                  sx={{ textTransform: 'none', p: '2px 6px' }}
-                >
-                  Game details →
-                </Button>
+        <ClickAwayListener
+          onClickAway={(event) => {
+            if (grPopover?.anchorEl && event.target instanceof Node && grPopover.anchorEl.contains(event.target)) {
+              return;
+            }
+            closeGrPopper();
+          }}
+        >
+          <Paper
+            elevation={4}
+            onPointerEnter={(e) => {
+              if (e.pointerType === 'mouse') cancelCloseTimer();
+            }}
+            onPointerLeave={(e) => {
+              if (e.pointerType === 'mouse') scheduleHoverClose();
+            }}
+            sx={{ p: 1.5, maxWidth: 'calc(100vw - 24px)', minWidth: 240 }}
+          >
+            {grPopover && (
+              <div style={{ fontSize: 13 }}>
+                <div style={{ fontWeight: 700, color: '#1f3b5c', marginBottom: 8 }}>
+                  GR Index Breakdown — {grPopoverAvg.toFixed(2)}
+                </div>
+                {grPopoverFactors.length === 0 ? (
+                  <div style={{ color: '#666' }}>No GR Index scoring factors are currently enabled.</div>
+                ) : (
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid #e0e6ed', color: '#666' }}>
+                        <th style={{ textAlign: 'left', padding: '2px 8px 4px 0', fontWeight: 600 }}>Factor</th>
+                        <th style={{ textAlign: 'left', padding: '2px 8px 4px 0', fontWeight: 600 }}>Value</th>
+                        <th style={{ textAlign: 'right', padding: '2px 0 4px 0', fontWeight: 600 }}>Score</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {grPopoverFactors.map(factor => (
+                        <tr key={factor.key} style={{ borderBottom: '1px solid #f4f4f4' }}>
+                          <td style={{ padding: '4px 8px 4px 0', fontWeight: 600 }}>{factor.label}</td>
+                          <td style={{ padding: '4px 8px 4px 0', color: '#555' }}>{factor.rawValue}</td>
+                          <td style={{ padding: '4px 0', textAlign: 'right', color: '#F25D07', fontWeight: 700 }}>
+                            {factor.score.toFixed(2)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                {onSelectGame && (
+                  <div style={{ marginTop: 8, textAlign: 'right' }}>
+                    <Button
+                      size="small"
+                      onClick={() => {
+                        const game = grPopover.game;
+                        closeGrPopper();
+                        onSelectGame(game);
+                      }}
+                      sx={{ textTransform: 'none', p: '2px 6px' }}
+                    >
+                      Game details →
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
-          </div>
-        )}
-      </Popover>
+          </Paper>
+        </ClickAwayListener>
+      </Popper>
       <FooterRow style={{ width: screenWidth, fontSize: 13 }}>
         <div style={{ width: !getShowCondensedFooter(screenWidth) ? 200 : undefined, textAlign: "left" }}>
           {!games.length ?

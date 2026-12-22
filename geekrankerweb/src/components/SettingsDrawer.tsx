@@ -363,9 +363,10 @@ function SettingsDrawer({
                     onChange={() => setShowAllSettings(!showAllSettings)}
                     inputProps={{ 'aria-label': 'Show all settings' }}
                     sx={{
+                      '& .MuiSwitch-switchBase': { color: '#d8dde3' },
+                      '& .MuiSwitch-track': { backgroundColor: 'rgba(0, 0, 0, 0.38)', opacity: 1 },
                       '& .MuiSwitch-switchBase.Mui-checked': { color: '#fff' },
-                      '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { backgroundColor: '#90caf9', opacity: 1 },
-                      '& .MuiSwitch-track': { backgroundColor: 'rgba(255,255,255,0.45)', opacity: 1 },
+                      '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { backgroundColor: '#F25D07', opacity: 1 },
                     }}
                   />
                 }

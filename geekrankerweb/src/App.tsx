@@ -151,6 +151,11 @@ const TableToolbar = styled.div`
   gap: 10px;
   position: sticky;
   left: 0;
+
+  @media (max-width: 599px) {
+    position: relative;
+    left: auto;
+  }
 `;
 
 const SAVED_USERNAMES_KEY = "savedUsernames";

@@ -171,6 +171,13 @@ const StackedBarSegment = styled.div<{ $percent: number; $color: string }>`
   background-color: ${props => props.$color};
 `;
 
+const PollStatsGrid = styled.div`
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 4px;
+  color: #555;
+`;
+
 const ActionsRow = styled.div`
   display: flex;
   gap: 8px;
@@ -335,11 +342,17 @@ function GameDetailDrawer({
                       <StackedBarSegment $percent={poll.recommendedPercent * 100} $color="#348CE9" />
                       <StackedBarSegment $percent={poll.notRecommendedPercent * 100} $color="#ccc" />
                     </StackedBarTrack>
-                    <span style={{ color: '#555' }}>
-                      Best {Math.round(poll.bestPercent * 100)}% ({poll.bestVotes}) ·{" "}
-                      Rec {Math.round(poll.recommendedPercent * 100)}% ({poll.recommendedVotes}) ·{" "}
-                      Not {Math.round(poll.notRecommendedPercent * 100)}% ({poll.notRecommendedVotes})
-                    </span>
+                    <PollStatsGrid>
+                      <span style={{ textAlign: 'left' }}>
+                        Best {Math.round(poll.bestPercent * 100)}% ({poll.bestVotes})
+                      </span>
+                      <span style={{ textAlign: 'center' }}>
+                        Rec {Math.round(poll.recommendedPercent * 100)}% ({poll.recommendedVotes})
+                      </span>
+                      <span style={{ textAlign: 'right' }}>
+                        Not {Math.round(poll.notRecommendedPercent * 100)}% ({poll.notRecommendedVotes})
+                      </span>
+                    </PollStatsGrid>
                   </PollRow>
                 ))}
               </>

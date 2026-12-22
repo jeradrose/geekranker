@@ -97,7 +97,7 @@ export const getGrIndexBreakdown = (game: Game, options: ScoringOptions): GrInde
     factors.push({
       key: 'ideal-year',
       label: 'Ideal Year',
-      rawValue: game.yearPublished > 0 ? `${game.yearPublished} (ideal ${idealYear})` : `Unknown (ideal ${idealYear})`,
+      rawValue: game.yearPublished > 0 ? `${game.yearPublished} - ideal ${idealYear}` : `Unknown - ideal ${idealYear}`,
       score: factorScore,
     });
   }
@@ -132,7 +132,7 @@ export const getGrIndexBreakdown = (game: Game, options: ScoringOptions): GrInde
     factors.push({
       key: 'ideal-weight',
       label: 'Ideal Weight',
-      rawValue: game.avgWeight > 0 ? `${game.avgWeight.toFixed(2)} (ideal ${idealWeight})` : `Unweighted (ideal ${idealWeight})`,
+      rawValue: game.avgWeight > 0 ? `${game.avgWeight.toFixed(2)} - ideal ${idealWeight}` : `Unweighted - ideal ${idealWeight}`,
       score: factorScore,
     });
   }
@@ -148,7 +148,7 @@ export const getGrIndexBreakdown = (game: Game, options: ScoringOptions): GrInde
     factors.push({
       key: 'ideal-time',
       label: 'Ideal Time',
-      rawValue: playTime > 0 ? `${playTime}m (ideal ${idealTime}m)` : `Unknown (ideal ${idealTime}m)`,
+      rawValue: playTime > 0 ? `${playTime}m - ideal ${idealTime}m` : `Unknown - ideal ${idealTime}m`,
       score: factorScore,
     });
   }
