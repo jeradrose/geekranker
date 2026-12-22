@@ -195,10 +195,6 @@ function App() {
   const [hiddenGameIds, setHiddenGameIds] = useState<number[]>(() => parseIdList(getQueryParam(QueryParams.HiddenGameIds)));
   const hiddenGameIdsKey = hiddenGameIds.join(',');
 
-  const handleHideGame = (gameId: number) => {
-    setHiddenGameIds(prev => prev.includes(gameId) ? prev : [...prev, gameId].sort((a, b) => a - b));
-  };
-
   const handleRestoreHiddenGames = () => {
     setHiddenGameIds([]);
   };
@@ -381,6 +377,28 @@ function App() {
   // Snackbar states
   const [openSnackbar, setOpenSnackbar] = useState<boolean>(false);
   const [snackbarMessage, setSnackbarMessage] = useState<string>("");
+  const [lastHiddenGame, setLastHiddenGame] = useState<{ gameId: number; name: string } | null>(null);
+
+  const showSnackbar = (message: string, undoGame?: { gameId: number; name: string }) => {
+    setSnackbarMessage(message);
+    setLastHiddenGame(undoGame ?? null);
+    setOpenSnackbar(true);
+  };
+
+  const handleHideGame = (gameId: number) => {
+    const game = allGames.find(g => g.gameId === gameId);
+    const name = game?.name ?? 'game';
+    setHiddenGameIds(prev => prev.includes(gameId) ? prev : [...prev, gameId].sort((a, b) => a - b));
+    showSnackbar(`Hid "${name}"`, { gameId, name });
+  };
+
+  const handleUndoHideGame = () => {
+    if (!lastHiddenGame) return;
+    const undoId = lastHiddenGame.gameId;
+    setHiddenGameIds(prev => prev.filter(id => id !== undoId));
+    setLastHiddenGame(null);
+    setOpenSnackbar(false);
+  };
 
   const queryValues: { [key in QueryParams]: SelectedTab | string | number | string[] | boolean | undefined } = {
     [QueryParams.SelectedTab]: tab,
@@ -590,7 +608,7 @@ function App() {
     width * (isShown ? 1 : 0);
 
   const columnWidths =
-    getColumnWidth(200, true) // name
+    getColumnWidth(260, true) // name
     + getColumnWidth(200, showGameId)
     + getColumnWidth(200, showThreadSequence)
     + getColumnWidth(200, showGeekListSequence)
@@ -701,12 +719,11 @@ function App() {
             didAutoDisable = true;
           }
           if (didAutoDisable) {
-            setSnackbarMessage(
+            showSnackbar(
               ratedCount === 0
                 ? "User Rating hidden and excluded from GR Index (no rated games found)."
                 : "User Rating hidden and excluded from GR Index (fewer than 10% of games rated)."
             );
-            setOpenSnackbar(true);
           }
         } else {
           if (autoDisabledScoreUserRatingRef.current && !userExplicitScoreUserRatingRef.current) {
@@ -864,14 +881,12 @@ function App() {
   };
 
   const copyUrlToClipboard = () => {
-    setSnackbarMessage("Link to your Geek Ranker view copied to clipboard");
-    setOpenSnackbar(true);
+    showSnackbar("Link to your Geek Ranker view copied to clipboard");
     navigator.clipboard.writeText(window.location.toString());
   }
 
   const copyThingLinkListToClipboard = () => {
-    setSnackbarMessage("BGG Thing links copied to clipboard");
-    setOpenSnackbar(true);
+    showSnackbar("BGG Thing links copied to clipboard");
     const bggThingLinks = sortedGames.map(g => `[thing=${g.gameId}]${g.name}[/thing]`).join('\n');
     navigator.clipboard.writeText(bggThingLinks);
   }
@@ -879,8 +894,7 @@ function App() {
   const clearCache = () => {
     const savedUsernames = localStorage.getItem(SAVED_USERNAMES_KEY);
     const preservedKeys = (savedUsernames !== null ? 1 : 0) + 2;
-    setSnackbarMessage(`${Math.max(0, localStorage.length - preservedKeys)} items have been removed from cache`);
-    setOpenSnackbar(true);
+    showSnackbar(`${Math.max(0, localStorage.length - preservedKeys)} items have been removed from cache`);
     localStorage.clear();
 
     localStorage.setItem("singleColumnView", singleColumnView.toString());
@@ -932,8 +946,7 @@ function App() {
       retryAttempt: undefined,
       maxRetries: undefined,
     }));
-    setSnackbarMessage("Loading cancelled.");
-    setOpenSnackbar(true);
+    showSnackbar("Loading cancelled.");
   };
 
   useEffect(() => {
@@ -984,8 +997,7 @@ function App() {
 
   useEffect(() => {
     if (apiState.usernamesNotFound) {
-      setSnackbarMessage(`Could not find user${apiState.usernamesNotFound.length > 1 ? "s" : ""} ${apiState.usernamesNotFound.map(u => `"${u}"`).join(', ')}, or no games were found.`);
-      setOpenSnackbar(true);
+      showSnackbar(`Could not find user${apiState.usernamesNotFound.length > 1 ? "s" : ""} ${apiState.usernamesNotFound.map(u => `"${u}"`).join(', ')}, or no games were found.`);
       setApiState(prev => ({ ...prev, usernamesNotFound: undefined }));
     }
   }, [apiState])
@@ -1334,9 +1346,17 @@ function App() {
       <Snackbar
         message={snackbarMessage}
         anchorOrigin={{ vertical: "top", horizontal: "center" }}
-        autoHideDuration={3000}
-        onClose={() => setOpenSnackbar(false)}
+        autoHideDuration={lastHiddenGame ? 5000 : 3000}
+        onClose={() => {
+          setOpenSnackbar(false);
+          setLastHiddenGame(null);
+        }}
         open={openSnackbar}
+        action={lastHiddenGame ? (
+          <Button color="inherit" size="small" onClick={handleUndoHideGame}>
+            UNDO
+          </Button>
+        ) : undefined}
       />
       <SettingsDrawer
         open={showDrawer}

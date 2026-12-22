@@ -136,9 +136,22 @@ describe('Phase 4 Batch 2 power-user UX features', () => {
       });
       expect(window.location.search).toContain('hide=1');
       expect(screen.getByRole('button', { name: /1 hidden · show all/i })).toBeInTheDocument();
+      expect(screen.getByText('Hid "Top Game"')).toBeInTheDocument();
       // Second Game should now be ranked #1
       expect(screen.getAllByText('#1').length).toBeGreaterThanOrEqual(1);
 
+      // Undo snackbar restores just that hidden game
+      fireEvent.click(screen.getByRole('button', { name: 'UNDO' }));
+      await waitFor(() => {
+        expect(screen.getByText('Top Game')).toBeInTheDocument();
+      });
+      expect(window.location.search).not.toContain('hide=');
+
+      // Hide again and restore via toolbar Show all button
+      fireEvent.click(screen.getByRole('button', { name: 'Hide Top Game' }));
+      await waitFor(() => {
+        expect(screen.queryByText('Top Game')).not.toBeInTheDocument();
+      });
       fireEvent.click(screen.getByRole('button', { name: /1 hidden · show all/i }));
 
       await waitFor(() => {
@@ -218,14 +231,15 @@ describe('Phase 4 Batch 2 power-user UX features', () => {
       expect(grTooltipEl).not.toBeNull();
       expect(grTooltipEl?.getAttribute('title')).toContain('User Rating: 9.00');
 
-      // Open Game Detail drawer (UX-10)
-      fireEvent.click(screen.getByRole('button', { name: 'Details for Gloomhaven' }));
+      // Open Game Detail drawer by clicking game title link (UX-10)
+      fireEvent.click(screen.getByRole('link', { name: /gloomhaven/i }));
       const dialog = screen.getByRole('dialog', { name: 'Details for Gloomhaven' });
 
       expect(within(dialog).getByText(/GR Index Breakdown/i)).toBeInTheDocument();
       expect(within(dialog).getByText('User Rating')).toBeInTheDocument();
       expect(within(dialog).getByText('Avg. Player Rating')).toBeInTheDocument();
       expect(within(dialog).getByText('Player Count')).toBeInTheDocument();
+      expect(within(dialog).getByLabelText('2p vote distribution')).toBeInTheDocument();
       expect(within(dialog).getByText(/Best 80% \(8\)/i)).toBeInTheDocument();
       expect(within(dialog).getByText(/Rec 20% \(2\)/i)).toBeInTheDocument();
       expect(within(dialog).getByText(/Best 50% \(5\)/i)).toBeInTheDocument();

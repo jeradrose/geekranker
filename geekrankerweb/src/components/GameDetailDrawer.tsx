@@ -132,6 +132,45 @@ const PollRow = styled.div`
   }
 `;
 
+const PollLegend = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: #555;
+  padding-bottom: 2px;
+`;
+
+const LegendItem = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+`;
+
+const LegendSwatch = styled.span<{ $color: string }>`
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background-color: ${props => props.$color};
+  display: inline-block;
+`;
+
+const StackedBarTrack = styled.div`
+  display: flex;
+  width: 100%;
+  height: 10px;
+  background-color: #ececec;
+  border-radius: 5px;
+  overflow: hidden;
+  margin: 2px 0;
+`;
+
+const StackedBarSegment = styled.div<{ $percent: number; $color: string }>`
+  height: 100%;
+  width: ${props => Math.max(0, Math.min(100, props.$percent))}%;
+  background-color: ${props => props.$color};
+`;
+
 const ActionsRow = styled.div`
   display: flex;
   gap: 8px;
@@ -174,7 +213,7 @@ function GameDetailDrawer({
       {game && (
         <DrawerContainer role="dialog" aria-label={`Details for ${game.name}`}>
           <DrawerHeader>
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span style={{ lineHeight: 1.3, wordBreak: 'break-word' }}>
               {game.name}
             </span>
             <IconButton
@@ -277,21 +316,33 @@ function GameDetailDrawer({
                 No player-count poll data available.
               </span>
             ) : (
-              sortedPolls.map(poll => (
-                <PollRow key={poll.playerCount}>
-                  <FactorTop>
-                    <strong>{poll.playerCount}p</strong>
-                    <span style={{ color: '#F25D07', fontWeight: 700 }}>
-                      Score: {poll.score.toFixed(2)}
+              <>
+                <PollLegend>
+                  <LegendItem><LegendSwatch $color="#F25D07" />Best</LegendItem>
+                  <LegendItem><LegendSwatch $color="#348CE9" />Rec</LegendItem>
+                  <LegendItem><LegendSwatch $color="#ccc" />Not Rec</LegendItem>
+                </PollLegend>
+                {sortedPolls.map(poll => (
+                  <PollRow key={poll.playerCount}>
+                    <FactorTop>
+                      <strong>{poll.playerCount}p</strong>
+                      <span style={{ color: '#F25D07', fontWeight: 700 }}>
+                        Score: {poll.score.toFixed(2)}
+                      </span>
+                    </FactorTop>
+                    <StackedBarTrack aria-label={`${poll.playerCount}p vote distribution`}>
+                      <StackedBarSegment $percent={poll.bestPercent * 100} $color="#F25D07" />
+                      <StackedBarSegment $percent={poll.recommendedPercent * 100} $color="#348CE9" />
+                      <StackedBarSegment $percent={poll.notRecommendedPercent * 100} $color="#ccc" />
+                    </StackedBarTrack>
+                    <span style={{ color: '#555' }}>
+                      Best {Math.round(poll.bestPercent * 100)}% ({poll.bestVotes}) ·{" "}
+                      Rec {Math.round(poll.recommendedPercent * 100)}% ({poll.recommendedVotes}) ·{" "}
+                      Not {Math.round(poll.notRecommendedPercent * 100)}% ({poll.notRecommendedVotes})
                     </span>
-                  </FactorTop>
-                  <span style={{ color: '#555' }}>
-                    Best {Math.round(poll.bestPercent * 100)}% ({poll.bestVotes}) ·{" "}
-                    Rec {Math.round(poll.recommendedPercent * 100)}% ({poll.recommendedVotes}) ·{" "}
-                    Not {Math.round(poll.notRecommendedPercent * 100)}% ({poll.notRecommendedVotes})
-                  </span>
-                </PollRow>
-              ))
+                  </PollRow>
+                ))}
+              </>
             )}
           </SectionBody>
         </DrawerContainer>

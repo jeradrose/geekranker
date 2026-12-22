@@ -3,7 +3,6 @@ import { Game } from './models';
 import "typeface-open-sans";
 import ArrowDownward from '@mui/icons-material/ArrowDownward';
 import ArrowUpward from '@mui/icons-material/ArrowUpward';
-import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import { Tooltip, Switch, FormControlLabel, IconButton, Pagination, Select, MenuItem } from '@mui/material';
 
@@ -104,8 +103,8 @@ const ImageAndNameHeader = styled.a`
   justify-content: left;
   align-items: center;
   flex-grow: 1;
-  width: 200px;
-  min-width: 200px;
+  width: 260px;
+  min-width: 260px;
   text-decoration: none;
   cursor: pointer;
   padding-right: 5px;
@@ -130,8 +129,8 @@ const GameNameCellHorizontal = styled.div`
   display: inline-flex;
   align-items: center;
   flex-grow: 1;
-  width: 200px;
-  min-width: 200px;
+  width: 260px;
+  min-width: 260px;
   padding-right: 5px;
   gap: 2px;
 `;
@@ -614,36 +613,33 @@ function GameRanker({
         displayMode === "horizontal" ?
           <GameHorizontally key={`game-horizontal-${g.gameId}`} style={{ minWidth: screenWidth }}>
             <GameNameCellHorizontal>
-              <ImageAndNameHorizontal href={getBggGameUrl(g.gameId)} target="_blank" rel="noopener noreferrer">
+              <ImageAndNameHorizontal
+                href={getBggGameUrl(g.gameId)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={g.name}
+                onClick={onSelectGame ? (e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  onSelectGame(g);
+                } : undefined}
+              >
                 <ThumbnailContainer>
                   <Thumbnail src={g.imageUrl} />
                 </ThumbnailContainer>
-                <GameName>{g.name}</GameName>
+                <GameName title={g.name}>{g.name}</GameName>
               </ImageAndNameHorizontal>
-              {(onSelectGame || onHideGame) && (
+              {onHideGame && (
                 <RowActions>
-                  {onSelectGame && (
-                    <IconButton
-                      size="small"
-                      aria-label={`Details for ${g.name}`}
-                      title="Game details & score breakdown"
-                      onClick={() => onSelectGame(g)}
-                      sx={{ p: '3px', color: '#348CE9', '&:hover': { color: '#1b64b3' } }}
-                    >
-                      <InfoOutlined fontSize="inherit" />
-                    </IconButton>
-                  )}
-                  {onHideGame && (
-                    <IconButton
-                      size="small"
-                      aria-label={`Hide ${g.name}`}
-                      title="Hide from list"
-                      onClick={() => onHideGame(g.gameId)}
-                      sx={{ p: '3px', color: '#888', '&:hover': { color: '#333' } }}
-                    >
-                      <VisibilityOff fontSize="inherit" />
-                    </IconButton>
-                  )}
+                  <IconButton
+                    size="small"
+                    aria-label={`Hide ${g.name}`}
+                    title="Hide from list"
+                    onClick={() => onHideGame(g.gameId)}
+                    sx={{ p: '3px', color: '#888', '&:hover': { color: '#333' } }}
+                  >
+                    <VisibilityOff fontSize="inherit" />
+                  </IconButton>
                 </RowActions>
               )}
             </GameNameCellHorizontal>
@@ -668,36 +664,33 @@ function GameRanker({
           </GameHorizontally> :
           <GameVertically key={`game-vertical-${g.gameId}`} style={{ width: screenWidth }}>
             <GameNameBarVertical>
-              <ImageAndNameVertical href={getBggGameUrl(g.gameId)} target="_blank" rel="noopener noreferrer">
+              <ImageAndNameVertical
+                href={getBggGameUrl(g.gameId)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={g.name}
+                onClick={onSelectGame ? (e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  onSelectGame(g);
+                } : undefined}
+              >
                 <ThumbnailContainer>
                   <Thumbnail src={g.imageUrl} />
                 </ThumbnailContainer>
-                <GameName>{g.name}</GameName>
+                <GameName title={g.name}>{g.name}</GameName>
               </ImageAndNameVertical>
-              {(onSelectGame || onHideGame) && (
+              {onHideGame && (
                 <RowActions>
-                  {onSelectGame && (
-                    <IconButton
-                      size="small"
-                      aria-label={`Details for ${g.name}`}
-                      title="Game details & score breakdown"
-                      onClick={() => onSelectGame(g)}
-                      sx={{ p: '4px', color: '#fff' }}
-                    >
-                      <InfoOutlined fontSize="inherit" />
-                    </IconButton>
-                  )}
-                  {onHideGame && (
-                    <IconButton
-                      size="small"
-                      aria-label={`Hide ${g.name}`}
-                      title="Hide from list"
-                      onClick={() => onHideGame(g.gameId)}
-                      sx={{ p: '4px', color: '#fff' }}
-                    >
-                      <VisibilityOff fontSize="inherit" />
-                    </IconButton>
-                  )}
+                  <IconButton
+                    size="small"
+                    aria-label={`Hide ${g.name}`}
+                    title="Hide from list"
+                    onClick={() => onHideGame(g.gameId)}
+                    sx={{ p: '4px', color: '#fff' }}
+                  >
+                    <VisibilityOff fontSize="inherit" />
+                  </IconButton>
                 </RowActions>
               )}
             </GameNameBarVertical>
