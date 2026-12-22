@@ -24,6 +24,7 @@ export interface FilterOptions {
   hasGeekList?: boolean;
   hasGameIds?: boolean;
   searchQuery?: string;
+  hiddenGameIds?: number[];
 }
 
 export const matchesUserStatusFilters = (us: UserStats, options: FilterOptions): boolean =>
@@ -53,14 +54,18 @@ export const getFilteredGames = (games: Game[], options: FilterOptions): Game[] 
     hasGameIds = false,
   } = options;
 
-  const applySearchFilter = (matched: Game[]): Game[] => {
+  const applyPostFilters = (matched: Game[]): Game[] => {
+    const hiddenSet = options.hiddenGameIds?.length ? new Set(options.hiddenGameIds) : null;
     const normalizedQuery = options.searchQuery?.trim().toLowerCase();
-    if (!normalizedQuery) return matched;
-    return matched.filter(g => g.name.toLowerCase().includes(normalizedQuery));
+    return matched.filter(g => {
+      if (hiddenSet && hiddenSet.has(g.gameId)) return false;
+      if (normalizedQuery && !g.name.toLowerCase().includes(normalizedQuery)) return false;
+      return true;
+    });
   };
 
   if (listMatchMode === "all") {
-    return applySearchFilter(games.filter(g => {
+    return applyPostFilters(games.filter(g => {
       const checks: boolean[] = [];
 
       if ((tab === 'user' || tab === 'advanced') && activeUsernames.length > 0) {
@@ -101,7 +106,7 @@ export const getFilteredGames = (games: Game[], options: FilterOptions): Game[] 
     }));
   }
 
-  return applySearchFilter(games.filter(g =>
+  return applyPostFilters(games.filter(g =>
     (
       (
         (

@@ -3,7 +3,8 @@ import { Game } from './models';
 import "typeface-open-sans";
 import ArrowDownward from '@mui/icons-material/ArrowDownward';
 import ArrowUpward from '@mui/icons-material/ArrowUpward';
-import { Tooltip, Switch, FormControlLabel, Pagination, Select, MenuItem } from '@mui/material';
+import VisibilityOff from '@mui/icons-material/VisibilityOff';
+import { Tooltip, Switch, FormControlLabel, IconButton, Pagination, Select, MenuItem } from '@mui/material';
 
 import styled from "styled-components"
 import { getSortLabel, DisplayMode, SortOptions, SortDirection, getDefaultSortDirection, getGameUserRating, getBggGameUrl, getGamePlayerCountStats, getShowCondensedFooter } from './Utilities';
@@ -122,21 +123,58 @@ const RowCell = styled.div`
   align-self: center;
 `;
 
-const ImageAndNameHorizontal = styled(ImageAndNameHeader)`
-  color: inherit;
+const GameNameCellHorizontal = styled.div`
+  box-sizing: border-box;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  flex-grow: 1;
+  width: 200px;
+  min-width: 200px;
+  padding-right: 5px;
+  gap: 2px;
 `;
 
-const ImageAndNameVertical = styled(ImageAndNameHeader)`
+const ImageAndNameHorizontal = styled(ImageAndNameHeader)`
+  color: inherit;
+  width: auto;
+  min-width: 0;
+  flex: 1;
+  padding-right: 2px;
+`;
+
+const GameNameBarVertical = styled.div`
   position: sticky;
   top: 0;
-  color: inherit;
-  align-self: flex-start;
+  z-index: 20;
+  display: flex;
+  align-items: center;
   background-color: #348CE9;
   font-weight: bold;
   color: #fff;
-  padding: 5px 15px;
+  padding: 5px 10px 5px 15px;
   width: 100%;
-  z-index: 20;
+  box-sizing: border-box;
+  gap: 4px;
+`;
+
+const ImageAndNameVertical = styled(ImageAndNameHeader)`
+  position: static;
+  color: inherit;
+  align-self: center;
+  background-color: transparent;
+  font-weight: bold;
+  padding: 0;
+  width: auto;
+  min-width: 0;
+  flex: 1;
+`;
+
+const RowActions = styled.div`
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 1px;
 `;
 
 const Thumbnail = styled.img`
@@ -280,6 +318,7 @@ interface GameRankerProps {
   setGamesPerPage: (value: number) => void,
   page: number,
   setPage: (value: number) => void,
+  onHideGame?: (gameId: number) => void,
 }
 
 function GameRanker({
@@ -329,6 +368,7 @@ function GameRanker({
   setGamesPerPage,
   page,
   setPage,
+  onHideGame,
 }: GameRankerProps) {
   const renderCount = useRef<number>(0);
 
@@ -568,12 +608,27 @@ function GameRanker({
       {games.slice(startGame - 1, endGame).map(g =>
         displayMode === "horizontal" ?
           <GameHorizontally key={`game-horizontal-${g.gameId}`} style={{ minWidth: screenWidth }}>
-            <ImageAndNameHorizontal href={getBggGameUrl(g.gameId)} target="_blank" rel="noopener noreferrer">
-              <ThumbnailContainer>
-                <Thumbnail src={g.imageUrl} />
-              </ThumbnailContainer>
-              <GameName>{g.name}</GameName>
-            </ImageAndNameHorizontal>
+            <GameNameCellHorizontal>
+              <ImageAndNameHorizontal href={getBggGameUrl(g.gameId)} target="_blank" rel="noopener noreferrer">
+                <ThumbnailContainer>
+                  <Thumbnail src={g.imageUrl} />
+                </ThumbnailContainer>
+                <GameName>{g.name}</GameName>
+              </ImageAndNameHorizontal>
+              {onHideGame && (
+                <RowActions>
+                  <IconButton
+                    size="small"
+                    aria-label={`Hide ${g.name}`}
+                    title="Hide from list"
+                    onClick={() => onHideGame(g.gameId)}
+                    sx={{ p: '3px', color: '#888', '&:hover': { color: '#333' } }}
+                  >
+                    <VisibilityOff fontSize="inherit" />
+                  </IconButton>
+                </RowActions>
+              )}
+            </GameNameCellHorizontal>
 
             {showGameId && <HorizontalCell>{toggleGameId(g.gameId)}</HorizontalCell>}
             {showThreadSequence && <HorizontalCell>{g.threadSequence ? g.threadSequence : ""}</HorizontalCell>}
@@ -594,12 +649,27 @@ function GameRanker({
             {showYear && <HorizontalCell>{g.yearPublished}</HorizontalCell>}
           </GameHorizontally> :
           <GameVertically key={`game-vertical-${g.gameId}`} style={{ width: screenWidth }}>
-            <ImageAndNameVertical href={getBggGameUrl(g.gameId)} target="_blank" rel="noopener noreferrer">
-              <ThumbnailContainer>
-                <Thumbnail src={g.imageUrl} />
-              </ThumbnailContainer>
-              <GameName>{g.name}</GameName>
-            </ImageAndNameVertical>
+            <GameNameBarVertical>
+              <ImageAndNameVertical href={getBggGameUrl(g.gameId)} target="_blank" rel="noopener noreferrer">
+                <ThumbnailContainer>
+                  <Thumbnail src={g.imageUrl} />
+                </ThumbnailContainer>
+                <GameName>{g.name}</GameName>
+              </ImageAndNameVertical>
+              {onHideGame && (
+                <RowActions>
+                  <IconButton
+                    size="small"
+                    aria-label={`Hide ${g.name}`}
+                    title="Hide from list"
+                    onClick={() => onHideGame(g.gameId)}
+                    sx={{ p: '4px', color: '#fff' }}
+                  >
+                    <VisibilityOff fontSize="inherit" />
+                  </IconButton>
+                </RowActions>
+              )}
+            </GameNameBarVertical>
             {showGameId && verticalCell(getSortLabel("id"), toggleGameId(g.gameId))}
             {showThreadSequence && showThreadSequence && verticalCell(getSortLabel("thread"), g.threadSequence)}
             {showGeekListSequence && showGeekListSequence && verticalCell(getSortLabel("geek-list"), g.geekListSequence)}

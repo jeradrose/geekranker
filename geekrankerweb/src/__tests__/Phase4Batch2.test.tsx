@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import {
   buildCollectionXml,
+  buildGeekListXml,
   buildThingXml,
   createFetchResponse,
 } from './fixtures/bggXml';
@@ -110,6 +111,68 @@ describe('Phase 4 Batch 2 power-user UX features', () => {
       expect(screen.getByText('Brass: Birmingham')).toBeInTheDocument();
       expect(screen.getByText('Wingspan')).toBeInTheDocument();
       expect(screen.getByText('Gloomhaven')).toBeInTheDocument();
+    });
+  });
+
+  describe('FEAT-06: hide and restore specific games on any list', () => {
+    it('hides games on Username tab, syncs ?hide=, re-ranks remaining games, and restores all', async () => {
+      setupUserCollectionMock([
+        { id: 1, name: 'Top Game', average: 9.0, rating: 9 },
+        { id: 2, name: 'Second Game', average: 8.0, rating: 8 },
+      ]);
+      setUrlSearch('u=alice&sort=player-rating&sd=desc');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Top Game')).toBeInTheDocument();
+        expect(screen.getByText('Second Game')).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Hide Top Game' }));
+
+      await waitFor(() => {
+        expect(screen.queryByText('Top Game')).not.toBeInTheDocument();
+        expect(screen.getByText('Second Game')).toBeInTheDocument();
+      });
+      expect(window.location.search).toContain('hide=1');
+      expect(screen.getByRole('button', { name: /1 hidden · show all/i })).toBeInTheDocument();
+      // Second Game should now be ranked #1
+      expect(screen.getAllByText('#1').length).toBeGreaterThanOrEqual(1);
+
+      fireEvent.click(screen.getByRole('button', { name: /1 hidden · show all/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText('Top Game')).toBeInTheDocument();
+      });
+      expect(window.location.search).not.toContain('hide=');
+    });
+
+    it('hides games on GeekList tab as well', async () => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes('/geeklist/292379')) {
+          return createFetchResponse(buildGeekListXml(292379, 'Best List', [{ objectId: 10 }, { objectId: 20 }]));
+        }
+        if (url.includes('/thing?id=')) {
+          return createFetchResponse(buildThingXml([{ id: 10, name: 'List Alpha' }, { id: 20, name: 'List Beta' }]));
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      });
+
+      setUrlSearch('tab=geeklist&gl=292379');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByText('List Alpha')).toBeInTheDocument();
+        expect(screen.getByText('List Beta')).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Hide List Alpha' }));
+      await waitFor(() => {
+        expect(screen.queryByText('List Alpha')).not.toBeInTheDocument();
+        expect(screen.getByText('List Beta')).toBeInTheDocument();
+      });
+      expect(window.location.search).toContain('hide=10');
     });
   });
 });

@@ -12,7 +12,7 @@ import { TextField, Button, IconButton, InputAdornment, Tabs, Tab, FormControl, 
 import { createTheme, ThemeProvider } from '@mui/material';
 
 import { Game } from './models';
-import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, DisplayMode, ListMatchMode, SortDirection, getDefaultSortDirection, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState, parsePlayerCounts, serializePlayerCounts } from './Utilities';
+import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, DisplayMode, ListMatchMode, SortDirection, getDefaultSortDirection, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState, parsePlayerCounts, serializePlayerCounts, parseIdList, serializeIdList } from './Utilities';
 import GameRanker from './GameRanker';
 import { getRankings } from './GrApi';
 import { FilterOptions, GameIdFilter, getFilteredGames as filterGames } from './domain/filtering';
@@ -190,6 +190,16 @@ function App() {
   const [showDrawer, setShowDrawer] = useState<boolean>(false);
   const [showAllSettings, setShowAllSettings] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [hiddenGameIds, setHiddenGameIds] = useState<number[]>(() => parseIdList(getQueryParam(QueryParams.HiddenGameIds)));
+  const hiddenGameIdsKey = hiddenGameIds.join(',');
+
+  const handleHideGame = (gameId: number) => {
+    setHiddenGameIds(prev => prev.includes(gameId) ? prev : [...prev, gameId].sort((a, b) => a - b));
+  };
+
+  const handleRestoreHiddenGames = () => {
+    setHiddenGameIds([]);
+  };
 
   // Standard options
   const [sort, setSort] = useState<string>(getStringQueryParam(QueryParams.Sort));
@@ -416,6 +426,7 @@ function App() {
     [QueryParams.ScoreUserRating]: scoreUserRating,
     [QueryParams.ScorePlayerRating]: scorePlayerRating,
     [QueryParams.ScoreGeekRating]: scoreGeekRating,
+    [QueryParams.HiddenGameIds]: serializeIdList(hiddenGameIds),
   }
 
   const getShowGameId = () => showGameId;
@@ -470,6 +481,7 @@ function App() {
       case QueryParams.ScoreUserRating: return true;
       case QueryParams.ScorePlayerRating: return true;
       case QueryParams.ScoreGeekRating: return true;
+      case QueryParams.HiddenGameIds: return true;
     }
   }
 
@@ -519,6 +531,7 @@ function App() {
     hasGeekList: Boolean(activeGeekListId),
     hasGameIds: activeGameIds.length > 0,
     searchQuery,
+    hiddenGameIds,
   };
 
   const scoringOptions: ScoringOptions = {
@@ -766,7 +779,7 @@ function App() {
 
   useMemo(() => {
     updateAllRanks();
-  }, [tab, includeOwned, includeWishlisted, includeRated, includeWantToPlay, includeWantToBuy, includeWantInTrade, includeForTrade, includePreordered, includePrevOwned, includeBase, includeExpansion, gameIdFilter, listMatchMode])
+  }, [tab, includeOwned, includeWishlisted, includeRated, includeWantToPlay, includeWantToBuy, includeWantInTrade, includeForTrade, includePreordered, includePrevOwned, includeBase, includeExpansion, gameIdFilter, listMatchMode, hiddenGameIdsKey])
 
   const unsearchedGames = useMemo(
     () => filterGames(allGames, { ...filterOptions, searchQuery: "" }),
@@ -790,6 +803,7 @@ function App() {
       activeUsernamesKey,
       activeThreadId,
       activeGeekListId,
+      hiddenGameIdsKey,
     ]
   );
 
@@ -1184,6 +1198,16 @@ function App() {
                 Showing {filteredGames.length} of {unsearchedGames.length}
               </span>
             )}
+            {hiddenGameIds.length > 0 && (
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={handleRestoreHiddenGames}
+                sx={{ textTransform: 'none' }}
+              >
+                {hiddenGameIds.length} hidden · Show all
+              </Button>
+            )}
           </TableToolbar>
         )}
         <GameRanker
@@ -1233,6 +1257,7 @@ function App() {
           setGamesPerPage={setGamesPerPage}
           page={page}
           setPage={setPage}
+          onHideGame={handleHideGame}
         />
         <LoadingOverlay apiState={apiState} screenWidth={screenWidth} onCancel={cancelLoading} />
         {sortedGames.length === 0 && !apiState.currentlyLoading && !apiState.isTooManyRetries && !apiState.errorMessage && (
@@ -1253,9 +1278,19 @@ function App() {
                     size="small"
                     variant="outlined"
                     onClick={() => setSearchQuery("")}
-                    sx={{ mt: 1.5 }}
+                    sx={{ mt: 1.5, mr: hiddenGameIds.length > 0 ? 1 : 0 }}
                   >
                     Clear search
+                  </Button>
+                )}
+                {hiddenGameIds.length > 0 && (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    onClick={handleRestoreHiddenGames}
+                    sx={{ mt: 1.5 }}
+                  >
+                    Show hidden games
                   </Button>
                 )}
               </div>

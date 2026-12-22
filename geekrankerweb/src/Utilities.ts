@@ -73,6 +73,7 @@ export enum QueryParams {
   ScorePlayerRating = "scpr",
   ScoreGeekRating = "scgr",
   GameIds = "g",
+  HiddenGameIds = "hide",
 }
 
 export const defaultQueryValues: { [key in QueryParams]: number | string | boolean | undefined } = {
@@ -119,6 +120,7 @@ export const defaultQueryValues: { [key in QueryParams]: number | string | boole
   [QueryParams.ScoreUserRating]: true,
   [QueryParams.ScorePlayerRating]: true,
   [QueryParams.ScoreGeekRating]: false,
+  [QueryParams.HiddenGameIds]: undefined,
 }
 
 export const getQueryParam = (queryParam: QueryParams) =>
@@ -183,6 +185,20 @@ export const serializePlayerCounts = (counts: number[]): string => {
     return `${sorted[0]} ${sorted[sorted.length - 1]}`;
   }
   return sorted.join(",");
+};
+
+export const parseIdList = (raw: string | null | undefined): number[] => {
+  if (!raw || !raw.trim()) return [];
+  const ids = raw
+    .split(/[\s,]+/)
+    .map(part => parseInt(part.trim(), 10))
+    .filter(n => !isNaN(n) && n > 0);
+  return [...new Set(ids)].sort((a, b) => a - b);
+};
+
+export const serializeIdList = (ids: number[]): string | undefined => {
+  const normalized = [...new Set(ids.filter(n => !isNaN(n) && n > 0))].sort((a, b) => a - b);
+  return normalized.length ? normalized.join(",") : undefined;
 };
 
 export const getBoolQueryParam = (queryParam: QueryParams): boolean => {

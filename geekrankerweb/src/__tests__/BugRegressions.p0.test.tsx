@@ -204,7 +204,7 @@ describe('P0 bug regressions (BUG-01..BUG-06)', () => {
     expect(collectionCalls).toBe(1);
 
     const gloomhavenLink = screen.getByRole('link', { name: /gloomhaven/i });
-    const grIndexCell = gloomhavenLink.nextElementSibling;
+    const grIndexCell = gloomhavenLink.parentElement?.nextElementSibling;
     expect(grIndexCell?.textContent).toMatch(/^\d+\.\d{2}#1$/);
   });
 
