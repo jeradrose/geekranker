@@ -14,13 +14,30 @@ import { getGamePlaysByUser, getGameStatusBadges, getGameTotalPlays } from './do
 import grMeeple from './images/gr-meeple.png'
 import grMeepleInactive from './images/gr-meeple-inactive.png'
 
-const GamesHeader = styled.div`
-  display: inline-block;
+const StickyHeaderViewport = styled.div`
   position: sticky;
   top: 0;
-  background-color: #fcfcfc;
   z-index: 20;
-  height: 40px;
+  width: 100%;
+  overflow-x: auto;
+  background-color: #348CE9;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+`;
+
+const TableBodyViewport = styled.div`
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+`;
+
+const TableRowsInner = styled.div`
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 100%;
 `;
 
 const RowBase = styled.div`
@@ -36,6 +53,7 @@ const HeaderRow = styled(RowBase)`
   font-weight: bold;
   color: #fff;
   padding: 0 15px;
+  min-width: 100%;
 `;
 
 const FooterRow = styled.div`
@@ -45,6 +63,7 @@ const FooterRow = styled.div`
   position: fixed;
   bottom: 0;
   left: 0;
+  width: 100%;
   background-color: #eee;
   z-index: 20;
   height: 40px;
@@ -57,6 +76,8 @@ const GameHorizontally = styled(RowBase)`
   margin: 2px 0;
   padding: 5px 15px;
   background-color: #fcfcfc;
+  display: flex;
+  width: 100%;
   :hover {
     background-color: #f4f4f4;
   }
@@ -66,6 +87,7 @@ const GameVertically = styled.div`
   display: inline-flex;
   box-sizing: border-box;
   flex-direction: column;
+  width: 100%;
 `;
 
 const CellBase = styled.div`
@@ -109,6 +131,11 @@ const ImageAndNameHeader = styled.a`
   text-decoration: none;
   cursor: pointer;
   padding-right: 5px;
+
+  @media (max-width: 599px) {
+    width: 200px;
+    min-width: 200px;
+  }
 `;
 
 const ThumbnailContainer = styled.div`
@@ -134,6 +161,11 @@ const GameNameCellHorizontal = styled.div`
   min-width: 260px;
   padding-right: 5px;
   gap: 2px;
+
+  @media (max-width: 599px) {
+    width: 200px;
+    min-width: 200px;
+  }
 `;
 
 const ImageAndNameHorizontal = styled(ImageAndNameHeader)`
@@ -378,7 +410,15 @@ function GameRanker({
   hasLoadedGames = false,
 }: GameRankerProps) {
   const renderCount = useRef<number>(0);
+  const headerScrollRef = useRef<HTMLDivElement | null>(null);
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
   const [grPopover, setGrPopover] = useState<{ anchorEl: HTMLElement; game: Game } | null>(null);
+
+  const syncScrollLeft = (source: HTMLDivElement, target: HTMLDivElement | null) => {
+    if (target && target.scrollLeft !== source.scrollLeft) {
+      target.scrollLeft = source.scrollLeft;
+    }
+  };
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -641,14 +681,95 @@ function GameRanker({
 
   const startGame = ((page - 1) * gamesPerPage) + 1;
   const endGame = Math.min(page * gamesPerPage, games.length);
+  const pageGames = games.slice(startGame - 1, endGame);
+
+  const renderHorizontalRow = (g: Game) => (
+    <GameHorizontally key={`game-horizontal-${g.gameId}`}>
+      <GameNameCellHorizontal>
+        <ImageAndNameHorizontal
+          href={getBggGameUrl(g.gameId)}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={g.name}
+          onClick={onSelectGame ? (e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            onSelectGame(g);
+          } : undefined}
+        >
+          <ThumbnailContainer>
+            <Thumbnail src={g.imageUrl} />
+          </ThumbnailContainer>
+          <GameName title={g.name}>{g.name}</GameName>
+        </ImageAndNameHorizontal>
+        {onHideGame && (
+          <RowActions>
+            <IconButton
+              size="small"
+              aria-label={`Hide ${g.name}`}
+              title="Hide from list"
+              onClick={() => onHideGame(g.gameId)}
+              sx={{ p: '3px', color: '#888', '&:hover': { color: '#333' } }}
+            >
+              <VisibilityOff fontSize="inherit" />
+            </IconButton>
+          </RowActions>
+        )}
+      </GameNameCellHorizontal>
+
+      {showGameId && <HorizontalCell>{toggleGameId(g.gameId)}</HorizontalCell>}
+      {showThreadSequence && <HorizontalCell>{g.threadSequence ? g.threadSequence : ""}</HorizontalCell>}
+      {showGeekListSequence && <HorizontalCell>{g.geekListSequence ? g.geekListSequence : ""}</HorizontalCell>}
+      {showGrIndex && (
+        <HorizontalCell
+          role={getGrIndexBreakdown ? 'button' : undefined}
+          tabIndex={getGrIndexBreakdown ? 0 : undefined}
+          aria-label={getGrIndexBreakdown ? `GR Index breakdown for ${g.name}` : undefined}
+          style={getGrIndexBreakdown ? { cursor: 'pointer' } : undefined}
+          onPointerEnter={getGrIndexBreakdown ? (e) => {
+            if (e.pointerType === 'mouse') scheduleHoverOpen(e.currentTarget, g);
+          } : undefined}
+          onPointerLeave={getGrIndexBreakdown ? (e) => {
+            if (e.pointerType === 'mouse') scheduleHoverClose();
+          } : undefined}
+          onClick={getGrIndexBreakdown ? (e) => openGrPopperImmediate(e.currentTarget, g) : undefined}
+          onKeyDown={getGrIndexBreakdown ? (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openGrPopperImmediate(e.currentTarget, g);
+            } else if (e.key === 'Escape') {
+              closeGrPopper();
+            }
+          } : undefined}
+        >
+          {bar(g.grIndex ?? 0, 10, g.grIndexRank ?? 0)}
+        </HorizontalCell>
+      )}
+      {showUserRating && (showIndividualUserRatings || usernames.length < 2 ?
+        usernames.map(u => <HorizontalCell key={`userRating-${g.gameId}-${u}`}>{userRatingBar(u, g)}</HorizontalCell>) :
+        <HorizontalCell>{userRatingBar("", g)}</HorizontalCell>
+      )}
+      {showStatus && <HorizontalCell $width={120}>{statusBadgesCell(g)}</HorizontalCell>}
+      {showPlays && <HorizontalCell $width={90}>{playsCell(g)}</HorizontalCell>}
+      {showPlayerRating && <HorizontalCell>{bar(g.avgPlayerRating, 10, g.avgPlayerRatingRank)}</HorizontalCell>}
+      {showGeekRating && <HorizontalCell>{bar(g.geekRating, 10, g.geekRatingRank)}</HorizontalCell>}
+      {showPlayerCount && playerCountArray.map(pc => <HorizontalCell key={`h-pc-${pc}`}>{playerCountBar(pc, g)}</HorizontalCell>)}
+      {showWeight && <HorizontalCell>{bar(g.avgWeight, 5, g.avgWeightRank, scoreIdealWeight && idealWeight)}</HorizontalCell>}
+      {showTime && <HorizontalCell>{timeBar(g.minPlayTime, g.maxPlayTime)}</HorizontalCell>}
+      {showYear && <HorizontalCell>{g.yearPublished}</HorizontalCell>}
+    </GameHorizontally>
+  );
 
   return (
     <>
-      {displayMode === "horizontal" &&
-        <GamesHeader>
-          <HeaderRow style={{ minWidth: screenWidth }}>
-            {(games.length > 0 || hasLoadedGames) &&
-              <>
+      {displayMode === "horizontal" ? (
+        <>
+          {(games.length > 0 || hasLoadedGames) && (
+            <StickyHeaderViewport
+              ref={headerScrollRef}
+              onScroll={(e) => syncScrollLeft(e.currentTarget, bodyScrollRef.current)}
+            >
+              <HeaderRow>
                 <ImageAndNameHeader onClick={() => setSort("game")}>
                   Game{sortArrow("game")}
                 </ImageAndNameHeader>
@@ -665,89 +786,23 @@ function GameRanker({
                 {showWeight && barHeader("weight")}
                 {showTime && barHeader("time")}
                 {showYear && barHeader("year")}
-              </>
-            }
-          </HeaderRow>
-        </GamesHeader>
-      }
-      {games.slice(startGame - 1, endGame).map(g =>
-        displayMode === "horizontal" ?
-          <GameHorizontally key={`game-horizontal-${g.gameId}`} style={{ minWidth: screenWidth }}>
-            <GameNameCellHorizontal>
-              <ImageAndNameHorizontal
-                href={getBggGameUrl(g.gameId)}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={g.name}
-                onClick={onSelectGame ? (e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                  e.preventDefault();
-                  onSelectGame(g);
-                } : undefined}
-              >
-                <ThumbnailContainer>
-                  <Thumbnail src={g.imageUrl} />
-                </ThumbnailContainer>
-                <GameName title={g.name}>{g.name}</GameName>
-              </ImageAndNameHorizontal>
-              {onHideGame && (
-                <RowActions>
-                  <IconButton
-                    size="small"
-                    aria-label={`Hide ${g.name}`}
-                    title="Hide from list"
-                    onClick={() => onHideGame(g.gameId)}
-                    sx={{ p: '3px', color: '#888', '&:hover': { color: '#333' } }}
-                  >
-                    <VisibilityOff fontSize="inherit" />
-                  </IconButton>
-                </RowActions>
-              )}
-            </GameNameCellHorizontal>
-
-            {showGameId && <HorizontalCell>{toggleGameId(g.gameId)}</HorizontalCell>}
-            {showThreadSequence && <HorizontalCell>{g.threadSequence ? g.threadSequence : ""}</HorizontalCell>}
-            {showGeekListSequence && <HorizontalCell>{g.geekListSequence ? g.geekListSequence : ""
-            }</HorizontalCell>}
-            {showGrIndex && (
-              <HorizontalCell
-                role={getGrIndexBreakdown ? 'button' : undefined}
-                tabIndex={getGrIndexBreakdown ? 0 : undefined}
-                aria-label={getGrIndexBreakdown ? `GR Index breakdown for ${g.name}` : undefined}
-                style={getGrIndexBreakdown ? { cursor: 'pointer' } : undefined}
-                onPointerEnter={getGrIndexBreakdown ? (e) => {
-                  if (e.pointerType === 'mouse') scheduleHoverOpen(e.currentTarget, g);
-                } : undefined}
-                onPointerLeave={getGrIndexBreakdown ? (e) => {
-                  if (e.pointerType === 'mouse') scheduleHoverClose();
-                } : undefined}
-                onClick={getGrIndexBreakdown ? (e) => openGrPopperImmediate(e.currentTarget, g) : undefined}
-                onKeyDown={getGrIndexBreakdown ? (e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    openGrPopperImmediate(e.currentTarget, g);
-                  } else if (e.key === 'Escape') {
-                    closeGrPopper();
-                  }
-                } : undefined}
-              >
-                {bar(g.grIndex ?? 0, 10, g.grIndexRank ?? 0)}
-              </HorizontalCell>
-            )}
-            {showUserRating && (showIndividualUserRatings || usernames.length < 2 ?
-              usernames.map(u => <HorizontalCell key={`userRating-${g.gameId}-${u}`}>{userRatingBar(u, g)}</HorizontalCell>) :
-              <HorizontalCell>{userRatingBar("", g)}</HorizontalCell>
-            )}
-            {showStatus && <HorizontalCell $width={120}>{statusBadgesCell(g)}</HorizontalCell>}
-            {showPlays && <HorizontalCell $width={90}>{playsCell(g)}</HorizontalCell>}
-            {showPlayerRating && <HorizontalCell>{bar(g.avgPlayerRating, 10, g.avgPlayerRatingRank)}</HorizontalCell>}
-            {showGeekRating && <HorizontalCell>{bar(g.geekRating, 10, g.geekRatingRank)}</HorizontalCell>}
-            {showPlayerCount && playerCountArray.map(pc => <HorizontalCell key={`h-pc-${pc}`}>{playerCountBar(pc, g)}</HorizontalCell>)}
-            {showWeight && <HorizontalCell>{bar(g.avgWeight, 5, g.avgWeightRank, scoreIdealWeight && idealWeight)}</HorizontalCell>}
-            {showTime && <HorizontalCell>{timeBar(g.minPlayTime, g.maxPlayTime)}</HorizontalCell>}
-            {showYear && <HorizontalCell>{g.yearPublished}</HorizontalCell>}
-          </GameHorizontally> :
-          <GameVertically key={`game-vertical-${g.gameId}`} style={{ width: screenWidth }}>
+              </HeaderRow>
+            </StickyHeaderViewport>
+          )}
+          {pageGames.length > 0 && (
+            <TableBodyViewport
+              ref={bodyScrollRef}
+              onScroll={(e) => syncScrollLeft(e.currentTarget, headerScrollRef.current)}
+            >
+              <TableRowsInner>
+                {pageGames.map(renderHorizontalRow)}
+              </TableRowsInner>
+            </TableBodyViewport>
+          )}
+        </>
+      ) : (
+        pageGames.map(g =>
+          <GameVertically key={`game-vertical-${g.gameId}`}>
             <GameNameBarVertical>
               <ImageAndNameVertical
                 href={getBggGameUrl(g.gameId)}
@@ -820,6 +875,7 @@ function GameRanker({
             {showTime && verticalCell(getSortLabel("time"), timeBar(g.minPlayTime, g.maxPlayTime))}
             {showYear && verticalCell(getSortLabel("year"), g.yearPublished)}
           </GameVertically>
+        )
       )}
       <Popper
         open={Boolean(grPopover)}
@@ -894,7 +950,7 @@ function GameRanker({
           </Paper>
         </ClickAwayListener>
       </Popper>
-      <FooterRow style={{ width: screenWidth, fontSize: 13 }}>
+      <FooterRow style={{ fontSize: 13 }}>
         <div style={{ width: !getShowCondensedFooter(screenWidth) ? 200 : undefined, textAlign: "left" }}>
           {!games.length ?
             <>No games</> :

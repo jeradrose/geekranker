@@ -45,6 +45,11 @@ const theme = createTheme({
 });
 
 const GlobalStyle = createGlobalStyle`
+  html, body {
+    width: 100%;
+    overflow-x: clip;
+  }
+
   body {
     font-family: 'Open Sans';
     font-weight: 600;
@@ -52,19 +57,17 @@ const GlobalStyle = createGlobalStyle`
     margin: 0;
     padding: 0;
     background-color: #eee;
-    display: inline-flex;
     margin-bottom: 40px;
     overflow-y: scroll;
   }
 `;
 
 const PageHeaderContainer = styled.div`
-  display: inline-flex;
+  display: flex;
   flex-direction: column;
   box-sizing: border-box;
+  width: 100%;
   padding: 15px 15px 0 15px;
-  position: sticky;
-  left: 0;
 `;
 
 const PageHeader = styled.div`
@@ -144,18 +147,12 @@ const Logo = styled.img`
 
 const TableToolbar = styled.div`
   box-sizing: border-box;
+  width: 100%;
   padding: 0 15px 8px 15px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  position: sticky;
-  left: 0;
-
-  @media (max-width: 599px) {
-    position: relative;
-    left: auto;
-  }
 `;
 
 const SAVED_USERNAMES_KEY = "savedUsernames";
@@ -174,7 +171,6 @@ function App() {
 
   const renderCount = useRef<number>(0);
   const activeAbortControllerRef = useRef<AbortController | null>(null);
-  const savedSearchScrollXRef = useRef<number>(0);
 
   // User option nullable defaults
   const idealTimeDefault = 60;
@@ -614,7 +610,7 @@ function App() {
     width * (isShown ? 1 : 0);
 
   const columnWidths =
-    getColumnWidth(260, true) // name
+    getColumnWidth(getIsMobileView(screenWidth) ? 200 : 260, true) // name
     + getColumnWidth(200, showGameId)
     + getColumnWidth(200, showThreadSequence)
     + getColumnWidth(200, showGeekListSequence)
@@ -1107,7 +1103,7 @@ function App() {
     <>
       <GlobalStyle />
       <ThemeProvider theme={theme}>
-        <PageHeaderContainer style={{ width: screenWidth }}>
+        <PageHeaderContainer>
           <PageHeader>
             <Form>
               {getIsMobileView(screenWidth) ?
@@ -1189,7 +1185,7 @@ function App() {
           </PageHeader>
         </PageHeaderContainer>
         {allGames.length > 0 && (
-          <TableToolbar style={{ width: screenWidth }}>
+          <TableToolbar>
             <TextField
               id="input-quick-search"
               name="quick-search"
@@ -1198,21 +1194,6 @@ function App() {
               placeholder="Find game..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              onTouchStart={() => { savedSearchScrollXRef.current = window.scrollX; }}
-              onMouseDown={() => { savedSearchScrollXRef.current = window.scrollX; }}
-              onFocus={() => {
-                const targetX = savedSearchScrollXRef.current;
-                if (window.scrollX !== targetX) {
-                  window.scrollTo(targetX, window.scrollY);
-                }
-                if (typeof requestAnimationFrame === 'function') {
-                  requestAnimationFrame(() => {
-                    if (window.scrollX !== targetX) {
-                      window.scrollTo(targetX, window.scrollY);
-                    }
-                  });
-                }
-              }}
               sx={{ width: { xs: '100%', sm: 280 }, backgroundColor: '#fff' }}
               InputProps={{
                 sx: { fontSize: '16px' },
@@ -1305,7 +1286,7 @@ function App() {
         <LoadingOverlay apiState={apiState} screenWidth={screenWidth} onCancel={cancelLoading} />
         {sortedGames.length === 0 && !apiState.currentlyLoading && !apiState.isTooManyRetries && !apiState.errorMessage && (
           allGames.length > 0 ? (
-            <EmptyState style={{ width: screenWidth }}>
+            <EmptyState style={{ width: '100%' }}>
               <div style={{
                 margin: 15,
                 padding: 15,
@@ -1339,7 +1320,7 @@ function App() {
               </div>
             </EmptyState>
           ) : (tab === 'thread' && threadTitle) || (tab === 'geeklist' && geekListTitle) ? (
-            <EmptyState style={{ width: screenWidth }}>
+            <EmptyState style={{ width: '100%' }}>
               <div style={{
                 margin: 15,
                 padding: 15,
