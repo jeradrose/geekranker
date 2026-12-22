@@ -86,16 +86,21 @@ export const getGrIndex = (game: Game, options: ScoringOptions): number => {
   }
 
   if (scoreIdealWeight) {
-    factors.push(Math.max(0, (5 - Math.abs(game.avgWeight - idealWeight)) / 5));
+    if (game.avgWeight <= 0) {
+      factors.push(0);
+    } else {
+      factors.push(Math.max(0, (5 - Math.abs(game.avgWeight - idealWeight)) / 5));
+    }
   }
 
   if (scoreIdealTime) {
-    if (idealTime <= 0) {
+    const playTime = game.maxPlayTime > 0 ? game.maxPlayTime : game.minPlayTime;
+    if (idealTime <= 0 || playTime <= 0) {
       factors.push(0);
-    } else if (idealTime < game.maxPlayTime) {
-      factors.push(idealTime / game.maxPlayTime);
+    } else if (idealTime < playTime) {
+      factors.push(idealTime / playTime);
     } else {
-      factors.push(game.maxPlayTime / idealTime);
+      factors.push(playTime / idealTime);
     }
   }
 

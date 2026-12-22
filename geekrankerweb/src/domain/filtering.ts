@@ -85,6 +85,7 @@ export const getFilteredGames = (games: Game[], options: FilterOptions): Game[] 
         gameIdFilter === "all" ||
         tab === 'user' ||
         tab === 'thread' ||
+        tab === 'geeklist' ||
         tab === 'game' ||
         (gameIdFilter === "hide-selected" && gameIds.indexOf(g.gameId) === -1) ||
         (gameIdFilter === "only-selected" && gameIds.indexOf(g.gameId) > -1);
@@ -111,6 +112,7 @@ export const getFilteredGames = (games: Game[], options: FilterOptions): Game[] 
         (gameIdFilter === "all") ||
         (tab === 'user') ||
         (tab === 'thread') ||
+        (tab === 'geeklist') ||
         (gameIdFilter === "hide-selected" && gameIds.indexOf(g.gameId) === -1) ||
         (gameIdFilter === "only-selected" && gameIds.indexOf(g.gameId) > -1)
       )

@@ -360,8 +360,12 @@ function GameRanker({
 
   const timeBarMax = 240;
   const innerTimeBar = (min: number, max: number, idealValue: number | false) => {
+    if (min <= 0 && max <= 0) {
+      return null;
+    }
+    const effectiveMax = max > 0 ? max : min;
     const minOpacity = 0.2 + ((Math.min(min, timeBarMax) / timeBarMax) * 0.8);
-    const maxOpacity = 0.2 + ((Math.min(max, timeBarMax) / timeBarMax) * 0.8);
+    const maxOpacity = 0.2 + ((Math.min(effectiveMax, timeBarMax) / timeBarMax) * 0.8);
     const scale = 100 / timeBarMax;
     const hasIdealValue = !!idealValue;
     idealValue = idealValue || timeBarMax;
@@ -370,13 +374,13 @@ function GameRanker({
       <>
         <Bar style={{ opacity: minOpacity, width: Math.min(min, idealValue) * scale }} />
         <Bar style={{ opacity: minOpacity, width: Math.max(min - idealValue, 0) * scale, backgroundColor: "#f00" }} />
-        <Bar style={{ opacity: maxOpacity, width: Math.max(Math.min(idealValue, max, timeBarMax) - min, 0) * scale }} />
-        <Bar style={{ opacity: maxOpacity, width: Math.max(Math.min(max, timeBarMax) - Math.max(min, idealValue), 0) * scale, backgroundColor: "#f00" }} />
-        <Bar style={{ opacity: maxOpacity, width: Math.max((hasIdealValue ? idealValue : 0) - Math.min(max, timeBarMax), 0) * scale, backgroundColor: "#aaa" }} />
-        {max > timeBarMax && <BarPlus style={{ borderLeftColor: hasIdealValue && idealValue < max ? "#f00" : undefined }} />}
+        <Bar style={{ opacity: maxOpacity, width: Math.max(Math.min(idealValue, effectiveMax, timeBarMax) - min, 0) * scale }} />
+        <Bar style={{ opacity: maxOpacity, width: Math.max(Math.min(effectiveMax, timeBarMax) - Math.max(min, idealValue), 0) * scale, backgroundColor: "#f00" }} />
+        <Bar style={{ opacity: maxOpacity, width: Math.max((hasIdealValue ? idealValue : 0) - Math.min(effectiveMax, timeBarMax), 0) * scale, backgroundColor: "#aaa" }} />
+        {effectiveMax > timeBarMax && <BarPlus style={{ borderLeftColor: hasIdealValue && idealValue < effectiveMax ? "#f00" : undefined }} />}
         <BarText>
           {min}
-          {min !== max && (
+          {max > 0 && min !== max && (
             <> - {max}</>
           )}
         </BarText>
@@ -564,7 +568,7 @@ function GameRanker({
       {games.slice(startGame - 1, endGame).map(g =>
         displayMode === "horizontal" ?
           <GameHorizontally key={`game-horizontal-${g.gameId}`} style={{ minWidth: screenWidth }}>
-            <ImageAndNameHorizontal href={getBggGameUrl(g.gameId)} target="_balnk">
+            <ImageAndNameHorizontal href={getBggGameUrl(g.gameId)} target="_blank" rel="noopener noreferrer">
               <ThumbnailContainer>
                 <Thumbnail src={g.imageUrl} />
               </ThumbnailContainer>
@@ -590,7 +594,7 @@ function GameRanker({
             {showYear && <HorizontalCell>{g.yearPublished}</HorizontalCell>}
           </GameHorizontally> :
           <GameVertically key={`game-vertical-${g.gameId}`} style={{ width: screenWidth }}>
-            <ImageAndNameVertical href={getBggGameUrl(g.gameId)} target="_balnk">
+            <ImageAndNameVertical href={getBggGameUrl(g.gameId)} target="_blank" rel="noopener noreferrer">
               <ThumbnailContainer>
                 <Thumbnail src={g.imageUrl} />
               </ThumbnailContainer>

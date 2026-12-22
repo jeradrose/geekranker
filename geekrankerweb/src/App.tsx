@@ -592,6 +592,7 @@ function App() {
 
   const displayMode: DisplayMode = columnWidths + 35 > screenWidth && singleColumnView && getIsMobileView(screenWidth) ? "vertical" : "horizontal";
   const lastSourceKeyRef = useRef<string>("");
+  const lastBaseSourceKeyRef = useRef<string>("");
 
   const getApiData = async (signal?: AbortSignal) => {
     const guardedSetApiState: SetApiState = (updater) => {
@@ -602,8 +603,13 @@ function App() {
 
     const hasAnySource = Boolean(activeUsernames.length || activeGameIds.length || activeThreadId || activeGeekListId);
     const sourceKey = `${tab}|${activeUsernamesKey}|${activeGameIdsKey}|${activeThreadId ?? ""}|${activeGeekListId ?? ""}`;
-    const isSameSource = sourceKey === lastSourceKeyRef.current && hasAnySource;
+    const baseSourceKey = `${tab}|${activeUsernamesKey}|${activeThreadId ?? ""}|${activeGeekListId ?? ""}`;
+    const isSameSource = hasAnySource && (
+      sourceKey === lastSourceKeyRef.current ||
+      (tab === 'advanced' && baseSourceKey === lastBaseSourceKeyRef.current && allGames.length > 0)
+    );
     lastSourceKeyRef.current = sourceKey;
+    lastBaseSourceKeyRef.current = baseSourceKey;
 
     if (!isSameSource) {
       setAllGames([]);
@@ -978,22 +984,25 @@ function App() {
   const filterPaste = (e: React.ClipboardEvent, ref: React.RefObject<HTMLInputElement>) => {
     const text = e.clipboardData.getData('Text');
 
-    const threadRegexp = /https:\/\/boardgamegeek.com\/thread\/([0-9]*)\//;
-    const geeklistRegexp = /https:\/\/boardgamegeek.com\/geeklist\/([0-9]*)\//;
-    const gameIdRegexp = /[0-9]*/g;
+    const threadRegexp = /https:\/\/(?:www\.)?boardgamegeek\.com\/thread\/([0-9]+)(?:\/|$|\?|#)/;
+    const geeklistRegexp = /https:\/\/(?:www\.)?boardgamegeek\.com\/geeklist\/([0-9]+)(?:\/|$|\?|#)/;
+    const gameIdRegexp = /[0-9]+/g;
 
-    if (ref === threadIdRef && text.match(threadRegexp) != null) {
-      setThreadIdInput(text.match(threadRegexp)![1]);
+    const threadMatch = text.match(threadRegexp);
+    if (ref === threadIdRef && threadMatch) {
+      setThreadIdInput(threadMatch[1]);
       e.preventDefault();
     }
 
-    if (ref === geekListIdRef && text.match(geeklistRegexp)) {
-      setGeekListIdInput(text.match(geeklistRegexp)![1]);
+    const geeklistMatch = text.match(geeklistRegexp);
+    if (ref === geekListIdRef && geeklistMatch) {
+      setGeekListIdInput(geeklistMatch[1]);
       e.preventDefault();
     }
 
-    if (ref === gameIdsRef && text.match(gameIdRegexp)) {
-      setGameIdsInput(text.match(gameIdRegexp)!.filter(m => m).join(' '));
+    const gameIdMatches = text.match(gameIdRegexp);
+    if (ref === gameIdsRef && gameIdMatches && gameIdMatches.length > 0) {
+      setGameIdsInput(gameIdMatches.join(' '));
       e.preventDefault();
     }
   }
@@ -1036,7 +1045,7 @@ function App() {
             )
           }}
         />
-        {linkText && <BggLink href={linkUrl} target="_blank" style={{ top: tab === 'advanced' ? 22.5 : 6.5 }}>{linkText}</BggLink>}
+        {linkText && <BggLink href={linkUrl} target="_blank" rel="noopener noreferrer" style={{ top: tab === 'advanced' ? 22.5 : 6.5 }}>{linkText}</BggLink>}
         {isNumber && <SpinButtonCover style={{ top: tab === 'advanced' ? 25 : 10 }} />}
       </InputContainer>
     );

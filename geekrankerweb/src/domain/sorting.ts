@@ -59,6 +59,6 @@ export const getSortedGames = (
                         (sort === 'user-rating') ? [...filteredGames].sort((a, b) => dir * ((getAvgUserRatings(a, activeUsernames) || 0) - (getAvgUserRatings(b, activeUsernames) || 0))) :
                           (sort === 'status') ? [...filteredGames].sort((a, b) => dir * (getGameStatusSortScore(a, activeUsernames) - getGameStatusSortScore(b, activeUsernames))) :
                             (sort === 'plays') ? [...filteredGames].sort((a, b) => dir * (getGameTotalPlays(a, activeUsernames) - getGameTotalPlays(b, activeUsernames))) :
-                              (sort as string).startsWith('user-') ? getGamesSortedByUserRatings(filteredGames, sort.split("-")[1], direction) :
+                              (sort as string).startsWith('user-') ? getGamesSortedByUserRatings(filteredGames, sort.slice("user-".length), direction) :
                                 filteredGames;
 };
