@@ -113,6 +113,7 @@ This backlog synthesizes:
 | **TECH-06A** | Migrate build & test toolchain from Create React App (`react-scripts 5`) to Vite + Vitest | **P1** | 2 | `Antigravity` | Scheduled at the end of Phase 0 (before Phase 1 tests). Only 10 source files and no custom webpack config—cuts test run time from ~30s to ~1–2s and avoids rewriting Jest mocks to Vitest later. Configure `envPrefix: 'REACT_APP_'` and `build.outDir: 'build'` so `.env` and `gh-pages -d build` keep working identically. |
 | **TECH-06B** | Replace `xml2js` (+ Node polyfills `buffer`, `timers`) with native browser `DOMParser` | **P2** | 2 | `Antigravity` | Deferred to Phase 4 until Phase 1–2 XML tests are green. Removes Node polyfill bloat (`buffer`, `timers`, `xml2js`, `sax`) and simplifies XML parsing safely under full regression coverage. |
 | **TECH-07** | Add GitHub Actions CI workflow (`tsc --noEmit`, tests, build on push/PR) | **P1** | 1 | `Antigravity` | Scheduled right at the end of Phase 1 (~25 lines in `.github/workflows/ci.yml`). Runs `npm ci`, `tsc --noEmit`, `npm test -- --run`, and `npm run build` on every push/PR so regressions are caught before merge (keeping GitHub Pages deploys manual via `npm run deploy` for now). |
+| **TECH-08** | Optimize large-list rendering performance (200–1,000+ rows) | **P3** | 2 | `@jader201`, `Antigravity` | At 200+ rows, each row renders ~25–35 `styled-components`/MUI wrappers (~5,000–7,000 React elements reconciled synchronously on every filter/setting toggle). Prioritize low-tradeoff wins first: plain HTML/CSS classes inside table rows instead of per-bar `styled-components`, `useTransition` for Settings toggles, and avoiding `localStorage` re-reads on cached status filter toggles. Only adopt full row virtualization (`@tanstack/react-virtual`) if production builds still lag at 200+ rows, since virtualization breaks browser `Ctrl+F` and complicates sticky headers and mobile cards. |
 
 ---
 
@@ -121,5 +122,5 @@ This backlog synthesizes:
 - **P0 (Must Fix / Implement):** 8 items (`BUG-01`–`BUG-06`, `FEAT-01`, `TECH-01`)
 - **P1 (High Priority):** 21 items (`BUG-07`–`BUG-15`, `FEAT-02`–`FEAT-05`, `UX-01`–`UX-02`, `UX-09`, `TECH-02`–`TECH-03`, `TECH-05`, `TECH-06A`, `TECH-07`)
 - **P2 (Medium Priority):** 27 items (`BUG-16`–`BUG-26`, `FEAT-06`–`FEAT-12`, `UX-03`–`UX-06`, `UX-08`, `UX-10`, `UX-13`, `TECH-04`, `TECH-06B`)
-- **P3 (Low Priority):** 8 items (`BUG-27`–`BUG-30`, `FEAT-13`–`FEAT-14`, `UX-07`, `UX-11`)
+- **P3 (Low Priority):** 9 items (`BUG-27`–`BUG-30`, `FEAT-13`–`FEAT-14`, `UX-07`, `UX-11`, `TECH-08`)
 - **P4 (Someday / Maybe):** 2 items (`FEAT-15`, `UX-12`)
