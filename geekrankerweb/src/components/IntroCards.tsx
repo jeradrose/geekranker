@@ -141,7 +141,7 @@ function IntroCards({ tab, screenWidth, showTips, setShowTips, onCopyThingLinks 
                 {showTips && <IntroTip>After tweaking the settings for the recommendation, click the <Link style={tipIconStyle} />Link button to copy the URL, then paste it into the BGG thread.</IntroTip>}
               </IntroListItem>
               <IntroListItem>
-                <IntroEmphasis>Also great for looking for recommendations.</IntroEmphasis> Just figure out what type of game you're lookign for, by player count, weight, and time, and share the link when you start a recommendation thread.
+                <IntroEmphasis>Also great for looking for recommendations.</IntroEmphasis> Just figure out what type of game you're looking for, by player count, weight, and time, and share the link when you start a recommendation thread.
                 {showTips && <IntroTip>After tweaking the settings for what you're looking for, click the <Link style={tipIconStyle} />Link button to copy the URL, then paste it into the BGG thread.</IntroTip>}
               </IntroListItem>
               <IntroListItem>
@@ -158,15 +158,15 @@ function IntroCards({ tab, screenWidth, showTips, setShowTips, onCopyThingLinks 
             <IntroList>
               <IntroListItem>
                 <IntroEmphasis>Load all games from a GeekList</IntroEmphasis> just by knowing the ID or URL.
-                {showTips && <IntroTip>Enter the thread ID above -- or just copy and paste the URL of the GeekList -- and click "Load Games".</IntroTip>}
+                {showTips && <IntroTip>Enter the GeekList ID above -- or just copy and paste the URL of the GeekList -- and click "Load Games".</IntroTip>}
               </IntroListItem>
               <IntroListItem>
-                A great way to <IntroEmphasis>compare games in a GeekList</IntroEmphasis>. Some GeekLists are even taylored to certain playstyles, so you can now see exactly how they score across the various scoring criterie.
+                A great way to <IntroEmphasis>compare games in a GeekList</IntroEmphasis>. Some GeekLists are even tailored to certain playstyles, so you can now see exactly how they score across the various scoring criteria.
                 {showTips && <IntroTip>After you've loaded games, click the <SettingsIcon style={tipIconStyle} />Settings button, and tweak any of the various settings. The {inlineMeeple}GR Index will calculate the best games based on the scoring settings entered.</IntroTip>}
               </IntroListItem>
               <IntroListItem>
                 <IntroEmphasis>Provide the GR link when creating a GeekList</IntroEmphasis> to give viewers a great way to view and score the games on your GeekList.
-                {showTips && <IntroTip>Use the <SettingsIcon style={tipIconStyle} />Settings to enable any specific stats, filters, or scoring criteria you want to highlight in your GeekList, then click the <pre onClick={onCopyThingLinks} style={{ color: '#348CE9', cursor: 'pointer' }} >[thing]</pre> button which will copy Thing links into the clipboard. Then just paste these in the recommendation thread, and they'll automatically show up when others load the Geek Ranker list for the thread.</IntroTip>}
+                {showTips && <IntroTip>Use the <SettingsIcon style={tipIconStyle} />Settings to enable any specific stats, filters, or scoring criteria you want to highlight in your GeekList, then click the <pre onClick={onCopyThingLinks} style={{ color: '#348CE9', cursor: 'pointer' }} >[thing]</pre> button which will copy Thing links into the clipboard. Then just paste these into your GeekList or BGG post to link directly to each game.</IntroTip>}
               </IntroListItem>
               <IntroListItem>
                 <IntroTipLink onClick={() => setShowTips(!showTips)}><IntroEmphasis>Click here to toggle tips for each of the above!</IntroEmphasis></IntroTipLink>
@@ -178,7 +178,7 @@ function IntroCards({ tab, screenWidth, showTips, setShowTips, onCopyThingLinks 
       {tab === 'game' &&
         <Intro>
           <IntroContentOnly>
-            <IntroParagraph>This is the <IntroEmphasis>Game ID tab</IntroEmphasis>, where you can load any BGG simply by entering its ID.</IntroParagraph>
+            <IntroParagraph>This is the <IntroEmphasis>Game ID tab</IntroEmphasis>, where you can load any BGG game simply by entering its ID.</IntroParagraph>
             <IntroList>
               <IntroListItem>
                 <IntroEmphasis>Load any game</IntroEmphasis>, it doesn't have to be in your collection or a list.
@@ -186,7 +186,7 @@ function IntroCards({ tab, screenWidth, showTips, setShowTips, onCopyThingLinks 
               </IntroListItem>
               <IntroListItem>
                 Useful if you're looking at a <IntroEmphasis>list of game IDs that someone has shared</IntroEmphasis> (e.g. in a spreadsheet), and want to compare them on Geek Ranker.
-                {showTips && <IntroTip>Just copy the list of IDs, and past them above -- Geek Ranker will parse the list for you, and enter them separated by spaces (other characters work, too).</IntroTip>}
+                {showTips && <IntroTip>Just copy the list of IDs, and paste them above -- Geek Ranker will parse the list for you, and enter them separated by spaces (other characters work, too).</IntroTip>}
               </IntroListItem>
               <IntroListItem>
                 <IntroEmphasis>Rank games using the {inlineMeeple}GR Index</IntroEmphasis>, just like you can with any other list.
@@ -207,7 +207,7 @@ function IntroCards({ tab, screenWidth, showTips, setShowTips, onCopyThingLinks 
             <IntroList>
               <IntroListItem>
                 <IntroEmphasis>Combine multiple lists</IntroEmphasis> to see games from many lists merged into one big Geek Ranker list.
-                {showTips && <IntroTip>Enter any combindation of username(s), a thread, a GeekList, and/or any game IDs, then click "Load Games". Warning: Geek Ranker has to load data from BGG, so be aware that loading too many games at once may take a while and/or cause other issues.</IntroTip>}
+                {showTips && <IntroTip>Enter any combination of username(s), a thread, a GeekList, and/or any game IDs, then click "Load Games". Warning: Geek Ranker has to load data from BGG, so be aware that loading too many games at once may take a while and/or cause other issues.</IntroTip>}
               </IntroListItem>
               <IntroListItem>
                 <IntroEmphasis>Experiment with the many settings</IntroEmphasis> that are all unlocked on the advanced tab.
@@ -223,7 +223,7 @@ function IntroCards({ tab, screenWidth, showTips, setShowTips, onCopyThingLinks 
               </IntroListItem>
               <IntroListItem>
                 <IntroEmphasis>Having trouble?</IntroEmphasis> Try clearing the cache.
-                {showTips && <IntroTip>If you run into any issues, the first thing to try is clearning the cache. Click the <SettingsIcon style={tipIconStyle} />Settings button from the Advanced tab (this is not available on the other tabs), and scroll all the way to the bottom of the list, and click the <IntroEmphasis>"Clear Cache" button</IntroEmphasis>. Cache is used to make Geek Ranker super speedy, but if it gets out of sorts, you may experience issues. Clearning it should get you going again.</IntroTip>}
+                {showTips && <IntroTip>If you run into any issues, the first thing to try is clearing the cache. Click the <SettingsIcon style={tipIconStyle} />Settings button from the Advanced tab (this is not available on the other tabs), and scroll all the way to the bottom of the list, and click the <IntroEmphasis>"Clear Cache" button</IntroEmphasis>. Cache is used to make Geek Ranker super speedy, but if it gets out of sorts, you may experience issues. Clearing it should get you going again.</IntroTip>}
               </IntroListItem>
               <IntroListItem>
                 <IntroTipLink onClick={() => setShowTips(!showTips)}><IntroEmphasis>Click here to toggle tips for each of the above!</IntroEmphasis></IntroTipLink>

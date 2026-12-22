@@ -45,7 +45,6 @@ const theme = createTheme({
 const GlobalStyle = createGlobalStyle`
   body {
     font-family: 'Open Sans';
-    font-size: '1.2rem';
     font-weight: 600;
     color: #333;
     margin: 0;

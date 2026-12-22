@@ -109,7 +109,7 @@ describe('App integration', () => {
     expect(screen.getByText(/view all games in a geeklist/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /by game id/i }));
-    expect(screen.getByText(/load any bgg simply by entering its id/i)).toBeInTheDocument();
+    expect(screen.getByText(/load any bgg game simply by entering its id/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /advanced/i }));
     expect(screen.getByText(/basically everything you can do on geek ranker/i)).toBeInTheDocument();
