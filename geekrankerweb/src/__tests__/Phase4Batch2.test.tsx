@@ -74,4 +74,42 @@ describe('Phase 4 Batch 2 power-user UX features', () => {
       expect(window.location.search).toContain('sgi=0');
     });
   });
+
+  describe('UX-04: quick title search bar', () => {
+    it('filters visible rows by title, preserves ranks, shows count, and clears cleanly', async () => {
+      setupUserCollectionMock([
+        { id: 1, name: 'Brass: Birmingham', average: 9.0, rating: 9 },
+        { id: 2, name: 'Gloomhaven', average: 7.0, rating: 7 },
+        { id: 3, name: 'Wingspan', average: 8.0, rating: 8 },
+      ]);
+      setUrlSearch('u=alice&sort=player-rating&sd=desc');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Brass: Birmingham')).toBeInTheDocument();
+        expect(screen.getByText('Wingspan')).toBeInTheDocument();
+        expect(screen.getByText('Gloomhaven')).toBeInTheDocument();
+      });
+
+      const searchInput = screen.getByPlaceholderText('Quick search games...');
+      fireEvent.change(searchInput, { target: { value: 'gloom' } });
+
+      expect(screen.getByText('Gloomhaven')).toBeInTheDocument();
+      expect(screen.queryByText('Brass: Birmingham')).not.toBeInTheDocument();
+      expect(screen.queryByText('Wingspan')).not.toBeInTheDocument();
+      expect(screen.getByText('Showing 1 of 3')).toBeInTheDocument();
+      // Rank #3 from full list is preserved (not renumbered to #1)
+      expect(screen.getAllByText('#3').length).toBeGreaterThanOrEqual(1);
+
+      // Empty search state offers Clear search button
+      fireEvent.change(searchInput, { target: { value: 'zzzzz' } });
+      const emptyMessage = screen.getByText(/no games match your current filters/i);
+      expect(emptyMessage).toBeInTheDocument();
+      fireEvent.click(within(emptyMessage.parentElement!).getByRole('button', { name: /clear search/i }));
+
+      expect(screen.getByText('Brass: Birmingham')).toBeInTheDocument();
+      expect(screen.getByText('Wingspan')).toBeInTheDocument();
+      expect(screen.getByText('Gloomhaven')).toBeInTheDocument();
+    });
+  });
 });

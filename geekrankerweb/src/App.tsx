@@ -6,8 +6,9 @@ import "typeface-open-sans";
 import Clear from '@mui/icons-material/Clear';
 import Download from '@mui/icons-material/Download';
 import Link from '@mui/icons-material/Link';
+import Search from '@mui/icons-material/Search';
 import SettingsIcon from '@mui/icons-material/Settings';
-import { TextField, Button, IconButton, Tabs, Tab, FormControl, Select, MenuItem, Tooltip, Snackbar } from '@mui/material';
+import { TextField, Button, IconButton, InputAdornment, Tabs, Tab, FormControl, Select, MenuItem, Tooltip, Snackbar } from '@mui/material';
 import { createTheme, ThemeProvider } from '@mui/material';
 
 import { Game } from './models';
@@ -140,6 +141,17 @@ const Logo = styled.img`
   cursor: pointer;
 `;
 
+const TableToolbar = styled.div`
+  box-sizing: border-box;
+  padding: 0 15px 8px 15px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  position: sticky;
+  left: 0;
+`;
+
 const SAVED_USERNAMES_KEY = "savedUsernames";
 
 function App() {
@@ -177,6 +189,7 @@ function App() {
 
   const [showDrawer, setShowDrawer] = useState<boolean>(false);
   const [showAllSettings, setShowAllSettings] = useState<boolean>(false);
+  const [searchQuery, setSearchQuery] = useState<string>("");
 
   // Standard options
   const [sort, setSort] = useState<string>(getStringQueryParam(QueryParams.Sort));
@@ -505,6 +518,7 @@ function App() {
     hasThread: Boolean(activeThreadId),
     hasGeekList: Boolean(activeGeekListId),
     hasGameIds: activeGameIds.length > 0,
+    searchQuery,
   };
 
   const scoringOptions: ScoringOptions = {
@@ -525,7 +539,7 @@ function App() {
 
   const getFilteredGames = (games: Game[] = allGames) => filterGames(games, filterOptions);
 
-  const updateAllRanks = (games: Game[] = allGames) => applyRanks(games, filterOptions, activeUsernames);
+  const updateAllRanks = (games: Game[] = allGames) => applyRanks(games, { ...filterOptions, searchQuery: "" }, activeUsernames);
 
   const getSortedGames = () => sortGames(getFilteredGames(), sort, activeUsernames, sortDirection);
 
@@ -602,6 +616,7 @@ function App() {
       setAllGames([]);
       setGeekListTitle("");
       setThreadTitle("");
+      setSearchQuery("");
     }
 
     if (!hasAnySource) {
@@ -753,8 +768,8 @@ function App() {
     updateAllRanks();
   }, [tab, includeOwned, includeWishlisted, includeRated, includeWantToPlay, includeWantToBuy, includeWantInTrade, includeForTrade, includePreordered, includePrevOwned, includeBase, includeExpansion, gameIdFilter, listMatchMode])
 
-  const filteredGames = useMemo(
-    () => filterGames(allGames, filterOptions),
+  const unsearchedGames = useMemo(
+    () => filterGames(allGames, { ...filterOptions, searchQuery: "" }),
     [
       allGames,
       tab,
@@ -776,6 +791,15 @@ function App() {
       activeThreadId,
       activeGeekListId,
     ]
+  );
+
+  const filteredGames = useMemo(
+    () => {
+      const normalizedQuery = searchQuery.trim().toLowerCase();
+      if (!normalizedQuery) return unsearchedGames;
+      return unsearchedGames.filter(g => g.name.toLowerCase().includes(normalizedQuery));
+    },
+    [unsearchedGames, searchQuery]
   );
 
   const sortedGames = useMemo(
@@ -1125,6 +1149,43 @@ function App() {
             <Logo src={logo} alt="logo" onClick={() => resetInputs()} />
           </PageHeader>
         </PageHeaderContainer>
+        {allGames.length > 0 && (
+          <TableToolbar style={{ width: screenWidth }}>
+            <TextField
+              id="input-quick-search"
+              name="quick-search"
+              size="small"
+              variant="outlined"
+              placeholder="Quick search games..."
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              sx={{ width: { xs: '100%', sm: 280 }, backgroundColor: '#fff' }}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Search fontSize="small" />
+                  </InputAdornment>
+                ),
+                endAdornment: searchQuery ? (
+                  <InputAdornment position="end">
+                    <IconButton
+                      aria-label="Clear search"
+                      size="small"
+                      onClick={() => setSearchQuery("")}
+                    >
+                      <Clear fontSize="small" />
+                    </IconButton>
+                  </InputAdornment>
+                ) : undefined,
+              }}
+            />
+            {searchQuery.trim() && (
+              <span style={{ fontSize: 13, color: '#555' }}>
+                Showing {filteredGames.length} of {unsearchedGames.length}
+              </span>
+            )}
+          </TableToolbar>
+        )}
         <GameRanker
           usernames={activeUsernames}
           gameIds={gameIds}
@@ -1186,7 +1247,17 @@ function App() {
                 border: '3px solid #348CE9',
                 textAlign: 'center',
               }}>
-                No games match your current filters. Adjust Filters in Settings to see more games.
+                <div>No games match your current filters. Adjust Filters in Settings to see more games.</div>
+                {searchQuery.trim() && (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    onClick={() => setSearchQuery("")}
+                    sx={{ mt: 1.5 }}
+                  >
+                    Clear search
+                  </Button>
+                )}
               </div>
             </EmptyState>
           ) : (tab === 'thread' && threadTitle) || (tab === 'geeklist' && geekListTitle) ? (

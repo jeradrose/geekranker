@@ -23,6 +23,7 @@ export interface FilterOptions {
   hasThread?: boolean;
   hasGeekList?: boolean;
   hasGameIds?: boolean;
+  searchQuery?: string;
 }
 
 export const matchesUserStatusFilters = (us: UserStats, options: FilterOptions): boolean =>
@@ -52,8 +53,14 @@ export const getFilteredGames = (games: Game[], options: FilterOptions): Game[] 
     hasGameIds = false,
   } = options;
 
+  const applySearchFilter = (matched: Game[]): Game[] => {
+    const normalizedQuery = options.searchQuery?.trim().toLowerCase();
+    if (!normalizedQuery) return matched;
+    return matched.filter(g => g.name.toLowerCase().includes(normalizedQuery));
+  };
+
   if (listMatchMode === "all") {
-    return games.filter(g => {
+    return applySearchFilter(games.filter(g => {
       const checks: boolean[] = [];
 
       if ((tab === 'user' || tab === 'advanced') && activeUsernames.length > 0) {
@@ -91,10 +98,10 @@ export const getFilteredGames = (games: Game[], options: FilterOptions): Game[] 
         (gameIdFilter === "only-selected" && gameIds.indexOf(g.gameId) > -1);
 
       return matchesSources && matchesGameIdFilter;
-    });
+    }));
   }
 
-  return games.filter(g =>
+  return applySearchFilter(games.filter(g =>
     (
       (
         (
@@ -117,5 +124,5 @@ export const getFilteredGames = (games: Game[], options: FilterOptions): Game[] 
         (gameIdFilter === "only-selected" && gameIds.indexOf(g.gameId) > -1)
       )
     ) || (tab === 'game' && gameIds.indexOf(g.gameId) > -1)
-  );
+  ));
 };
