@@ -73,6 +73,8 @@ const PageHeader = styled.div`
   flex-grow: 1;
   flex-wrap: wrap-reverse;
   gap: 10px;
+  min-width: 0;
+  width: 100%;
 `;
 
 const Form = styled.div`
@@ -83,6 +85,8 @@ const Form = styled.div`
   margin-bottom: 10px;
   flex-grow: 1;
   max-width: 700px;
+  min-width: 0;
+  width: 100%;
 `;
 
 const InputContainer = styled.div`
@@ -126,15 +130,20 @@ const Buttons = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   padding: 10px 0;
-  padding-right: 8px;  
 `;
 
 const ButtonsList = styled.div`
   display: flex;
   align-items: center;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  @media (min-width: 600px) {
+    gap: 16px;
+  }
 `;
 
 const Logo = styled.img`
@@ -569,8 +578,8 @@ function App() {
     + getColumnWidth(200, showGeekListSequence)
     + getColumnWidth(200, showGrIndex)
     + getColumnWidth(200 * (showIndividualUserRatings ? activeUsernames.length : 1), showUserRating) // user rating(s)
-    + getColumnWidth(200, showStatus)
-    + getColumnWidth(200, showPlays)
+    + getColumnWidth(120, showStatus)
+    + getColumnWidth(90, showPlays)
     + getColumnWidth(200, showPlayerRating)
     + getColumnWidth(200, showGeekRating)
     + getColumnWidth(200 * playerCounts.length, showPlayerCount) // player count rating
@@ -1033,7 +1042,7 @@ function App() {
                     variant='contained'
                     onClick={() => setTextFieldStateValues()}
                     disabled={!!apiState.currentlyLoading}
-                    sx={{ width: 160 }}
+                    sx={{ minWidth: 136, whiteSpace: 'nowrap' }}
                   >
                     {apiState.currentlyLoading ? "Loading Games..." : "Load Games"}
                   </Button>

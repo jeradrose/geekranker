@@ -46,7 +46,7 @@ const FooterRow = styled.div`
   background-color: #eee;
   z-index: 20;
   height: 40px;
-  gap: 40px;
+  gap: 12px;
   box-sizing: border-box;
   padding: 0 10px;
 `;
@@ -73,9 +73,12 @@ const CellBase = styled.div`
   min-width: 200px;
 `;
 
-const HorizontalCell = styled(CellBase)`
+const HorizontalCell = styled(CellBase)<{ $width?: number }>`
   justify-content: space-between;
-  flex-basis: 200px;
+  flex-grow: ${props => (props.$width ? 0 : 1)};
+  flex-shrink: ${props => (props.$width ? 0 : 1)};
+  flex-basis: ${props => props.$width ?? 200}px;
+  min-width: ${props => props.$width ?? 200}px;
 `;
 
 const VerticalCell = styled(CellBase)`
@@ -148,13 +151,14 @@ const GameName = styled(RowCell)`
   white-space: nowrap;
 `;
 
-const BarHeader = styled(RowCell)`
+const BarHeader = styled(RowCell)<{ $width?: number }>`
   display: inline-flex;
   align-items: center;
   justify-content: left;
-  flex-grow: 1;
-  flex-basis: 200px;
-  min-width: 200px;
+  flex-grow: ${props => (props.$width ? 0 : 1)};
+  flex-shrink: ${props => (props.$width ? 0 : 1)};
+  flex-basis: ${props => props.$width ?? 200}px;
+  min-width: ${props => props.$width ?? 200}px;
   white-space: nowrap;
 `;
 
@@ -398,7 +402,7 @@ function GameRanker({
       : <ArrowDownward key={`arrow-${thisSort}`} style={arrowStyle} />;
   };
 
-  const barHeader = (thisSort: SortOptions) => barHeaderDynamic(thisSort);
+  const barHeader = (thisSort: SortOptions, width?: number) => barHeaderDynamic(thisSort, undefined, width);
 
   const meeple = (isScored: boolean, setScore?: () => void) =>
     <Tooltip title={setScore && `${isScored ? "Included in" : "Excluded from"} the GR Index`}>
@@ -413,8 +417,8 @@ function GameRanker({
       />
     </Tooltip>
 
-  const barHeaderDynamic = (thisSort: string, label?: string) =>
-    <BarHeader key={`header-${thisSort}`}>
+  const barHeaderDynamic = (thisSort: string, label?: string, width?: number) =>
+    <BarHeader key={`header-${thisSort}`} $width={width}>
       <BarHeaderSort onClick={() => setSort(thisSort)}>
         {thisSort === 'gr-index' && meeple(true)}
         {(label || getSortLabel(thisSort as SortOptions))}{sortArrow(thisSort)}
@@ -544,8 +548,8 @@ function GameRanker({
                 {showGeekListSequence && barHeader("geek-list")}
                 {showGrIndex && <Tooltip title="The score of all columns with orange meeples">{barHeader("gr-index")}</Tooltip>}
                 {showUserRating && (showIndividualUserRatings || usernames.length < 2 ? usernames.map(u => barHeaderDynamic(`user-${u}`, u.toUpperCase())) : barHeader(`user-rating`))}
-                {showStatus && barHeader("status")}
-                {showPlays && barHeader("plays")}
+                {showStatus && barHeader("status", 120)}
+                {showPlays && barHeader("plays", 90)}
                 {showPlayerRating && barHeader("player-rating")}
                 {showGeekRating && barHeader("geek-rating")}
                 {showPlayerCount && playerCountArray.map(pc => barHeaderDynamic(`playercount-${pc}`, `${pc}-Player`))}
@@ -576,8 +580,8 @@ function GameRanker({
               usernames.map(u => <HorizontalCell key={`userRating-${g.gameId}-${u}`}>{userRatingBar(u, g)}</HorizontalCell>) :
               <HorizontalCell>{userRatingBar("", g)}</HorizontalCell>
             )}
-            {showStatus && <HorizontalCell>{statusBadgesCell(g)}</HorizontalCell>}
-            {showPlays && <HorizontalCell>{playsCell(g)}</HorizontalCell>}
+            {showStatus && <HorizontalCell $width={120}>{statusBadgesCell(g)}</HorizontalCell>}
+            {showPlays && <HorizontalCell $width={90}>{playsCell(g)}</HorizontalCell>}
             {showPlayerRating && <HorizontalCell>{bar(g.avgPlayerRating, 10, g.avgPlayerRatingRank)}</HorizontalCell>}
             {showGeekRating && <HorizontalCell>{bar(g.geekRating, 10, g.geekRatingRank)}</HorizontalCell>}
             {showPlayerCount && playerCountArray.map(pc => <HorizontalCell key={`h-pc-${pc}`}>{playerCountBar(pc, g)}</HorizontalCell>)}
