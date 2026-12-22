@@ -16,12 +16,13 @@ import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQu
 import GameRanker from './GameRanker';
 import { getRankings } from './GrApi';
 import { FilterOptions, GameIdFilter, getFilteredGames as filterGames } from './domain/filtering';
-import { ScoringOptions, getRatedGameStats, updateAllCalculatedScores as applyCalculatedScores, updateAllRanks as applyRanks } from './domain/scoring';
+import { ScoringOptions, formatGrIndexBreakdownTooltip, getRatedGameStats, updateAllCalculatedScores as applyCalculatedScores, updateAllRanks as applyRanks } from './domain/scoring';
 import { getSortedGames as sortGames } from './domain/sorting';
 import { downloadCsvFile, getCsvFromGames } from './domain/csv';
 import LoadingOverlay, { EmptyState } from './components/LoadingOverlay';
 import IntroCards from './components/IntroCards';
 import SettingsDrawer from './components/SettingsDrawer';
+import GameDetailDrawer from './components/GameDetailDrawer';
 import logo from './images/logo.png';
 
 const theme = createTheme({
@@ -190,6 +191,7 @@ function App() {
   const [showDrawer, setShowDrawer] = useState<boolean>(false);
   const [showAllSettings, setShowAllSettings] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [selectedGameId, setSelectedGameId] = useState<number | null>(null);
   const [hiddenGameIds, setHiddenGameIds] = useState<number[]>(() => parseIdList(getQueryParam(QueryParams.HiddenGameIds)));
   const hiddenGameIdsKey = hiddenGameIds.join(',');
 
@@ -946,6 +948,11 @@ function App() {
     };
   }, [tab, activeUsernamesKey, activeGameIdsKey, activeThreadId, activeGeekListId, activeIncludeOwned, activeIncludeWishlisted, activeIncludeRated, activeIncludeWantToPlay, activeIncludeWantToBuy, activeIncludeWantInTrade, activeIncludeForTrade, activeIncludePreordered, activeIncludePrevOwned]);
 
+  const selectedGame = useMemo(
+    () => allGames.find(g => g.gameId === selectedGameId) ?? null,
+    [allGames, selectedGameId]
+  );
+
   const filteredGamesCount = filteredGames.length;
 
   useEffect(() => {
@@ -1258,6 +1265,8 @@ function App() {
           page={page}
           setPage={setPage}
           onHideGame={handleHideGame}
+          onSelectGame={(game) => setSelectedGameId(game.gameId)}
+          getGrIndexTooltip={(game) => formatGrIndexBreakdownTooltip(game, scoringOptions)}
         />
         <LoadingOverlay apiState={apiState} screenWidth={screenWidth} onCancel={cancelLoading} />
         {sortedGames.length === 0 && !apiState.currentlyLoading && !apiState.isTooManyRetries && !apiState.errorMessage && (
@@ -1428,6 +1437,16 @@ function App() {
         onClearCache={() => clearCache()}
         showAllSettings={showAllSettings}
         setShowAllSettings={setShowAllSettings}
+      />
+      <GameDetailDrawer
+        game={selectedGame}
+        onClose={() => setSelectedGameId(null)}
+        activeUsernames={activeUsernames}
+        scoringOptions={scoringOptions}
+        onHideGame={(id) => {
+          handleHideGame(id);
+          setSelectedGameId(null);
+        }}
       />
     </>
   );

@@ -175,4 +175,69 @@ describe('Phase 4 Batch 2 power-user UX features', () => {
       expect(window.location.search).toContain('hide=10');
     });
   });
+
+  describe('UX-03 & UX-10: Game Detail drawer with GR Index breakdown and player-count polls', () => {
+    it('adds a GR Index breakdown title tooltip and opens detail drawer with factor and poll breakdowns', async () => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes('/collection?username=alice')) {
+          return createFetchResponse(buildCollectionXml([{ objectId: 174430, own: true, rating: 9, numPlays: 5 }]));
+        }
+        if (url.includes('/thing?id=174430')) {
+          return createFetchResponse(
+            buildThingXml([
+              {
+                id: 174430,
+                name: 'Gloomhaven',
+                average: 8.6,
+                bayesAverage: 8.3,
+                averageWeight: 3.9,
+                minPlayTime: 60,
+                maxPlayTime: 120,
+                yearPublished: 2017,
+                playerCountPolls: [
+                  { numPlayers: '2', best: 8, recommended: 2, notRecommended: 0 },
+                  { numPlayers: '3', best: 5, recommended: 4, notRecommended: 1 },
+                ],
+              },
+            ]),
+          );
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      });
+
+      setUrlSearch('u=alice');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Gloomhaven')).toBeInTheDocument();
+      });
+
+      // Native HTML tooltip on GR Index cell (UX-03)
+      const grTooltipEl = document.querySelector('[title*="Avg. Player Rating:"]');
+      expect(grTooltipEl).not.toBeNull();
+      expect(grTooltipEl?.getAttribute('title')).toContain('User Rating: 9.00');
+
+      // Open Game Detail drawer (UX-10)
+      fireEvent.click(screen.getByRole('button', { name: 'Details for Gloomhaven' }));
+      const dialog = screen.getByRole('dialog', { name: 'Details for Gloomhaven' });
+
+      expect(within(dialog).getByText(/GR Index Breakdown/i)).toBeInTheDocument();
+      expect(within(dialog).getByText('User Rating')).toBeInTheDocument();
+      expect(within(dialog).getByText('Avg. Player Rating')).toBeInTheDocument();
+      expect(within(dialog).getByText('Player Count')).toBeInTheDocument();
+      expect(within(dialog).getByText(/Best 80% \(8\)/i)).toBeInTheDocument();
+      expect(within(dialog).getByText(/Rec 20% \(2\)/i)).toBeInTheDocument();
+      expect(within(dialog).getByText(/Best 50% \(5\)/i)).toBeInTheDocument();
+      expect(within(dialog).getByRole('link', { name: /open on bgg/i })).toHaveAttribute('target', '_blank');
+
+      // Hide from inside drawer closes drawer and hides game
+      fireEvent.click(within(dialog).getByRole('button', { name: /hide from list/i }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: 'Details for Gloomhaven' })).not.toBeInTheDocument();
+        expect(screen.queryByText('Gloomhaven')).not.toBeInTheDocument();
+      });
+      expect(window.location.search).toContain('hide=174430');
+    });
+  });
 });

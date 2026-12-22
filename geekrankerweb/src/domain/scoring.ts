@@ -25,7 +25,14 @@ export const getAvgUserRatings = (game: Game, activeUsernames: string[]): number
   return ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : undefined;
 };
 
-export const getGrIndex = (game: Game, options: ScoringOptions): number => {
+export interface GrIndexFactor {
+  key: string;
+  label: string;
+  rawValue: string;
+  score: number;
+}
+
+export const getGrIndexBreakdown = (game: Game, options: ScoringOptions): GrIndexFactor[] => {
   const {
     activeUsernames,
     scoreUserRating,
@@ -42,7 +49,7 @@ export const getGrIndex = (game: Game, options: ScoringOptions): number => {
     idealTime,
   } = options;
 
-  const factors: number[] = [];
+  const factors: GrIndexFactor[] = [];
 
   if (scoreUserRating && activeUsernames.length) {
     const userRatings = activeUsernames
@@ -50,24 +57,49 @@ export const getGrIndex = (game: Game, options: ScoringOptions): number => {
       .map(username => getGameUserRating(username, game) || 0);
 
     if (userRatings.length) {
-      const avgUserRating = userRatings.reduce((a, b) => a + b) / userRatings.length;
-
-      factors.push(avgUserRating / 10);
+      const avgUserRating = userRatings.reduce((a, b) => a + b, 0) / userRatings.length;
+      factors.push({
+        key: 'user-rating',
+        label: 'User Rating',
+        rawValue: `${avgUserRating.toFixed(1)} / 10`,
+        score: avgUserRating,
+      });
     } else {
-      factors.push(0);
+      factors.push({
+        key: 'user-rating',
+        label: 'User Rating',
+        rawValue: 'Unrated',
+        score: 0,
+      });
     }
   }
 
   if (scorePlayerRating) {
-    factors.push(game.avgPlayerRating / 10);
+    factors.push({
+      key: 'player-rating',
+      label: 'Avg. Player Rating',
+      rawValue: `${game.avgPlayerRating.toFixed(2)} / 10`,
+      score: game.avgPlayerRating,
+    });
   }
 
   if (scoreGeekRating) {
-    factors.push(game.geekRating / 10);
+    factors.push({
+      key: 'geek-rating',
+      label: 'Geek Rating',
+      rawValue: `${game.geekRating.toFixed(2)} / 10`,
+      score: game.geekRating,
+    });
   }
 
   if (scoreIdealYear) {
-    factors.push(1 / (1 + ((Math.abs(idealYear - game.yearPublished)) * 0.05)));
+    const factorScore = 10 / (1 + Math.abs(idealYear - game.yearPublished) * 0.05);
+    factors.push({
+      key: 'ideal-year',
+      label: 'Ideal Year',
+      rawValue: game.yearPublished > 0 ? `${game.yearPublished} (ideal ${idealYear})` : `Unknown (ideal ${idealYear})`,
+      score: factorScore,
+    });
   }
 
   if (scorePlayerCount) {
@@ -76,35 +108,69 @@ export const getGrIndex = (game: Game, options: ScoringOptions): number => {
 
     if (activeCounts.length > 0) {
       const matchedStats = game.playerCountStats.filter(s => activeCounts.includes(s.playerCount));
+      const countLabel = activeCounts.length === 1
+        ? `${activeCounts[0]}p`
+        : `${activeCounts.join(', ')}p`;
 
-      if (!matchedStats.length) {
-        factors.push(0);
-      } else {
-        factors.push((matchedStats.map(s => s.score).reduce((a, b) => a + b, 0) / activeCounts.length) / 10);
-      }
+      const factorScore = matchedStats.length
+        ? matchedStats.map(s => s.score).reduce((a, b) => a + b, 0) / activeCounts.length
+        : 0;
+
+      factors.push({
+        key: 'player-count',
+        label: 'Player Count',
+        rawValue: matchedStats.length ? countLabel : `No poll (${countLabel})`,
+        score: factorScore,
+      });
     }
   }
 
   if (scoreIdealWeight) {
-    if (game.avgWeight <= 0) {
-      factors.push(0);
-    } else {
-      factors.push(Math.max(0, (5 - Math.abs(game.avgWeight - idealWeight)) / 5));
-    }
+    const factorScore = game.avgWeight <= 0
+      ? 0
+      : Math.max(0, (5 - Math.abs(game.avgWeight - idealWeight)) / 5) * 10;
+    factors.push({
+      key: 'ideal-weight',
+      label: 'Ideal Weight',
+      rawValue: game.avgWeight > 0 ? `${game.avgWeight.toFixed(2)} (ideal ${idealWeight})` : `Unweighted (ideal ${idealWeight})`,
+      score: factorScore,
+    });
   }
 
   if (scoreIdealTime) {
     const playTime = game.maxPlayTime > 0 ? game.maxPlayTime : game.minPlayTime;
-    if (idealTime <= 0 || playTime <= 0) {
-      factors.push(0);
-    } else if (idealTime < playTime) {
-      factors.push(idealTime / playTime);
-    } else {
-      factors.push(playTime / idealTime);
+    let factorScore = 0;
+    if (idealTime > 0 && playTime > 0) {
+      factorScore = idealTime < playTime
+        ? (idealTime / playTime) * 10
+        : (playTime / idealTime) * 10;
     }
+    factors.push({
+      key: 'ideal-time',
+      label: 'Ideal Time',
+      rawValue: playTime > 0 ? `${playTime}m (ideal ${idealTime}m)` : `Unknown (ideal ${idealTime}m)`,
+      score: factorScore,
+    });
   }
 
-  return factors.length ? 10 * (factors.reduce((a, b) => a + b, 0) / factors.length) : 0;
+  return factors;
+};
+
+export const getGrIndex = (game: Game, options: ScoringOptions): number => {
+  const factors = getGrIndexBreakdown(game, options);
+  return factors.length
+    ? factors.reduce((sum, factor) => sum + factor.score, 0) / factors.length
+    : 0;
+};
+
+export const formatGrIndexBreakdownTooltip = (game: Game, options: ScoringOptions): string => {
+  const factors = getGrIndexBreakdown(game, options);
+  if (!factors.length) {
+    return 'No GR Index scoring factors enabled';
+  }
+  const avg = factors.reduce((sum, factor) => sum + factor.score, 0) / factors.length;
+  const parts = factors.map(f => `${f.label}: ${f.score.toFixed(2)}`);
+  return `${parts.join(' · ')} → ${avg.toFixed(2)}`;
 };
 
 export const getRatedGameStats = (

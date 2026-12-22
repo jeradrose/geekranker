@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getGrIndex, ScoringOptions } from '../domain/scoring';
+import { formatGrIndexBreakdownTooltip, getGrIndex, getGrIndexBreakdown, ScoringOptions } from '../domain/scoring';
 import { Game } from '../models';
 
 const createGame = (overrides: Partial<Game> = {}): Game => ({
@@ -184,5 +184,35 @@ describe('getGrIndex (FEAT-02 arithmetic mean)', () => {
     );
 
     expect(score).toBeCloseTo(8.0, 5);
+  });
+
+  it('returns per-factor breakdown entries whose mean matches getGrIndex (UX-03)', () => {
+    const game = createGame({ avgWeight: 4, maxPlayTime: 120, yearPublished: 2010 });
+    const options = baseOptions({
+      scoreUserRating: true,
+      scorePlayerRating: true,
+      scorePlayerCount: true,
+      scoreIdealWeight: true,
+      scoreIdealTime: true,
+      scoreIdealYear: true,
+    });
+
+    const breakdown = getGrIndexBreakdown(game, options);
+    expect(breakdown.map(f => f.label)).toEqual([
+      'User Rating',
+      'Avg. Player Rating',
+      'Ideal Year',
+      'Player Count',
+      'Ideal Weight',
+      'Ideal Time',
+    ]);
+
+    const breakdownMean = breakdown.reduce((sum, f) => sum + f.score, 0) / breakdown.length;
+    expect(breakdownMean).toBeCloseTo(getGrIndex(game, options), 5);
+
+    const tooltip = formatGrIndexBreakdownTooltip(game, options);
+    expect(tooltip).toContain('User Rating: 8.00');
+    expect(tooltip).toContain(`→ ${breakdownMean.toFixed(2)}`);
+    expect(formatGrIndexBreakdownTooltip(game, baseOptions())).toBe('No GR Index scoring factors enabled');
   });
 });

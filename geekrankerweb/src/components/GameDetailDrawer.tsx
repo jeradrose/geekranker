@@ -1,0 +1,303 @@
+import React from "react";
+import styled from "styled-components";
+import Close from "@mui/icons-material/Close";
+import OpenInNew from "@mui/icons-material/OpenInNew";
+import VisibilityOff from "@mui/icons-material/VisibilityOff";
+import { Button, Drawer, IconButton } from "@mui/material";
+import { Game } from "../models";
+import { getBggGameUrl } from "../Utilities";
+import { ScoringOptions, getGrIndexBreakdown } from "../domain/scoring";
+import { getGameStatusBadges, getGameTotalPlays } from "../domain/status";
+
+const DrawerContainer = styled.div`
+  width: 340px;
+  max-width: 100vw;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  font-weight: 400;
+`;
+
+const DrawerHeader = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background-color: #348CE9;
+  color: #fff;
+  padding: 10px 12px 10px 15px;
+  font-weight: 700;
+`;
+
+const SectionHeader = styled.div`
+  background-color: #f0f4f8;
+  color: #1f3b5c;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 6px 15px;
+  border-top: 1px solid #e0e6ed;
+  border-bottom: 1px solid #e0e6ed;
+`;
+
+const SectionBody = styled.div`
+  padding: 12px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+`;
+
+const OverviewRow = styled.div`
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+`;
+
+const Thumbnail = styled.img`
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  flex-shrink: 0;
+  background: #f5f5f5;
+  border-radius: 6px;
+`;
+
+const MetaGrid = styled.div`
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  font-size: 13px;
+`;
+
+const MetaLabel = styled.span`
+  color: #666;
+  font-weight: 600;
+`;
+
+const StatusPill = styled.span<{ $variant: string }>`
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 3px 7px;
+  border-radius: 10px;
+  color: #fff;
+  background-color: ${props =>
+    props.$variant === 'wtp' ? '#F25D07'
+    : props.$variant === 'own' ? '#348CE9'
+    : props.$variant === 'wish' ? '#7B61FF'
+    : props.$variant === 'pre' ? '#0F9D58'
+    : '#607D8B'};
+`;
+
+const FactorRow = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+`;
+
+const FactorTop = styled.div`
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+`;
+
+const BarTrack = styled.div`
+  width: 100%;
+  height: 8px;
+  background-color: #ececec;
+  border-radius: 4px;
+  overflow: hidden;
+`;
+
+const BarFill = styled.div<{ $percent: number }>`
+  height: 100%;
+  width: ${props => Math.max(0, Math.min(100, props.$percent))}%;
+  background-color: #F25D07;
+  border-radius: 4px;
+`;
+
+const PollRow = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #f0f0f0;
+
+  &:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+`;
+
+const ActionsRow = styled.div`
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+`;
+
+const formatPlaytime = (min: number, max: number): string => {
+  if (min <= 0 && max <= 0) return "Unknown";
+  if (max <= 0 || min === max) return `${min > 0 ? min : max} min`;
+  return `${min} - ${max} min`;
+};
+
+export interface GameDetailDrawerProps {
+  game: Game | null;
+  onClose: () => void;
+  activeUsernames: string[];
+  scoringOptions: ScoringOptions;
+  onHideGame: (gameId: number) => void;
+}
+
+function GameDetailDrawer({
+  game,
+  onClose,
+  activeUsernames,
+  scoringOptions,
+  onHideGame,
+}: GameDetailDrawerProps) {
+  const factors = game ? getGrIndexBreakdown(game, scoringOptions) : [];
+  const overallScore = factors.length
+    ? factors.reduce((sum, f) => sum + f.score, 0) / factors.length
+    : 0;
+  const badges = game ? getGameStatusBadges(game, activeUsernames) : [];
+  const totalPlays = game ? getGameTotalPlays(game, activeUsernames) : 0;
+  const sortedPolls = game
+    ? [...game.playerCountStats].sort((a, b) => a.playerCount - b.playerCount)
+    : [];
+
+  return (
+    <Drawer anchor="right" open={Boolean(game)} onClose={onClose}>
+      {game && (
+        <DrawerContainer role="dialog" aria-label={`Details for ${game.name}`}>
+          <DrawerHeader>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {game.name}
+            </span>
+            <IconButton
+              aria-label="Close game details"
+              size="small"
+              onClick={onClose}
+              sx={{ color: '#fff', flexShrink: 0 }}
+            >
+              <Close fontSize="small" />
+            </IconButton>
+          </DrawerHeader>
+
+          <SectionBody>
+            <OverviewRow>
+              {game.imageUrl && <Thumbnail src={game.imageUrl} alt={game.name} />}
+              <MetaGrid>
+                <MetaLabel>Type</MetaLabel>
+                <span>{game.isExpansion ? "Expansion" : "Base Game"}</span>
+                <MetaLabel>Year</MetaLabel>
+                <span>{game.yearPublished > 0 ? game.yearPublished : "Unknown"}</span>
+                <MetaLabel>Playtime</MetaLabel>
+                <span>{formatPlaytime(game.minPlayTime, game.maxPlayTime)}</span>
+                <MetaLabel>Weight</MetaLabel>
+                <span>{game.avgWeight > 0 ? `${game.avgWeight.toFixed(2)} / 5` : "Unweighted"}</span>
+                <MetaLabel>Avg Rating</MetaLabel>
+                <span>{game.avgPlayerRating > 0 ? game.avgPlayerRating.toFixed(2) : "—"}</span>
+                <MetaLabel>Geek Rating</MetaLabel>
+                <span>{game.geekRating > 0 ? game.geekRating.toFixed(2) : "—"}</span>
+                {totalPlays > 0 && (
+                  <>
+                    <MetaLabel>Plays</MetaLabel>
+                    <span>{totalPlays}</span>
+                  </>
+                )}
+              </MetaGrid>
+            </OverviewRow>
+
+            {badges.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {badges.map(badge => (
+                  <StatusPill key={badge.key} $variant={badge.key}>
+                    {activeUsernames.length > 1 ? `${badge.label} (${badge.users.length})` : badge.label}
+                  </StatusPill>
+                ))}
+              </div>
+            )}
+
+            <ActionsRow>
+              <Button
+                variant="contained"
+                size="small"
+                href={getBggGameUrl(game.gameId)}
+                target="_blank"
+                rel="noopener noreferrer"
+                endIcon={<OpenInNew fontSize="small" />}
+              >
+                Open on BGG
+              </Button>
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={<VisibilityOff fontSize="small" />}
+                onClick={() => onHideGame(game.gameId)}
+              >
+                Hide from list
+              </Button>
+            </ActionsRow>
+          </SectionBody>
+
+          <SectionHeader>
+            GR Index Breakdown — {overallScore.toFixed(2)}
+          </SectionHeader>
+          <SectionBody>
+            {factors.length === 0 ? (
+              <span style={{ fontSize: 13, color: '#666' }}>
+                No GR Index scoring factors are currently enabled.
+              </span>
+            ) : (
+              factors.map(factor => (
+                <FactorRow key={factor.key}>
+                  <FactorTop>
+                    <span>
+                      <strong>{factor.label}</strong>{" "}
+                      <span style={{ color: '#666', fontSize: 12 }}>({factor.rawValue})</span>
+                    </span>
+                    <strong style={{ color: '#F25D07' }}>{factor.score.toFixed(2)}</strong>
+                  </FactorTop>
+                  <BarTrack>
+                    <BarFill $percent={factor.score * 10} />
+                  </BarTrack>
+                </FactorRow>
+              ))
+            )}
+          </SectionBody>
+
+          <SectionHeader>Player Count Poll Breakdown</SectionHeader>
+          <SectionBody>
+            {sortedPolls.length === 0 ? (
+              <span style={{ fontSize: 13, color: '#666' }}>
+                No player-count poll data available.
+              </span>
+            ) : (
+              sortedPolls.map(poll => (
+                <PollRow key={poll.playerCount}>
+                  <FactorTop>
+                    <strong>{poll.playerCount}p</strong>
+                    <span style={{ color: '#F25D07', fontWeight: 700 }}>
+                      Score: {poll.score.toFixed(2)}
+                    </span>
+                  </FactorTop>
+                  <span style={{ color: '#555' }}>
+                    Best {Math.round(poll.bestPercent * 100)}% ({poll.bestVotes}) ·{" "}
+                    Rec {Math.round(poll.recommendedPercent * 100)}% ({poll.recommendedVotes}) ·{" "}
+                    Not {Math.round(poll.notRecommendedPercent * 100)}% ({poll.notRecommendedVotes})
+                  </span>
+                </PollRow>
+              ))
+            )}
+          </SectionBody>
+        </DrawerContainer>
+      )}
+    </Drawer>
+  );
+}
+
+export default GameDetailDrawer;

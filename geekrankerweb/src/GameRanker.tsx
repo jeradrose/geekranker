@@ -3,6 +3,7 @@ import { Game } from './models';
 import "typeface-open-sans";
 import ArrowDownward from '@mui/icons-material/ArrowDownward';
 import ArrowUpward from '@mui/icons-material/ArrowUpward';
+import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import { Tooltip, Switch, FormControlLabel, IconButton, Pagination, Select, MenuItem } from '@mui/material';
 
@@ -319,6 +320,8 @@ interface GameRankerProps {
   page: number,
   setPage: (value: number) => void,
   onHideGame?: (gameId: number) => void,
+  onSelectGame?: (game: Game) => void,
+  getGrIndexTooltip?: (game: Game) => string,
 }
 
 function GameRanker({
@@ -369,6 +372,8 @@ function GameRanker({
   page,
   setPage,
   onHideGame,
+  onSelectGame,
+  getGrIndexTooltip,
 }: GameRankerProps) {
   const renderCount = useRef<number>(0);
 
@@ -615,17 +620,30 @@ function GameRanker({
                 </ThumbnailContainer>
                 <GameName>{g.name}</GameName>
               </ImageAndNameHorizontal>
-              {onHideGame && (
+              {(onSelectGame || onHideGame) && (
                 <RowActions>
-                  <IconButton
-                    size="small"
-                    aria-label={`Hide ${g.name}`}
-                    title="Hide from list"
-                    onClick={() => onHideGame(g.gameId)}
-                    sx={{ p: '3px', color: '#888', '&:hover': { color: '#333' } }}
-                  >
-                    <VisibilityOff fontSize="inherit" />
-                  </IconButton>
+                  {onSelectGame && (
+                    <IconButton
+                      size="small"
+                      aria-label={`Details for ${g.name}`}
+                      title="Game details & score breakdown"
+                      onClick={() => onSelectGame(g)}
+                      sx={{ p: '3px', color: '#348CE9', '&:hover': { color: '#1b64b3' } }}
+                    >
+                      <InfoOutlined fontSize="inherit" />
+                    </IconButton>
+                  )}
+                  {onHideGame && (
+                    <IconButton
+                      size="small"
+                      aria-label={`Hide ${g.name}`}
+                      title="Hide from list"
+                      onClick={() => onHideGame(g.gameId)}
+                      sx={{ p: '3px', color: '#888', '&:hover': { color: '#333' } }}
+                    >
+                      <VisibilityOff fontSize="inherit" />
+                    </IconButton>
+                  )}
                 </RowActions>
               )}
             </GameNameCellHorizontal>
@@ -634,7 +652,7 @@ function GameRanker({
             {showThreadSequence && <HorizontalCell>{g.threadSequence ? g.threadSequence : ""}</HorizontalCell>}
             {showGeekListSequence && <HorizontalCell>{g.geekListSequence ? g.geekListSequence : ""
             }</HorizontalCell>}
-            {showGrIndex && <HorizontalCell>{bar(g.grIndex ?? 0, 10, g.grIndexRank ?? 0)}</HorizontalCell>}
+            {showGrIndex && <HorizontalCell title={getGrIndexTooltip?.(g)}>{bar(g.grIndex ?? 0, 10, g.grIndexRank ?? 0)}</HorizontalCell>}
             {showUserRating && (showIndividualUserRatings || usernames.length < 2 ?
               usernames.map(u => <HorizontalCell key={`userRating-${g.gameId}-${u}`}>{userRatingBar(u, g)}</HorizontalCell>) :
               <HorizontalCell>{userRatingBar("", g)}</HorizontalCell>
@@ -656,24 +674,41 @@ function GameRanker({
                 </ThumbnailContainer>
                 <GameName>{g.name}</GameName>
               </ImageAndNameVertical>
-              {onHideGame && (
+              {(onSelectGame || onHideGame) && (
                 <RowActions>
-                  <IconButton
-                    size="small"
-                    aria-label={`Hide ${g.name}`}
-                    title="Hide from list"
-                    onClick={() => onHideGame(g.gameId)}
-                    sx={{ p: '4px', color: '#fff' }}
-                  >
-                    <VisibilityOff fontSize="inherit" />
-                  </IconButton>
+                  {onSelectGame && (
+                    <IconButton
+                      size="small"
+                      aria-label={`Details for ${g.name}`}
+                      title="Game details & score breakdown"
+                      onClick={() => onSelectGame(g)}
+                      sx={{ p: '4px', color: '#fff' }}
+                    >
+                      <InfoOutlined fontSize="inherit" />
+                    </IconButton>
+                  )}
+                  {onHideGame && (
+                    <IconButton
+                      size="small"
+                      aria-label={`Hide ${g.name}`}
+                      title="Hide from list"
+                      onClick={() => onHideGame(g.gameId)}
+                      sx={{ p: '4px', color: '#fff' }}
+                    >
+                      <VisibilityOff fontSize="inherit" />
+                    </IconButton>
+                  )}
                 </RowActions>
               )}
             </GameNameBarVertical>
             {showGameId && verticalCell(getSortLabel("id"), toggleGameId(g.gameId))}
             {showThreadSequence && showThreadSequence && verticalCell(getSortLabel("thread"), g.threadSequence)}
             {showGeekListSequence && showGeekListSequence && verticalCell(getSortLabel("geek-list"), g.geekListSequence)}
-            {showGrIndex && verticalCell(getSortLabel("gr-index"), bar(g.grIndex ?? 0, 10, g.grIndexRank ?? 0))}
+            {showGrIndex && (
+              <div title={getGrIndexTooltip?.(g)}>
+                {verticalCell(getSortLabel("gr-index"), bar(g.grIndex ?? 0, 10, g.grIndexRank ?? 0))}
+              </div>
+            )}
             {showUserRating && showUserRating && (showIndividualUserRatings || usernames.length < 2 ?
               usernames.map(u => verticalCell(u, userRatingBar(u, g), g.gameId)) :
               verticalCell(getSortLabel("user-rating"), userRatingBar("", g))
