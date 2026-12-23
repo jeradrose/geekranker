@@ -1383,7 +1383,7 @@ function App() {
               placeholder="Find game..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              sx={{ width: { xs: '100%', sm: 280 }, backgroundColor: '#fff' }}
+              sx={{ flex: { xs: '1 1 150px', sm: '0 0 280px' }, minWidth: 0, maxWidth: 280, backgroundColor: '#fff' }}
               InputProps={{
                 sx: { fontSize: '16px' },
                 startAdornment: (
