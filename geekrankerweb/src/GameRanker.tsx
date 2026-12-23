@@ -439,7 +439,25 @@ function GameRanker({
   emptyContent,
 }: GameRankerProps) {
   const renderCount = useRef<number>(0);
+  const isMobile = getIsMobileView(screenWidth);
   const [grPopover, setGrPopover] = useState<{ anchorEl: HTMLElement; game: Game } | null>(null);
+  const [isMobileKeyboardOpen, setIsMobileKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isMobile || typeof window === 'undefined' || !window.visualViewport) {
+      setIsMobileKeyboardOpen(false);
+      return;
+    }
+    const vv = window.visualViewport;
+    const updateKeyboardOpen = () => {
+      const isKeyboard = vv.scale <= 1.05 && (window.innerHeight - vv.height) > 150;
+      setIsMobileKeyboardOpen(isKeyboard);
+    };
+    updateKeyboardOpen();
+    vv.addEventListener('resize', updateKeyboardOpen);
+    return () => vv.removeEventListener('resize', updateKeyboardOpen);
+  }, [isMobile]);
+
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -703,7 +721,6 @@ function GameRanker({
   const startGame = ((page - 1) * gamesPerPage) + 1;
   const endGame = Math.min(page * gamesPerPage, games.length);
   const pageGames = games.slice(startGame - 1, endGame);
-  const isMobile = getIsMobileView(screenWidth);
 
   const renderHorizontalRow = (g: Game) => (
     <GameHorizontally key={`game-horizontal-${g.gameId}`}>
@@ -981,6 +998,7 @@ function GameRanker({
           </Paper>
         </ClickAwayListener>
       </Popper>
+      {!isMobileKeyboardOpen && (
       <FooterRow style={{ fontSize: 13 }}>
         <div style={{ width: !getShowCondensedFooter(screenWidth) ? 200 : undefined, textAlign: "left" }}>
           {!games.length ?
@@ -1015,6 +1033,7 @@ function GameRanker({
           </div>
         }
       </FooterRow>
+      )}
     </>
   );
 }
