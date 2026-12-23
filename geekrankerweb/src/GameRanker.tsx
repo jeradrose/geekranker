@@ -7,7 +7,7 @@ import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import { Button, ClickAwayListener, Paper, Popper, Tooltip, Switch, FormControlLabel, IconButton, Pagination, Select, MenuItem } from '@mui/material';
 
 import styled from "styled-components"
-import { getSortLabel, DisplayMode, SortOptions, SortDirection, getDefaultSortDirection, getGameUserRating, getBggGameUrl, getGamePlayerCountStats, getShowCondensedFooter } from './Utilities';
+import { getSortLabel, DisplayMode, SortOptions, SortDirection, getDefaultSortDirection, getGameUserRating, getBggGameUrl, getGamePlayerCountStats, getIsMobileView, getShowCondensedFooter } from './Utilities';
 import { GrIndexFactor } from './domain/scoring';
 import { getGamePlaysByUser, getGameStatusBadges, getGameTotalPlays } from './domain/status';
 
@@ -36,6 +36,22 @@ const StickyEmptyWrapper = styled.div`
   justify-content: center;
   align-items: center;
   min-height: calc(100% - 40px);
+`;
+
+const MobileTableFlow = styled.div`
+  width: max-content;
+  min-width: 100%;
+`;
+
+const MobileEmptyWrapper = styled.div`
+  position: sticky;
+  left: 0;
+  width: 100vw;
+  max-width: 100vw;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  padding: 24px 0;
 `;
 
 const TableRowsInner = styled.div`
@@ -687,6 +703,7 @@ function GameRanker({
   const startGame = ((page - 1) * gamesPerPage) + 1;
   const endGame = Math.min(page * gamesPerPage, games.length);
   const pageGames = games.slice(startGame - 1, endGame);
+  const isMobile = getIsMobileView(screenWidth);
 
   const renderHorizontalRow = (g: Game) => (
     <GameHorizontally key={`game-horizontal-${g.gameId}`}>
@@ -765,41 +782,54 @@ function GameRanker({
     </GameHorizontally>
   );
 
+  const horizontalTableInner = (
+    <TableRowsInner>
+      <HeaderRow>
+        <ImageAndNameHeader onClick={() => setSort("game")}>
+          Game{sortArrow("game")}
+        </ImageAndNameHeader>
+        {showGameId && barHeader("id")}
+        {showThreadSequence && barHeader("thread")}
+        {showGeekListSequence && barHeader("geek-list")}
+        {showGrIndex && <Tooltip title="The score of all columns with orange meeples">{barHeader("gr-index")}</Tooltip>}
+        {showUserRating && (showIndividualUserRatings || usernames.length < 2 ? usernames.map(u => barHeaderDynamic(`user-${u}`, u.toUpperCase())) : barHeader(`user-rating`))}
+        {showStatus && barHeader("status", 120)}
+        {showPlays && barHeader("plays", 90)}
+        {showPlayerRating && barHeader("player-rating")}
+        {showGeekRating && barHeader("geek-rating")}
+        {showPlayerCount && playerCountArray.map(pc => barHeaderDynamic(`playercount-${pc}`, `${pc}-Player`))}
+        {showWeight && barHeader("weight")}
+        {showTime && barHeader("time")}
+        {showYear && barHeader("year")}
+      </HeaderRow>
+      {pageGames.map(renderHorizontalRow)}
+    </TableRowsInner>
+  );
+
   return (
     <>
       {displayMode === "horizontal" ? (
         (games.length > 0 || hasLoadedGames) && (
-          <TableScrollViewport
-            data-testid="table-scroll-viewport"
-            onScroll={() => {
-              if (grPopover) closeGrPopper();
-            }}
-          >
-            <TableRowsInner>
-              <HeaderRow>
-                <ImageAndNameHeader onClick={() => setSort("game")}>
-                  Game{sortArrow("game")}
-                </ImageAndNameHeader>
-                {showGameId && barHeader("id")}
-                {showThreadSequence && barHeader("thread")}
-                {showGeekListSequence && barHeader("geek-list")}
-                {showGrIndex && <Tooltip title="The score of all columns with orange meeples">{barHeader("gr-index")}</Tooltip>}
-                {showUserRating && (showIndividualUserRatings || usernames.length < 2 ? usernames.map(u => barHeaderDynamic(`user-${u}`, u.toUpperCase())) : barHeader(`user-rating`))}
-                {showStatus && barHeader("status", 120)}
-                {showPlays && barHeader("plays", 90)}
-                {showPlayerRating && barHeader("player-rating")}
-                {showGeekRating && barHeader("geek-rating")}
-                {showPlayerCount && playerCountArray.map(pc => barHeaderDynamic(`playercount-${pc}`, `${pc}-Player`))}
-                {showWeight && barHeader("weight")}
-                {showTime && barHeader("time")}
-                {showYear && barHeader("year")}
-              </HeaderRow>
-              {pageGames.map(renderHorizontalRow)}
-            </TableRowsInner>
-            {pageGames.length === 0 && emptyContent && (
-              <StickyEmptyWrapper>{emptyContent}</StickyEmptyWrapper>
-            )}
-          </TableScrollViewport>
+          isMobile ? (
+            <MobileTableFlow data-testid="mobile-table-flow">
+              {horizontalTableInner}
+              {pageGames.length === 0 && emptyContent && (
+                <MobileEmptyWrapper>{emptyContent}</MobileEmptyWrapper>
+              )}
+            </MobileTableFlow>
+          ) : (
+            <TableScrollViewport
+              data-testid="table-scroll-viewport"
+              onScroll={() => {
+                if (grPopover) closeGrPopper();
+              }}
+            >
+              {horizontalTableInner}
+              {pageGames.length === 0 && emptyContent && (
+                <StickyEmptyWrapper>{emptyContent}</StickyEmptyWrapper>
+              )}
+            </TableScrollViewport>
+          )
         )
       ) : (
         pageGames.length === 0 && emptyContent ? emptyContent : pageGames.map(g =>

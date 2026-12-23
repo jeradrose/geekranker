@@ -47,8 +47,11 @@ const theme = createTheme({
 const GlobalStyle = createGlobalStyle`
   html {
     width: 100%;
-    overflow-x: clip;
     overflow-y: auto;
+
+    @media (min-width: 600px) {
+      overflow-x: clip;
+    }
   }
 
   body {
@@ -92,6 +95,7 @@ const PageHeaderContainer = styled.div<{ $compact?: boolean }>`
   flex-shrink: 0;
   box-sizing: border-box;
   width: 100%;
+  max-width: 100vw;
   padding: 15px 15px 0 15px;
 
   ${props => props.$compact && `
@@ -201,6 +205,7 @@ const TableToolbar = styled.div<{ $compact?: boolean }>`
   box-sizing: border-box;
   flex-shrink: 0;
   width: 100%;
+  max-width: 100vw;
   padding: 0 15px 8px 15px;
   display: flex;
   flex-wrap: wrap;
@@ -1214,7 +1219,7 @@ function App() {
 
   renderCount.current++;
   const hasLoadedGames = allGames.length > 0;
-  const lockedTableLayout = displayMode === "horizontal" && hasLoadedGames;
+  const lockedTableLayout = !getIsMobileView(screenWidth) && displayMode === "horizontal" && hasLoadedGames;
   const emptyFilterContent =
     hasLoadedGames &&
     sortedGames.length === 0 &&
