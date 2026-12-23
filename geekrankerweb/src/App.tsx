@@ -1215,6 +1215,55 @@ function App() {
   renderCount.current++;
   const hasLoadedGames = allGames.length > 0;
   const lockedTableLayout = displayMode === "horizontal" && hasLoadedGames;
+  const emptyFilterContent =
+    hasLoadedGames &&
+    sortedGames.length === 0 &&
+    !apiState.currentlyLoading &&
+    !apiState.isTooManyRetries &&
+    !apiState.errorMessage ? (
+      <div style={{
+        margin: 15,
+        padding: 15,
+        maxWidth: 500,
+        borderRadius: 20,
+        backgroundColor: '#fcfcfc',
+        border: '3px solid #348CE9',
+        textAlign: 'center',
+      }}>
+        <div>No games match your current filters. Adjust Filters in Settings to see more games.</div>
+        {(searchQuery.trim() || hiddenGameIds.length > 0 || hasActiveRangeFilters) && (
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+            {searchQuery.trim() && (
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => setSearchQuery("")}
+              >
+                Clear search
+              </Button>
+            )}
+            {hasActiveRangeFilters && (
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={handleClearRangeFilters}
+              >
+                Clear range filters
+              </Button>
+            )}
+            {hiddenGameIds.length > 0 && (
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={handleRestoreHiddenGames}
+              >
+                Show hidden games
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    ) : undefined;
 
   return (
     <>
@@ -1445,55 +1494,11 @@ function App() {
           onSelectGame={(game) => setSelectedGameId(game.gameId)}
           getGrIndexBreakdown={(game) => getGrIndexBreakdown(game, scoringOptions)}
           hasLoadedGames={allGames.length > 0}
+          emptyContent={emptyFilterContent}
         />
         <LoadingOverlay apiState={apiState} screenWidth={screenWidth} onCancel={cancelLoading} />
-        {sortedGames.length === 0 && !apiState.currentlyLoading && !apiState.isTooManyRetries && !apiState.errorMessage && (
-          allGames.length > 0 ? (
-            <EmptyState style={{ width: '100%', flex: 1, overflowY: 'auto' }}>
-              <div style={{
-                margin: 15,
-                padding: 15,
-                maxWidth: 500,
-                borderRadius: 20,
-                backgroundColor: '#fcfcfc',
-                border: '3px solid #348CE9',
-                textAlign: 'center',
-              }}>
-                <div>No games match your current filters. Adjust Filters in Settings to see more games.</div>
-                {(searchQuery.trim() || hiddenGameIds.length > 0 || hasActiveRangeFilters) && (
-                  <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-                    {searchQuery.trim() && (
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        onClick={() => setSearchQuery("")}
-                      >
-                        Clear search
-                      </Button>
-                    )}
-                    {hasActiveRangeFilters && (
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        onClick={handleClearRangeFilters}
-                      >
-                        Clear range filters
-                      </Button>
-                    )}
-                    {hiddenGameIds.length > 0 && (
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        onClick={handleRestoreHiddenGames}
-                      >
-                        Show hidden games
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </EmptyState>
-          ) : (tab === 'thread' && threadTitle) || (tab === 'geeklist' && geekListTitle) ? (
+        {allGames.length === 0 && sortedGames.length === 0 && !apiState.currentlyLoading && !apiState.isTooManyRetries && !apiState.errorMessage && (
+          (tab === 'thread' && threadTitle) || (tab === 'geeklist' && geekListTitle) ? (
             <EmptyState style={{ width: '100%' }}>
               <div style={{
                 margin: 15,

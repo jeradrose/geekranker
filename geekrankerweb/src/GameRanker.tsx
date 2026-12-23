@@ -14,26 +14,28 @@ import { getGamePlaysByUser, getGameStatusBadges, getGameTotalPlays } from './do
 import grMeeple from './images/gr-meeple.png'
 import grMeepleInactive from './images/gr-meeple-inactive.png'
 
-const TableScrollViewport = styled.div<{ $hasRows: boolean }>`
+const TableScrollViewport = styled.div`
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
-  ${props => props.$hasRows
-    ? `
-      flex: 1 1 auto;
-      min-height: 0;
-      overflow: auto;
-      -webkit-overflow-scrolling: touch;
-      overscroll-behavior: contain;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 
-      @media (max-height: 480px) {
-        min-height: 260px;
-      }
-    `
-    : `
-      flex: 0 0 auto;
-      overflow-x: auto;
-      overflow-y: hidden;
-    `
+  @media (max-height: 480px) {
+    min-height: 260px;
   }
+`;
+
+const StickyEmptyWrapper = styled.div`
+  position: sticky;
+  left: 0;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: calc(100% - 40px);
 `;
 
 const TableRowsInner = styled.div`
@@ -364,6 +366,7 @@ interface GameRankerProps {
   onSelectGame?: (game: Game) => void,
   getGrIndexBreakdown?: (game: Game) => GrIndexFactor[],
   hasLoadedGames?: boolean,
+  emptyContent?: React.ReactNode,
 }
 
 function GameRanker({
@@ -417,6 +420,7 @@ function GameRanker({
   onSelectGame,
   getGrIndexBreakdown,
   hasLoadedGames = false,
+  emptyContent,
 }: GameRankerProps) {
   const renderCount = useRef<number>(0);
   const [grPopover, setGrPopover] = useState<{ anchorEl: HTMLElement; game: Game } | null>(null);
@@ -767,7 +771,6 @@ function GameRanker({
         (games.length > 0 || hasLoadedGames) && (
           <TableScrollViewport
             data-testid="table-scroll-viewport"
-            $hasRows={pageGames.length > 0}
             onScroll={() => {
               if (grPopover) closeGrPopper();
             }}
@@ -793,10 +796,13 @@ function GameRanker({
               </HeaderRow>
               {pageGames.map(renderHorizontalRow)}
             </TableRowsInner>
+            {pageGames.length === 0 && emptyContent && (
+              <StickyEmptyWrapper>{emptyContent}</StickyEmptyWrapper>
+            )}
           </TableScrollViewport>
         )
       ) : (
-        pageGames.map(g =>
+        pageGames.length === 0 && emptyContent ? emptyContent : pageGames.map(g =>
           <GameVertically key={`game-vertical-${g.gameId}`}>
             <GameNameBarVertical>
               <ImageAndNameVertical
