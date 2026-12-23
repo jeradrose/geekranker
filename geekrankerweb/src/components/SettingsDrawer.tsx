@@ -250,8 +250,6 @@ export interface SettingsDrawerProps {
   idealYear: number;
   setIdealYear: React.Dispatch<React.SetStateAction<number>>;
   idealYearDefault: number;
-  gamesPerPage: number;
-  setGamesPerPage: React.Dispatch<React.SetStateAction<number>>;
   singleColumnView: boolean;
   setSingleColumnView: React.Dispatch<React.SetStateAction<boolean>>;
   handleSliderChange: (event: Event, callback: () => void) => void;
@@ -361,8 +359,6 @@ function SettingsDrawer({
   idealYear,
   setIdealYear,
   idealYearDefault,
-  gamesPerPage,
-  setGamesPerPage,
   singleColumnView,
   setSingleColumnView,
   handleSliderChange,
@@ -730,21 +726,6 @@ function SettingsDrawer({
               UI
             </SettingsHeader>
             <SettingsContent>
-              <SettingsRow>
-                <Select
-                  variant='standard'
-                  fullWidth={false}
-                  value={gamesPerPage.toString()}
-                  onChange={event => setGamesPerPage(parseInt(event.target.value))}
-                  size="small"
-                  sx={{ mr: 1, mb: 1 }}
-                  label="Games per page"
-                  MenuProps={{ disableScrollLock: true }}
-                >
-                  {["25", "50", "100", "200", "500", "1000"].map(x => <MenuItem key={`games-per-page-select-${x}`} value={x}>{x}</MenuItem>)}
-                </Select>
-                games per page
-              </SettingsRow>
               {toggle(singleColumnView, setSingleColumnView, "Single column view")}
             </SettingsContent>
           </>

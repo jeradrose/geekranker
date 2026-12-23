@@ -65,13 +65,13 @@ const GlobalStyle = createGlobalStyle`
   }
 `;
 
-const AppShell = styled.div<{ $lockedTableLayout: boolean; $mobileHorizontalTable?: boolean }>`
+const AppShell = styled.div<{ $lockedTableLayout: boolean; $mobileHorizontalTable?: boolean; $hasFooter?: boolean }>`
   display: flex;
   flex-direction: column;
   width: ${props => props.$mobileHorizontalTable ? 'max-content' : '100%'};
   min-width: 100%;
   box-sizing: border-box;
-  padding-bottom: 40px;
+  padding-bottom: ${props => props.$hasFooter ? '40px' : '0px'};
   ${props => props.$lockedTableLayout
     ? `
       height: 100vh;
@@ -1290,7 +1290,7 @@ function App() {
     <>
       <GlobalStyle />
       <ThemeProvider theme={theme}>
-        <AppShell $lockedTableLayout={lockedTableLayout} $mobileHorizontalTable={mobileHorizontalTable}>
+        <AppShell $lockedTableLayout={lockedTableLayout} $mobileHorizontalTable={mobileHorizontalTable} $hasFooter={sortedGames.length > 0}>
           <PageHeaderContainer $compact={hasLoadedGames} $stickyHorizontal={mobileHorizontalTable}>
             <PageHeader>
               <Form $compact={hasLoadedGames}>
@@ -1653,8 +1653,6 @@ function App() {
         idealYear={idealYear}
         setIdealYear={setIdealYear}
         idealYearDefault={idealYearDefault}
-        gamesPerPage={gamesPerPage}
-        setGamesPerPage={setGamesPerPage}
         singleColumnView={singleColumnView}
         setSingleColumnView={setSingleColumnView}
         handleSliderChange={handleSliderChange}

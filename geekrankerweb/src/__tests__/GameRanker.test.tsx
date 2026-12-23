@@ -219,9 +219,10 @@ describe('GameRanker', () => {
     expect(screen.getByText('Year')).toBeInTheDocument();
   });
 
-  it('renders empty, desktop, and condensed pagination footers and calls setPage', () => {
+  it('hides empty footer and renders desktop and condensed pagination footers', () => {
     const { rerender } = render(<GameRanker {...createBaseProps({ games: [] })} />);
-    expect(screen.getByText('No games')).toBeInTheDocument();
+    expect(screen.queryByText('No games')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
 
     const manyGames = Array.from({ length: 30 }, (_, i) =>
       createGame({ gameId: i + 1, name: `Game ${i + 1}` }),
@@ -229,11 +230,15 @@ describe('GameRanker', () => {
     const setPage = vi.fn();
     rerender(<GameRanker {...createBaseProps({ games: manyGames, setPage, gamesPerPage: 25, screenWidth: 1280 })} />);
     expect(screen.getByText('1 - 25 (of 30)')).toBeInTheDocument();
+    expect(screen.getByText('per page')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Go to page 2' }));
     expect(setPage).toHaveBeenCalledWith(2);
 
     rerender(<GameRanker {...createBaseProps({ games: manyGames, setPage, gamesPerPage: 25, screenWidth: 700 })} />);
-    expect(screen.getByText('30 games')).toBeInTheDocument();
+    expect(screen.queryByText('30 games')).not.toBeInTheDocument();
+    expect(screen.getByText('/ page')).toBeInTheDocument();
+    expect(screen.getByLabelText('Games per page')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Go to page 2' })).toBeInTheDocument();
   });
 });

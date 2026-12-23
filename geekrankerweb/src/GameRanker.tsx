@@ -998,42 +998,60 @@ function GameRanker({
           </Paper>
         </ClickAwayListener>
       </Popper>
-      {!isMobileKeyboardOpen && (
-      <FooterRow style={{ fontSize: 13 }}>
-        <div style={{ width: !getShowCondensedFooter(screenWidth) ? 200 : undefined, textAlign: "left" }}>
-          {!games.length ?
-            <>No games</> :
-            !getShowCondensedFooter(screenWidth) ?
-              <>{startGame} - {endGame} (of {games.length})</>
-              :
-              <>{games.length} games</>
-          }
-        </div>
-        {games.length > 0 &&
-          <Pagination
-            count={Math.max(1, Math.ceil(games.length / gamesPerPage))}
-            color="primary"
-            page={page}
-            onChange={(_, value) => setPage(value)}
+      {games.length > 0 && !isMobileKeyboardOpen && (() => {
+        const isCondensedFooter = getShowCondensedFooter(screenWidth);
+        const perPageSelect = (
+          <Select
+            variant='standard'
+            value={gamesPerPage.toString()}
+            onChange={event => setGamesPerPage(parseInt(event.target.value))}
             size="small"
-          />
-        }
-        {!getShowCondensedFooter(screenWidth) &&
-          <div style={{ width: 200, textAlign: "right" }}>
-            <Select
-              variant='standard'
-              value={gamesPerPage.toString()}
-              onChange={event => setGamesPerPage(parseInt(event.target.value))}
-              size="small"
-              sx={{ mr: 1 }}
-            >
-              {["25", "50", "100", "200", "500", "1000"].map(x => <MenuItem key={`games-per-page-select-${x}`} value={x}>{x}</MenuItem>)}
-            </Select>
-            per page
-          </div>
-        }
-      </FooterRow>
-      )}
+            sx={{ mr: isCondensedFooter ? 0.5 : 1 }}
+            inputProps={{ 'aria-label': 'Games per page' }}
+            MenuProps={{ disableScrollLock: true }}
+          >
+            {["25", "50", "100", "200", "500", "1000"].map(x => <MenuItem key={`games-per-page-select-${x}`} value={x}>{x}</MenuItem>)}
+          </Select>
+        );
+        return (
+          <FooterRow style={{ fontSize: 13 }}>
+            {!isCondensedFooter ? (
+              <>
+                <div style={{ width: 200, textAlign: "left" }}>
+                  {startGame} - {endGame} (of {games.length})
+                </div>
+                <Pagination
+                  count={Math.max(1, Math.ceil(games.length / gamesPerPage))}
+                  color="primary"
+                  page={page}
+                  onChange={(_, value) => setPage(value)}
+                  size="small"
+                />
+                <div style={{ width: 200, textAlign: "right" }}>
+                  {perPageSelect}
+                  per page
+                </div>
+              </>
+            ) : (
+              <>
+                <div style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+                  {perPageSelect}
+                  / page
+                </div>
+                <Pagination
+                  count={Math.max(1, Math.ceil(games.length / gamesPerPage))}
+                  color="primary"
+                  page={page}
+                  onChange={(_, value) => setPage(value)}
+                  size="small"
+                  siblingCount={0}
+                  boundaryCount={1}
+                />
+              </>
+            )}
+          </FooterRow>
+        );
+      })()}
     </>
   );
 }
