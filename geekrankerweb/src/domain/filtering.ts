@@ -46,6 +46,39 @@ export const matchesUserStatusFilters = (us: UserStats, options: FilterOptions):
     (options.includePrevOwned && us.isPrevOwned)
   );
 
+const stripDiacritics = (value: string): string =>
+  value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+const normalizeForSearch = (value: string): string =>
+  stripDiacritics(value).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+
+const compactForSearch = (value: string): string =>
+  stripDiacritics(value).replace(/[^\p{L}\p{N}]/gu, "");
+
+export const matchesGameSearch = (gameName: string, query: string): boolean => {
+  const rawQuery = query.trim();
+  if (!rawQuery) return true;
+
+  const normalizedQuery = normalizeForSearch(rawQuery);
+  if (!normalizedQuery) {
+    return gameName.toLowerCase().includes(rawQuery.toLowerCase());
+  }
+
+  const normalizedName = normalizeForSearch(gameName);
+  if (normalizedName.includes(normalizedQuery)) return true;
+
+  const compactQuery = compactForSearch(rawQuery);
+  const compactName = compactForSearch(gameName);
+  if (compactQuery && compactName.includes(compactQuery)) return true;
+
+  const tokens = normalizedQuery.split(" ");
+  if (tokens.length > 1) {
+    return tokens.every(token => normalizedName.includes(token) || compactName.includes(token));
+  }
+
+  return false;
+};
+
 export const getFilteredGames = (games: Game[], options: FilterOptions): Game[] => {
   const {
     tab,
@@ -62,7 +95,7 @@ export const getFilteredGames = (games: Game[], options: FilterOptions): Game[] 
 
   const applyPostFilters = (matched: Game[]): Game[] => {
     const hiddenSet = options.hiddenGameIds?.length ? new Set(options.hiddenGameIds) : null;
-    const normalizedQuery = options.searchQuery?.trim().toLowerCase();
+    const rawSearchQuery = options.searchQuery?.trim();
     const { minWeight, maxWeight, minTime, maxTime, minYear, maxYear } = options;
     const hasWeightRange = minWeight !== undefined || maxWeight !== undefined;
     const hasTimeRange = minTime !== undefined || maxTime !== undefined;
@@ -70,7 +103,7 @@ export const getFilteredGames = (games: Game[], options: FilterOptions): Game[] 
 
     return matched.filter(g => {
       if (hiddenSet && hiddenSet.has(g.gameId)) return false;
-      if (normalizedQuery && !g.name.toLowerCase().includes(normalizedQuery)) return false;
+      if (rawSearchQuery && !matchesGameSearch(g.name, rawSearchQuery)) return false;
 
       if (hasWeightRange) {
         if (g.avgWeight <= 0) return false;

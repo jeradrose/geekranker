@@ -106,6 +106,12 @@ describe('Phase 4 Batch 2 power-user UX features', () => {
       // Rank #3 from full list is preserved (not renumbered to #1)
       expect(screen.getAllByText('#3').length).toBeGreaterThanOrEqual(1);
 
+      // Punctuation-tolerant search matches titles with colons
+      fireEvent.change(searchInput, { target: { value: 'brass b' } });
+      expect(screen.getByText('Brass: Birmingham')).toBeInTheDocument();
+      expect(screen.queryByText('Gloomhaven')).not.toBeInTheDocument();
+      expect(screen.getByText('Showing 1 of 3')).toBeInTheDocument();
+
       // Empty search state offers Clear search button
       fireEvent.change(searchInput, { target: { value: 'zzzzz' } });
       const emptyMessage = screen.getByText(/no games match your current filters/i);

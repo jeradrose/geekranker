@@ -15,7 +15,7 @@ import { Game } from './models';
 import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, DisplayMode, ListMatchMode, SortDirection, getDefaultSortDirection, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState, parsePlayerCounts, serializePlayerCounts, parseIdList, serializeIdList, parseOptionalNumber, formatRangeFilterLabel } from './Utilities';
 import GameRanker from './GameRanker';
 import { getRankings } from './GrApi';
-import { FilterOptions, GameIdFilter, getFilteredGames as filterGames } from './domain/filtering';
+import { FilterOptions, GameIdFilter, getFilteredGames as filterGames, matchesGameSearch } from './domain/filtering';
 import { ScoringOptions, getGrIndexBreakdown, getRatedGameStats, updateAllCalculatedScores as applyCalculatedScores, updateAllRanks as applyRanks } from './domain/scoring';
 import { getSortedGames as sortGames } from './domain/sorting';
 import { downloadCsvFile, getCsvFromGames } from './domain/csv';
@@ -965,9 +965,8 @@ function App() {
 
   const filteredGames = useMemo(
     () => {
-      const normalizedQuery = searchQuery.trim().toLowerCase();
-      if (!normalizedQuery) return unsearchedGames;
-      return unsearchedGames.filter(g => g.name.toLowerCase().includes(normalizedQuery));
+      if (!searchQuery.trim()) return unsearchedGames;
+      return unsearchedGames.filter(g => matchesGameSearch(g.name, searchQuery));
     },
     [unsearchedGames, searchQuery]
   );

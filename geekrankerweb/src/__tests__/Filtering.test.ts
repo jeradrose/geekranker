@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../models';
-import { FilterOptions, getFilteredGames } from '../domain/filtering';
+import { FilterOptions, getFilteredGames, matchesGameSearch } from '../domain/filtering';
 import { formatRangeFilterLabel, parseOptionalNumber, sanitizeDecimalInput, sanitizeIntegerInput } from '../Utilities';
 
 const createGame = (overrides: Partial<Game> = {}): Game => {
@@ -182,5 +182,19 @@ describe('FEAT-09: getFilteredGames range filtering', () => {
         minYear: 2022,
       })).map(g => g.gameId)
     ).toEqual([11]);
+  });
+});
+
+describe('UX-04: matchesGameSearch tolerant matching', () => {
+  it('matches across punctuation, accents, apostrophes, token gaps, and non-Latin titles', () => {
+    expect(matchesGameSearch('Brass: Birmingham', 'brass b')).toBe(true);
+    expect(matchesGameSearch('Orléans', 'orleans')).toBe(true);
+    expect(matchesGameSearch("Tzolk'in: The Mayan Calendar", 'tzolkin')).toBe(true);
+    expect(matchesGameSearch('Clank! Legacy: Acquisitions Incorporated', 'clank legacy')).toBe(true);
+    expect(matchesGameSearch('Ticket to Ride: Europe', 'ticket europe')).toBe(true);
+    expect(matchesGameSearch('스플렌더: 포켓몬', '스플렌더 포켓몬')).toBe(true);
+    expect(matchesGameSearch('Brass: Birmingham', ':')).toBe(true);
+    expect(matchesGameSearch('Brass: Birmingham', 'zzzzz')).toBe(false);
+    expect(matchesGameSearch('Brass: Birmingham', '   ')).toBe(true);
   });
 });
