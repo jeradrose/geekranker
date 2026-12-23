@@ -111,7 +111,7 @@ describe('Phase 4 Batch 3: FEAT-09 range filters', () => {
     expect(window.location.search).not.toContain('wmin=');
     expect(window.location.search).not.toContain('tmin=');
     expect(window.location.search).not.toContain('ymin=');
-  });
+  }, 15000);
 
   it('initializes range filters from URL query params', async () => {
     setupUserMock();

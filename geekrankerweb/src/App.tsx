@@ -48,7 +48,7 @@ const GlobalStyle = createGlobalStyle`
   html {
     width: 100%;
     overflow-x: clip;
-    overflow-y: scroll;
+    overflow-y: auto;
   }
 
   body {
@@ -59,16 +59,46 @@ const GlobalStyle = createGlobalStyle`
     margin: 0;
     padding: 0;
     background-color: #eee;
-    margin-bottom: 40px;
   }
 `;
 
-const PageHeaderContainer = styled.div`
+const AppShell = styled.div<{ $lockedTableLayout: boolean }>`
   display: flex;
   flex-direction: column;
+  width: 100%;
+  box-sizing: border-box;
+  padding-bottom: 40px;
+  ${props => props.$lockedTableLayout
+    ? `
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+
+      @media (max-height: 480px) {
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
+      }
+    `
+    : `
+      min-height: 100vh;
+    `
+  }
+`;
+
+const PageHeaderContainer = styled.div<{ $compact?: boolean }>`
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
   box-sizing: border-box;
   width: 100%;
   padding: 15px 15px 0 15px;
+
+  ${props => props.$compact && `
+    @media (max-width: 599px) {
+      padding: 8px 12px 0 12px;
+    }
+  `}
 `;
 
 const PageHeader = styled.div`
@@ -82,7 +112,7 @@ const PageHeader = styled.div`
   width: 100%;
 `;
 
-const Form = styled.div`
+const Form = styled.div<{ $compact?: boolean }>`
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -92,6 +122,13 @@ const Form = styled.div`
   max-width: 700px;
   min-width: 0;
   width: 100%;
+
+  ${props => props.$compact && `
+    @media (max-width: 599px) {
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+  `}
 `;
 
 const InputContainer = styled.div`
@@ -118,13 +155,19 @@ const BggLink = styled.a`
   z-index: 20;
 `;
 
-const Buttons = styled.div`
+const Buttons = styled.div<{ $compact?: boolean }>`
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 12px;
   padding: 10px 0;
+
+  ${props => props.$compact && `
+    @media (max-width: 599px) {
+      padding: 4px 0;
+    }
+  `}
 `;
 
 const ButtonsList = styled.div`
@@ -138,22 +181,38 @@ const ButtonsList = styled.div`
   }
 `;
 
-const Logo = styled.img`
+const Logo = styled.img<{ $compact?: boolean }>`
   max-width: 100%;
   width: 400px;
   object-fit: contain;
   padding: 5px 0;
   cursor: pointer;
+
+  ${props => props.$compact && `
+    @media (max-width: 599px) {
+      max-height: 40px;
+      width: auto;
+      padding: 2px 0;
+    }
+  `}
 `;
 
-const TableToolbar = styled.div`
+const TableToolbar = styled.div<{ $compact?: boolean }>`
   box-sizing: border-box;
+  flex-shrink: 0;
   width: 100%;
   padding: 0 15px 8px 15px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+
+  ${props => props.$compact && `
+    @media (max-width: 599px) {
+      padding: 0 12px 6px 12px;
+      gap: 6px;
+    }
+  `}
 `;
 
 const SAVED_USERNAMES_KEY = "savedUsernames";
@@ -1154,14 +1213,17 @@ function App() {
   }
 
   renderCount.current++;
+  const hasLoadedGames = allGames.length > 0;
+  const lockedTableLayout = displayMode === "horizontal" && hasLoadedGames;
 
   return (
     <>
       <GlobalStyle />
       <ThemeProvider theme={theme}>
-        <PageHeaderContainer>
-          <PageHeader>
-            <Form>
+        <AppShell $lockedTableLayout={lockedTableLayout}>
+          <PageHeaderContainer $compact={hasLoadedGames}>
+            <PageHeader>
+              <Form $compact={hasLoadedGames}>
               {getIsMobileView(screenWidth) ?
                 <FormControl variant="standard">
                   <Select value={tab} onChange={e => setTab(e.target.value as SelectedTab)}>
@@ -1203,7 +1265,7 @@ function App() {
                 geekListTitle,
                 true,
               )}
-              <Buttons>
+              <Buttons $compact={hasLoadedGames}>
                 <ButtonsList>
                   <Button
                     size='small'
@@ -1237,11 +1299,11 @@ function App() {
                 </ButtonsList>
               </Buttons>
             </Form>
-            <Logo src={logo} alt="logo" onClick={() => resetInputs()} />
+            <Logo $compact={hasLoadedGames} src={logo} alt="logo" onClick={() => resetInputs()} />
           </PageHeader>
         </PageHeaderContainer>
-        {allGames.length > 0 && (
-          <TableToolbar>
+        {hasLoadedGames && (
+          <TableToolbar $compact={hasLoadedGames}>
             <TextField
               id="input-quick-search"
               name="quick-search"
@@ -1387,7 +1449,7 @@ function App() {
         <LoadingOverlay apiState={apiState} screenWidth={screenWidth} onCancel={cancelLoading} />
         {sortedGames.length === 0 && !apiState.currentlyLoading && !apiState.isTooManyRetries && !apiState.errorMessage && (
           allGames.length > 0 ? (
-            <EmptyState style={{ width: '100%' }}>
+            <EmptyState style={{ width: '100%', flex: 1, overflowY: 'auto' }}>
               <div style={{
                 margin: 15,
                 padding: 15,
@@ -1457,6 +1519,7 @@ function App() {
             />
           )
         )}
+        </AppShell>
       </ThemeProvider>
       <Snackbar
         message={snackbarMessage}

@@ -14,24 +14,26 @@ import { getGamePlaysByUser, getGameStatusBadges, getGameTotalPlays } from './do
 import grMeeple from './images/gr-meeple.png'
 import grMeepleInactive from './images/gr-meeple-inactive.png'
 
-const StickyHeaderViewport = styled.div`
-  position: sticky;
-  top: 0;
-  z-index: 20;
+const TableScrollViewport = styled.div<{ $hasRows: boolean }>`
   width: 100%;
-  overflow-x: auto;
-  background-color: #348CE9;
-  scrollbar-width: none;
+  ${props => props.$hasRows
+    ? `
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
 
-  &::-webkit-scrollbar {
-    display: none;
+      @media (max-height: 480px) {
+        min-height: 260px;
+      }
+    `
+    : `
+      flex: 0 0 auto;
+      overflow-x: auto;
+      overflow-y: hidden;
+    `
   }
-`;
-
-const TableBodyViewport = styled.div`
-  width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
 `;
 
 const TableRowsInner = styled.div`
@@ -49,6 +51,11 @@ const RowBase = styled.div`
 `;
 
 const HeaderRow = styled(RowBase)`
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  width: 100%;
   background-color: #348CE9;
   font-weight: bold;
   color: #fff;
@@ -126,6 +133,7 @@ const ImageAndNameHeader = styled.a`
   justify-content: left;
   align-items: center;
   flex-grow: 1;
+  flex-shrink: 0;
   width: 260px;
   min-width: 260px;
   text-decoration: none;
@@ -157,6 +165,7 @@ const GameNameCellHorizontal = styled.div`
   display: inline-flex;
   align-items: center;
   flex-grow: 1;
+  flex-shrink: 0;
   width: 260px;
   min-width: 260px;
   padding-right: 5px;
@@ -410,15 +419,7 @@ function GameRanker({
   hasLoadedGames = false,
 }: GameRankerProps) {
   const renderCount = useRef<number>(0);
-  const headerScrollRef = useRef<HTMLDivElement | null>(null);
-  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
   const [grPopover, setGrPopover] = useState<{ anchorEl: HTMLElement; game: Game } | null>(null);
-
-  const syncScrollLeft = (source: HTMLDivElement, target: HTMLDivElement | null) => {
-    if (target && target.scrollLeft !== source.scrollLeft) {
-      target.scrollLeft = source.scrollLeft;
-    }
-  };
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -763,12 +764,15 @@ function GameRanker({
   return (
     <>
       {displayMode === "horizontal" ? (
-        <>
-          {(games.length > 0 || hasLoadedGames) && (
-            <StickyHeaderViewport
-              ref={headerScrollRef}
-              onScroll={(e) => syncScrollLeft(e.currentTarget, bodyScrollRef.current)}
-            >
+        (games.length > 0 || hasLoadedGames) && (
+          <TableScrollViewport
+            data-testid="table-scroll-viewport"
+            $hasRows={pageGames.length > 0}
+            onScroll={() => {
+              if (grPopover) closeGrPopper();
+            }}
+          >
+            <TableRowsInner>
               <HeaderRow>
                 <ImageAndNameHeader onClick={() => setSort("game")}>
                   Game{sortArrow("game")}
@@ -787,19 +791,10 @@ function GameRanker({
                 {showTime && barHeader("time")}
                 {showYear && barHeader("year")}
               </HeaderRow>
-            </StickyHeaderViewport>
-          )}
-          {pageGames.length > 0 && (
-            <TableBodyViewport
-              ref={bodyScrollRef}
-              onScroll={(e) => syncScrollLeft(e.currentTarget, headerScrollRef.current)}
-            >
-              <TableRowsInner>
-                {pageGames.map(renderHorizontalRow)}
-              </TableRowsInner>
-            </TableBodyViewport>
-          )}
-        </>
+              {pageGames.map(renderHorizontalRow)}
+            </TableRowsInner>
+          </TableScrollViewport>
+        )
       ) : (
         pageGames.map(g =>
           <GameVertically key={`game-vertical-${g.gameId}`}>
