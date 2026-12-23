@@ -47,10 +47,10 @@ const theme = createTheme({
 const GlobalStyle = createGlobalStyle`
   html {
     width: 100%;
-    overflow-y: auto;
 
     @media (min-width: 600px) {
       overflow-x: clip;
+      overflow-y: auto;
     }
   }
 
@@ -1297,7 +1297,7 @@ function App() {
               <Form $compact={hasLoadedGames}>
               {getIsMobileView(screenWidth) ?
                 <FormControl variant="standard">
-                  <Select value={tab} onChange={e => setTab(e.target.value as SelectedTab)}>
+                  <Select value={tab} onChange={e => setTab(e.target.value as SelectedTab)} MenuProps={{ disableScrollLock: true }}>
                     <MenuItem value="user">By Username</MenuItem>
                     <MenuItem value="thread">By Thread</MenuItem>
                     <MenuItem value="geeklist">By GeekList</MenuItem>

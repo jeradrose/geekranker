@@ -402,7 +402,13 @@ function SettingsDrawer({
   );
 
   return (
-    <Drawer anchor='right' open={open} onClose={onClose}>
+    <Drawer
+      anchor='right'
+      open={open}
+      onClose={onClose}
+      ModalProps={{ disableScrollLock: true }}
+      PaperProps={{ sx: { overscrollBehavior: 'contain' } }}
+    >
       <Settings>
         <SettingsTopBar>
           <span>Settings</span>

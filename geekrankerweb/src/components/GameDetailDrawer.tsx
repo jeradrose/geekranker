@@ -216,7 +216,13 @@ function GameDetailDrawer({
     : [];
 
   return (
-    <Drawer anchor="right" open={Boolean(game)} onClose={onClose}>
+    <Drawer
+      anchor="right"
+      open={Boolean(game)}
+      onClose={onClose}
+      ModalProps={{ disableScrollLock: true }}
+      PaperProps={{ sx: { overscrollBehavior: 'contain' } }}
+    >
       {game && (
         <DrawerContainer role="dialog" aria-label={`Details for ${game.name}`}>
           <DrawerHeader>
