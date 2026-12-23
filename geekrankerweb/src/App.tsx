@@ -16,6 +16,7 @@ import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQu
 import GameRanker from './GameRanker';
 import { getRankings } from './GrApi';
 import { FilterOptions, GameIdFilter, getFilteredGames as filterGames, matchesGameSearch } from './domain/filtering';
+import { PasteField, getTabDisplayLabel, resolvePasteAction } from './domain/paste';
 import { ScoringOptions, getGrIndexBreakdown, getRatedGameStats, updateAllCalculatedScores as applyCalculatedScores, updateAllRanks as applyRanks } from './domain/scoring';
 import { getSortedGames as sortGames } from './domain/sorting';
 import { downloadCsvFile, getCsvFromGames } from './domain/csv';
@@ -1163,30 +1164,61 @@ function App() {
   }
 
   const filterPaste = (e: React.ClipboardEvent, ref: React.RefObject<HTMLInputElement>) => {
-    const text = e.clipboardData.getData('Text');
+    const targetField: PasteField | undefined =
+      ref === usernamesRef ? 'user'
+        : ref === gameIdsRef ? 'game'
+          : ref === threadIdRef ? 'thread'
+            : ref === geekListIdRef ? 'geeklist'
+              : undefined;
 
-    const threadRegexp = /https:\/\/(?:www\.)?boardgamegeek\.com\/thread\/([0-9]+)(?:\/|$|\?|#)/;
-    const geeklistRegexp = /https:\/\/(?:www\.)?boardgamegeek\.com\/geeklist\/([0-9]+)(?:\/|$|\?|#)/;
-    const gameIdRegexp = /[0-9]+/g;
-
-    const threadMatch = text.match(threadRegexp);
-    if (ref === threadIdRef && threadMatch) {
-      setThreadIdInput(threadMatch[1]);
-      e.preventDefault();
+    if (!targetField) {
+      return;
     }
 
-    const geeklistMatch = text.match(geeklistRegexp);
-    if (ref === geekListIdRef && geeklistMatch) {
-      setGeekListIdInput(geeklistMatch[1]);
-      e.preventDefault();
+    const text = e.clipboardData.getData('text/plain') || e.clipboardData.getData('Text');
+    const result = resolvePasteAction({
+      text,
+      activeTab: tab,
+      targetField,
+      currentValues: {
+        user: usernamesInput,
+        game: gameIdsInput,
+        thread: threadIdInput,
+        geeklist: geekListIdInput,
+      },
+      selectionStart: ref.current?.selectionStart ?? null,
+      selectionEnd: ref.current?.selectionEnd ?? null,
+    });
+
+    if (!result.handled) {
+      return;
     }
 
-    const gameIdMatches = text.match(gameIdRegexp);
-    if (ref === gameIdsRef && gameIdMatches && gameIdMatches.length > 0) {
-      setGameIdsInput(gameIdMatches.join(' '));
-      e.preventDefault();
+    e.preventDefault();
+
+    const setters: Record<PasteField, React.Dispatch<React.SetStateAction<string>>> = {
+      user: setUsernamesInput,
+      game: setGameIdsInput,
+      thread: setThreadIdInput,
+      geeklist: setGeekListIdInput,
+    };
+
+    setters[result.targetField](result.nextValue);
+
+    if (result.switchedTab) {
+      setTab(result.switchedTab);
+      showSnackbar(`Switched to ${getTabDisplayLabel(result.switchedTab)} for pasted link`);
+    } else if (result.redirectedOnAdvanced) {
+      showSnackbar(`Pasted link into ${getTabDisplayLabel(result.targetField).replace(/^By /, '')} field`);
+    } else if (result.cursorPosition !== undefined && ref.current) {
+      const nextPos = result.cursorPosition;
+      requestAnimationFrame(() => {
+        if (ref.current === document.activeElement) {
+          ref.current?.setSelectionRange(nextPos, nextPos);
+        }
+      });
     }
-  }
+  };
 
   const input = (
     inputTab: SelectedTab,
