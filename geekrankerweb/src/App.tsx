@@ -256,19 +256,23 @@ function App() {
   const [includeBase, setIncludeBase] = useState<boolean>(getBoolQueryParam(QueryParams.IncludeBase));
   const [includeExpansion, setIncludeExpansion] = useState<boolean>(getBoolQueryParam(QueryParams.IncludeExpansion));
   const [gameIdFilter, setGameIdFilter] = useState<GameIdFilter>(getTypedStringQueryParam<GameIdFilter>(QueryParams.GameIdFilter));
-  const [minWeightInput, setMinWeightInput] = useState<string>(() => getQueryParam(QueryParams.MinWeight) || "");
-  const [maxWeightInput, setMaxWeightInput] = useState<string>(() => getQueryParam(QueryParams.MaxWeight) || "");
-  const [minTimeInput, setMinTimeInput] = useState<string>(() => getQueryParam(QueryParams.MinTime) || "");
-  const [maxTimeInput, setMaxTimeInput] = useState<string>(() => getQueryParam(QueryParams.MaxTime) || "");
-  const [minYearInput, setMinYearInput] = useState<string>(() => getQueryParam(QueryParams.MinYear) || "");
-  const [maxYearInput, setMaxYearInput] = useState<string>(() => getQueryParam(QueryParams.MaxYear) || "");
+  const getInitialRangeInput = (queryParam: QueryParams): string => {
+    const parsed = parseOptionalNumber(getQueryParam(queryParam), { min: 0 });
+    return parsed === undefined ? "" : String(parsed);
+  };
+  const [minWeightInput, setMinWeightInput] = useState<string>(() => getInitialRangeInput(QueryParams.MinWeight));
+  const [maxWeightInput, setMaxWeightInput] = useState<string>(() => getInitialRangeInput(QueryParams.MaxWeight));
+  const [minTimeInput, setMinTimeInput] = useState<string>(() => getInitialRangeInput(QueryParams.MinTime));
+  const [maxTimeInput, setMaxTimeInput] = useState<string>(() => getInitialRangeInput(QueryParams.MaxTime));
+  const [minYearInput, setMinYearInput] = useState<string>(() => getInitialRangeInput(QueryParams.MinYear));
+  const [maxYearInput, setMaxYearInput] = useState<string>(() => getInitialRangeInput(QueryParams.MaxYear));
 
   const minWeight = parseOptionalNumber(minWeightInput, { min: 0 });
   const maxWeight = parseOptionalNumber(maxWeightInput, { min: 0 });
   const minTime = parseOptionalNumber(minTimeInput, { min: 0 });
   const maxTime = parseOptionalNumber(maxTimeInput, { min: 0 });
-  const minYear = parseOptionalNumber(minYearInput);
-  const maxYear = parseOptionalNumber(maxYearInput);
+  const minYear = parseOptionalNumber(minYearInput, { min: 0 });
+  const maxYear = parseOptionalNumber(maxYearInput, { min: 0 });
 
   const weightRangeLabel = formatRangeFilterLabel("Weight", minWeight, maxWeight);
   const timeRangeLabel = formatRangeFilterLabel("Time", minTime, maxTime, "m");

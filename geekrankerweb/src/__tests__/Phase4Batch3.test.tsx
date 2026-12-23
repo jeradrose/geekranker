@@ -195,4 +195,36 @@ describe('Phase 4 Batch 3: FEAT-09 range filters', () => {
     expect(within(drawer).getByLabelText('Max playtime')).toBeInTheDocument();
     expect(within(drawer).getByLabelText('Min year')).toBeInTheDocument();
   });
+
+  it('strips invalid characters in range inputs and ignores invalid URL range params', async () => {
+    setupUserMock();
+    setUrlSearch('u=alice&wmin=abc&tmin=xyz&ymin=-5');
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Light Old Game')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /open settings/i }));
+    const drawer = screen.getByRole('presentation');
+
+    const minWeight = within(drawer).getByLabelText('Min weight') as HTMLInputElement;
+    const maxWeight = within(drawer).getByLabelText('Max weight') as HTMLInputElement;
+    const maxPlaytime = within(drawer).getByLabelText('Max playtime') as HTMLInputElement;
+    const minYear = within(drawer).getByLabelText('Min year') as HTMLInputElement;
+
+    expect(minWeight.value).toBe('');
+    expect(maxPlaytime.value).toBe('');
+    expect(minYear.value).toBe('');
+
+    fireEvent.change(minWeight, { target: { value: '2.5abc' } });
+    fireEvent.change(maxWeight, { target: { value: '-3.5.9!' } });
+    fireEvent.change(maxPlaytime, { target: { value: '60.5min' } });
+    fireEvent.change(minYear, { target: { value: '2020xyz' } });
+
+    expect(minWeight.value).toBe('2.5');
+    expect(maxWeight.value).toBe('3.59');
+    expect(maxPlaytime.value).toBe('605');
+    expect(minYear.value).toBe('2020');
+  });
 });

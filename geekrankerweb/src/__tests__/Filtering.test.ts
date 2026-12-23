@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../models';
 import { FilterOptions, getFilteredGames } from '../domain/filtering';
-import { formatRangeFilterLabel, parseOptionalNumber } from '../Utilities';
+import { formatRangeFilterLabel, parseOptionalNumber, sanitizeDecimalInput, sanitizeIntegerInput } from '../Utilities';
 
 const createGame = (overrides: Partial<Game> = {}): Game => {
   const gameId = overrides.gameId ?? 1;
@@ -77,6 +77,19 @@ describe('FEAT-09: range filter helpers', () => {
     expect(formatRangeFilterLabel('Time', undefined, 60, 'm')).toBe('Time ≤60m');
     expect(formatRangeFilterLabel('Year', 2018, 2024)).toBe('Year 2018–2024');
     expect(formatRangeFilterLabel('Year', undefined, undefined)).toBeNull();
+  });
+
+  it('sanitizes decimal and integer range filter inputs', () => {
+    expect(sanitizeDecimalInput('2.5')).toBe('2.5');
+    expect(sanitizeDecimalInput('2.')).toBe('2.');
+    expect(sanitizeDecimalInput('2.5abc')).toBe('2.5');
+    expect(sanitizeDecimalInput('-2.5.3')).toBe('2.53');
+    expect(sanitizeDecimalInput('abc$%^')).toBe('');
+
+    expect(sanitizeIntegerInput('2020')).toBe('2020');
+    expect(sanitizeIntegerInput('60.5min')).toBe('605');
+    expect(sanitizeIntegerInput('-120 30')).toBe('12030');
+    expect(sanitizeIntegerInput('xyz')).toBe('');
   });
 });
 

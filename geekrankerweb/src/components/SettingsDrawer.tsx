@@ -24,6 +24,8 @@ import {
   SortOptions,
   getIsMobileView,
   getSortLabel,
+  sanitizeDecimalInput,
+  sanitizeIntegerInput,
   sortOptions,
 } from "../Utilities";
 import { GameIdFilter } from "../domain/filtering";
@@ -579,7 +581,7 @@ function SettingsDrawer({
                   variant="outlined"
                   placeholder="Min"
                   value={minWeightInput}
-                  onChange={event => setMinWeightInput!(event.target.value)}
+                  onChange={event => setMinWeightInput!(sanitizeDecimalInput(event.target.value))}
                   sx={{ flex: 1, minWidth: 0, backgroundColor: '#fff' }}
                   inputProps={{
                     'aria-label': 'Min weight',
@@ -593,7 +595,7 @@ function SettingsDrawer({
                   variant="outlined"
                   placeholder="Max"
                   value={maxWeightInput}
-                  onChange={event => setMaxWeightInput!(event.target.value)}
+                  onChange={event => setMaxWeightInput!(sanitizeDecimalInput(event.target.value))}
                   sx={{ flex: 1, minWidth: 0, backgroundColor: '#fff' }}
                   inputProps={{
                     'aria-label': 'Max weight',
@@ -609,7 +611,7 @@ function SettingsDrawer({
                   variant="outlined"
                   placeholder="Min"
                   value={minTimeInput}
-                  onChange={event => setMinTimeInput!(event.target.value)}
+                  onChange={event => setMinTimeInput!(sanitizeIntegerInput(event.target.value))}
                   sx={{ flex: 1, minWidth: 0, backgroundColor: '#fff' }}
                   inputProps={{
                     'aria-label': 'Min playtime',
@@ -623,7 +625,7 @@ function SettingsDrawer({
                   variant="outlined"
                   placeholder="Max"
                   value={maxTimeInput}
-                  onChange={event => setMaxTimeInput!(event.target.value)}
+                  onChange={event => setMaxTimeInput!(sanitizeIntegerInput(event.target.value))}
                   sx={{ flex: 1, minWidth: 0, backgroundColor: '#fff' }}
                   inputProps={{
                     'aria-label': 'Max playtime',
@@ -639,7 +641,7 @@ function SettingsDrawer({
                   variant="outlined"
                   placeholder="Min"
                   value={minYearInput}
-                  onChange={event => setMinYearInput!(event.target.value)}
+                  onChange={event => setMinYearInput!(sanitizeIntegerInput(event.target.value))}
                   sx={{ flex: 1, minWidth: 0, backgroundColor: '#fff' }}
                   inputProps={{
                     'aria-label': 'Min year',
@@ -653,7 +655,7 @@ function SettingsDrawer({
                   variant="outlined"
                   placeholder="Max"
                   value={maxYearInput}
-                  onChange={event => setMaxYearInput!(event.target.value)}
+                  onChange={event => setMaxYearInput!(sanitizeIntegerInput(event.target.value))}
                   sx={{ flex: 1, minWidth: 0, backgroundColor: '#fff' }}
                   inputProps={{
                     'aria-label': 'Max year',
