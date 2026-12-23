@@ -65,10 +65,11 @@ const GlobalStyle = createGlobalStyle`
   }
 `;
 
-const AppShell = styled.div<{ $lockedTableLayout: boolean }>`
+const AppShell = styled.div<{ $lockedTableLayout: boolean; $mobileHorizontalTable?: boolean }>`
   display: flex;
   flex-direction: column;
-  width: 100%;
+  width: ${props => props.$mobileHorizontalTable ? 'max-content' : '100%'};
+  min-width: 100%;
   box-sizing: border-box;
   padding-bottom: 40px;
   ${props => props.$lockedTableLayout
@@ -89,7 +90,7 @@ const AppShell = styled.div<{ $lockedTableLayout: boolean }>`
   }
 `;
 
-const PageHeaderContainer = styled.div<{ $compact?: boolean }>`
+const PageHeaderContainer = styled.div<{ $compact?: boolean; $stickyHorizontal?: boolean }>`
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -97,6 +98,13 @@ const PageHeaderContainer = styled.div<{ $compact?: boolean }>`
   width: 100%;
   max-width: 100vw;
   padding: 15px 15px 0 15px;
+
+  ${props => props.$stickyHorizontal && `
+    position: sticky;
+    left: 0;
+    width: 100vw;
+    max-width: 100vw;
+  `}
 
   ${props => props.$compact && `
     @media (max-width: 599px) {
@@ -201,7 +209,7 @@ const Logo = styled.img<{ $compact?: boolean }>`
   `}
 `;
 
-const TableToolbar = styled.div<{ $compact?: boolean }>`
+const TableToolbar = styled.div<{ $compact?: boolean; $stickyHorizontal?: boolean }>`
   box-sizing: border-box;
   flex-shrink: 0;
   width: 100%;
@@ -211,6 +219,13 @@ const TableToolbar = styled.div<{ $compact?: boolean }>`
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+
+  ${props => props.$stickyHorizontal && `
+    position: sticky;
+    left: 0;
+    width: 100vw;
+    max-width: 100vw;
+  `}
 
   ${props => props.$compact && `
     @media (max-width: 599px) {
@@ -1219,7 +1234,9 @@ function App() {
 
   renderCount.current++;
   const hasLoadedGames = allGames.length > 0;
-  const lockedTableLayout = !getIsMobileView(screenWidth) && displayMode === "horizontal" && hasLoadedGames;
+  const isMobile = getIsMobileView(screenWidth);
+  const lockedTableLayout = !isMobile && displayMode === "horizontal" && hasLoadedGames;
+  const mobileHorizontalTable = isMobile && displayMode === "horizontal" && hasLoadedGames;
   const emptyFilterContent =
     hasLoadedGames &&
     sortedGames.length === 0 &&
@@ -1274,8 +1291,8 @@ function App() {
     <>
       <GlobalStyle />
       <ThemeProvider theme={theme}>
-        <AppShell $lockedTableLayout={lockedTableLayout}>
-          <PageHeaderContainer $compact={hasLoadedGames}>
+        <AppShell $lockedTableLayout={lockedTableLayout} $mobileHorizontalTable={mobileHorizontalTable}>
+          <PageHeaderContainer $compact={hasLoadedGames} $stickyHorizontal={mobileHorizontalTable}>
             <PageHeader>
               <Form $compact={hasLoadedGames}>
               {getIsMobileView(screenWidth) ?
@@ -1357,7 +1374,7 @@ function App() {
           </PageHeader>
         </PageHeaderContainer>
         {hasLoadedGames && (
-          <TableToolbar $compact={hasLoadedGames}>
+          <TableToolbar $compact={hasLoadedGames} $stickyHorizontal={mobileHorizontalTable}>
             <TextField
               id="input-quick-search"
               name="quick-search"
