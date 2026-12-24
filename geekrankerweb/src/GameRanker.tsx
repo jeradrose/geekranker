@@ -440,7 +440,8 @@ function GameRanker({
 }: GameRankerProps) {
   const renderCount = useRef<number>(0);
   const isMobile = getIsMobileView(screenWidth);
-  const [grPopover, setGrPopover] = useState<{ anchorEl: HTMLElement; game: Game } | null>(null);
+  type BreakdownPopper = { kind: 'gr-index' | 'status' | 'plays'; anchorEl: HTMLElement; game: Game };
+  const [activePopper, setActivePopper] = useState<BreakdownPopper | null>(null);
   const [isMobileKeyboardOpen, setIsMobileKeyboardOpen] = useState(false);
 
   useEffect(() => {
@@ -480,23 +481,23 @@ function GameRanker({
     cancelCloseTimer();
   };
 
-  const closeGrPopper = () => {
+  const closePopper = () => {
     cancelTimers();
-    setGrPopover(null);
+    setActivePopper(null);
   };
 
-  const openGrPopperImmediate = (anchorEl: HTMLElement, game: Game) => {
-    if (!getGrIndexBreakdown) return;
+  const openPopperImmediate = (kind: BreakdownPopper['kind'], anchorEl: HTMLElement, game: Game) => {
+    if (kind === 'gr-index' && !getGrIndexBreakdown) return;
     cancelTimers();
-    setGrPopover({ anchorEl, game });
+    setActivePopper({ kind, anchorEl, game });
   };
 
-  const scheduleHoverOpen = (anchorEl: HTMLElement, game: Game) => {
-    if (!getGrIndexBreakdown) return;
+  const scheduleHoverOpen = (kind: BreakdownPopper['kind'], anchorEl: HTMLElement, game: Game) => {
+    if (kind === 'gr-index' && !getGrIndexBreakdown) return;
     cancelTimers();
     openTimerRef.current = setTimeout(() => {
       openTimerRef.current = null;
-      setGrPopover({ anchorEl, game });
+      setActivePopper({ kind, anchorEl, game });
     }, 120);
   };
 
@@ -505,15 +506,48 @@ function GameRanker({
     cancelCloseTimer();
     closeTimerRef.current = setTimeout(() => {
       closeTimerRef.current = null;
-      setGrPopover(null);
+      setActivePopper(null);
     }, 150);
   };
 
+  const getInteractiveCellProps = (kind: BreakdownPopper['kind'], game: Game, ariaLabel: string) => ({
+    role: 'button' as const,
+    tabIndex: 0,
+    'aria-label': ariaLabel,
+    style: { cursor: 'pointer' },
+    onPointerEnter: (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType === 'mouse') scheduleHoverOpen(kind, e.currentTarget, game);
+    },
+    onPointerLeave: (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType === 'mouse') scheduleHoverClose();
+    },
+    onClick: (e: React.MouseEvent<HTMLElement>) => openPopperImmediate(kind, e.currentTarget, game),
+    onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openPopperImmediate(kind, e.currentTarget, game);
+      } else if (e.key === 'Escape') {
+        closePopper();
+      }
+    },
+  });
+
   useEffect(() => () => cancelTimers(), []);
 
-  const grPopoverFactors = grPopover && getGrIndexBreakdown ? getGrIndexBreakdown(grPopover.game) : [];
+  const grPopoverFactors = activePopper?.kind === 'gr-index' && getGrIndexBreakdown
+    ? getGrIndexBreakdown(activePopper.game)
+    : [];
   const grPopoverAvg = grPopoverFactors.length
     ? grPopoverFactors.reduce((sum, f) => sum + f.score, 0) / grPopoverFactors.length
+    : 0;
+  const statusPopperBadges = activePopper?.kind === 'status'
+    ? getGameStatusBadges(activePopper.game, usernames)
+    : [];
+  const playsPopperBreakdown = activePopper?.kind === 'plays'
+    ? getGamePlaysByUser(activePopper.game, usernames)
+    : [];
+  const playsPopperTotal = activePopper?.kind === 'plays'
+    ? getGameTotalPlays(activePopper.game, usernames)
     : 0;
 
   const innerBar = (value: number, maxValue: number, rank: number, idealValue?: number | false) =>
@@ -667,37 +701,20 @@ function GameRanker({
     const badges = getGameStatusBadges(game, usernames);
     if (!badges.length) return null;
 
-    const tooltipText = badges
-      .map(b => (usernames.length > 1 ? `${b.label}: ${b.users.join(', ')}` : b.label))
-      .join(' · ');
-
     return (
-      <Tooltip title={tooltipText}>
-        <StatusBadgeList>
-          {badges.map(badge => (
-            <StatusPill key={badge.key} $variant={badge.key}>
-              {usernames.length > 1 ? `${badge.shortLabel} (${badge.users.length})` : badge.shortLabel}
-            </StatusPill>
-          ))}
-        </StatusBadgeList>
-      </Tooltip>
+      <StatusBadgeList>
+        {badges.map(badge => (
+          <StatusPill key={badge.key} $variant={badge.key}>
+            {usernames.length > 1 ? `${badge.shortLabel} (${badge.users.length})` : badge.shortLabel}
+          </StatusPill>
+        ))}
+      </StatusBadgeList>
     );
   };
 
   const playsCell = (game: Game) => {
     const totalPlays = getGameTotalPlays(game, usernames);
     if (totalPlays <= 0) return null;
-
-    if (usernames.length > 1) {
-      const breakdown = getGamePlaysByUser(game, usernames)
-        .map(entry => `${entry.username}: ${entry.plays}`)
-        .join(', ');
-      return (
-        <Tooltip title={breakdown}>
-          <span>{totalPlays}</span>
-        </Tooltip>
-      );
-    }
 
     return <span>{totalPlays}</span>;
   };
@@ -761,25 +778,9 @@ function GameRanker({
       {showGeekListSequence && <HorizontalCell>{g.geekListSequence ? g.geekListSequence : ""}</HorizontalCell>}
       {showGrIndex && (
         <HorizontalCell
-          role={getGrIndexBreakdown ? 'button' : undefined}
-          tabIndex={getGrIndexBreakdown ? 0 : undefined}
-          aria-label={getGrIndexBreakdown ? `GR Index breakdown for ${g.name}` : undefined}
-          style={getGrIndexBreakdown ? { cursor: 'pointer' } : undefined}
-          onPointerEnter={getGrIndexBreakdown ? (e) => {
-            if (e.pointerType === 'mouse') scheduleHoverOpen(e.currentTarget, g);
-          } : undefined}
-          onPointerLeave={getGrIndexBreakdown ? (e) => {
-            if (e.pointerType === 'mouse') scheduleHoverClose();
-          } : undefined}
-          onClick={getGrIndexBreakdown ? (e) => openGrPopperImmediate(e.currentTarget, g) : undefined}
-          onKeyDown={getGrIndexBreakdown ? (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              openGrPopperImmediate(e.currentTarget, g);
-            } else if (e.key === 'Escape') {
-              closeGrPopper();
-            }
-          } : undefined}
+          {...(getGrIndexBreakdown
+            ? getInteractiveCellProps('gr-index', g, `GR Index breakdown for ${g.name}`)
+            : {})}
         >
           {bar(g.grIndex ?? 0, 10, g.grIndexRank ?? 0)}
         </HorizontalCell>
@@ -788,8 +789,26 @@ function GameRanker({
         usernames.map(u => <HorizontalCell key={`userRating-${g.gameId}-${u}`}>{userRatingBar(u, g)}</HorizontalCell>) :
         <HorizontalCell>{userRatingBar("", g)}</HorizontalCell>
       )}
-      {showStatus && <HorizontalCell $width={120}>{statusBadgesCell(g)}</HorizontalCell>}
-      {showPlays && <HorizontalCell $width={90}>{playsCell(g)}</HorizontalCell>}
+      {showStatus && (
+        <HorizontalCell
+          $width={120}
+          {...(getGameStatusBadges(g, usernames).length > 0
+            ? getInteractiveCellProps('status', g, `Collection status breakdown for ${g.name}`)
+            : {})}
+        >
+          {statusBadgesCell(g)}
+        </HorizontalCell>
+      )}
+      {showPlays && (
+        <HorizontalCell
+          $width={90}
+          {...(usernames.length > 1 && getGameTotalPlays(g, usernames) > 0
+            ? getInteractiveCellProps('plays', g, `Plays breakdown for ${g.name}`)
+            : {})}
+        >
+          {playsCell(g)}
+        </HorizontalCell>
+      )}
       {showPlayerRating && <HorizontalCell>{bar(g.avgPlayerRating, 10, g.avgPlayerRatingRank)}</HorizontalCell>}
       {showGeekRating && <HorizontalCell>{bar(g.geekRating, 10, g.geekRatingRank)}</HorizontalCell>}
       {showPlayerCount && playerCountArray.map(pc => <HorizontalCell key={`h-pc-${pc}`}>{playerCountBar(pc, g)}</HorizontalCell>)}
@@ -838,7 +857,7 @@ function GameRanker({
             <TableScrollViewport
               data-testid="table-scroll-viewport"
               onScroll={() => {
-                if (grPopover) closeGrPopper();
+                if (activePopper) closePopper();
               }}
             >
               {horizontalTableInner}
@@ -887,25 +906,9 @@ function GameRanker({
             {showGeekListSequence && showGeekListSequence && verticalCell(getSortLabel("geek-list"), g.geekListSequence)}
             {showGrIndex && (
               <div
-                role={getGrIndexBreakdown ? 'button' : undefined}
-                tabIndex={getGrIndexBreakdown ? 0 : undefined}
-                aria-label={getGrIndexBreakdown ? `GR Index breakdown for ${g.name}` : undefined}
-                style={getGrIndexBreakdown ? { cursor: 'pointer' } : undefined}
-                onPointerEnter={getGrIndexBreakdown ? (e) => {
-                  if (e.pointerType === 'mouse') scheduleHoverOpen(e.currentTarget, g);
-                } : undefined}
-                onPointerLeave={getGrIndexBreakdown ? (e) => {
-                  if (e.pointerType === 'mouse') scheduleHoverClose();
-                } : undefined}
-                onClick={getGrIndexBreakdown ? (e) => openGrPopperImmediate(e.currentTarget, g) : undefined}
-                onKeyDown={getGrIndexBreakdown ? (e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    openGrPopperImmediate(e.currentTarget, g);
-                  } else if (e.key === 'Escape') {
-                    closeGrPopper();
-                  }
-                } : undefined}
+                {...(getGrIndexBreakdown
+                  ? getInteractiveCellProps('gr-index', g, `GR Index breakdown for ${g.name}`)
+                  : {})}
               >
                 {verticalCell(getSortLabel("gr-index"), bar(g.grIndex ?? 0, 10, g.grIndexRank ?? 0))}
               </div>
@@ -914,8 +917,24 @@ function GameRanker({
               usernames.map(u => verticalCell(u, userRatingBar(u, g), g.gameId)) :
               verticalCell(getSortLabel("user-rating"), userRatingBar("", g))
             )}
-            {showStatus && verticalCell(getSortLabel("status"), statusBadgesCell(g))}
-            {showPlays && verticalCell(getSortLabel("plays"), playsCell(g))}
+            {showStatus && (
+              <div
+                {...(getGameStatusBadges(g, usernames).length > 0
+                  ? getInteractiveCellProps('status', g, `Collection status breakdown for ${g.name}`)
+                  : {})}
+              >
+                {verticalCell(getSortLabel("status"), statusBadgesCell(g))}
+              </div>
+            )}
+            {showPlays && (
+              <div
+                {...(usernames.length > 1 && getGameTotalPlays(g, usernames) > 0
+                  ? getInteractiveCellProps('plays', g, `Plays breakdown for ${g.name}`)
+                  : {})}
+              >
+                {verticalCell(getSortLabel("plays"), playsCell(g))}
+              </div>
+            )}
             {showPlayerRating && verticalCell(getSortLabel("player-rating"), bar(g.avgPlayerRating, 10, g.avgPlayerRatingRank))}
             {showGeekRating && verticalCell(getSortLabel("geek-rating"), bar(g.geekRating, 10, g.geekRatingRank))}
             {showPlayerCount && playerCountArray.map(pc => verticalCell(`${pc}-Player Rating`, playerCountBar(pc, g), pc))}
@@ -926,17 +945,17 @@ function GameRanker({
         )
       )}
       <Popper
-        open={Boolean(grPopover)}
-        anchorEl={grPopover?.anchorEl ?? null}
+        open={Boolean(activePopper)}
+        anchorEl={activePopper?.anchorEl ?? null}
         placement="bottom-start"
         style={{ zIndex: 1300 }}
       >
         <ClickAwayListener
           onClickAway={(event) => {
-            if (grPopover?.anchorEl && event.target instanceof Node && grPopover.anchorEl.contains(event.target)) {
+            if (activePopper?.anchorEl && event.target instanceof Node && activePopper.anchorEl.contains(event.target)) {
               return;
             }
-            closeGrPopper();
+            closePopper();
           }}
         >
           <Paper
@@ -947,44 +966,90 @@ function GameRanker({
             onPointerLeave={(e) => {
               if (e.pointerType === 'mouse') scheduleHoverClose();
             }}
-            sx={{ p: 1.5, maxWidth: 'calc(100vw - 24px)', minWidth: 240 }}
+            sx={{ p: 1.5, maxWidth: 'calc(100vw - 24px)', minWidth: 220 }}
           >
-            {grPopover && (
+            {activePopper && (
               <div style={{ fontSize: 13 }}>
-                <div style={{ fontWeight: 700, color: '#1f3b5c', marginBottom: 8 }}>
-                  GR Index Breakdown — {grPopoverAvg.toFixed(2)}
-                </div>
-                {grPopoverFactors.length === 0 ? (
-                  <div style={{ color: '#666' }}>No GR Index scoring factors are currently enabled.</div>
-                ) : (
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                    <thead>
-                      <tr style={{ borderBottom: '1px solid #e0e6ed', color: '#666' }}>
-                        <th style={{ textAlign: 'left', padding: '2px 8px 4px 0', fontWeight: 600 }}>Factor</th>
-                        <th style={{ textAlign: 'left', padding: '2px 8px 4px 0', fontWeight: 600 }}>Value</th>
-                        <th style={{ textAlign: 'right', padding: '2px 0 4px 0', fontWeight: 600 }}>Score</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {grPopoverFactors.map(factor => (
-                        <tr key={factor.key} style={{ borderBottom: '1px solid #f4f4f4' }}>
-                          <td style={{ padding: '4px 8px 4px 0', fontWeight: 600 }}>{factor.label}</td>
-                          <td style={{ padding: '4px 8px 4px 0', color: '#555' }}>{factor.rawValue}</td>
-                          <td style={{ padding: '4px 0', textAlign: 'right', color: '#F25D07', fontWeight: 700 }}>
-                            {factor.score.toFixed(2)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                {activePopper.kind === 'gr-index' && (
+                  <>
+                    <div style={{ fontWeight: 700, color: '#1f3b5c', marginBottom: 8 }}>
+                      GR Index Breakdown — {grPopoverAvg.toFixed(2)}
+                    </div>
+                    {grPopoverFactors.length === 0 ? (
+                      <div style={{ color: '#666' }}>No GR Index scoring factors are currently enabled.</div>
+                    ) : (
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                        <thead>
+                          <tr style={{ borderBottom: '1px solid #e0e6ed', color: '#666' }}>
+                            <th style={{ textAlign: 'left', padding: '2px 8px 4px 0', fontWeight: 600 }}>Factor</th>
+                            <th style={{ textAlign: 'left', padding: '2px 8px 4px 0', fontWeight: 600 }}>Value</th>
+                            <th style={{ textAlign: 'right', padding: '2px 0 4px 0', fontWeight: 600 }}>Score</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {grPopoverFactors.map(factor => (
+                            <tr key={factor.key} style={{ borderBottom: '1px solid #f4f4f4' }}>
+                              <td style={{ padding: '4px 8px 4px 0', fontWeight: 600 }}>{factor.label}</td>
+                              <td style={{ padding: '4px 8px 4px 0', color: '#555' }}>{factor.rawValue}</td>
+                              <td style={{ padding: '4px 0', textAlign: 'right', color: '#F25D07', fontWeight: 700 }}>
+                                {factor.score.toFixed(2)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </>
+                )}
+                {activePopper.kind === 'status' && (
+                  <>
+                    <div style={{ fontWeight: 700, color: '#1f3b5c', marginBottom: 8 }}>
+                      Collection Status
+                    </div>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                      <tbody>
+                        {statusPopperBadges.map(badge => (
+                          <tr key={badge.key} style={{ borderBottom: '1px solid #f4f4f4' }}>
+                            <td style={{ padding: '4px 8px 4px 0', whiteSpace: 'nowrap' }}>
+                              <StatusPill $variant={badge.key}>{badge.label}</StatusPill>
+                            </td>
+                            {usernames.length > 1 && (
+                              <td style={{ padding: '4px 0', textAlign: 'right', color: '#333', fontWeight: 600 }}>
+                                {badge.users.join(', ')}
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </>
+                )}
+                {activePopper.kind === 'plays' && (
+                  <>
+                    <div style={{ fontWeight: 700, color: '#1f3b5c', marginBottom: 8 }}>
+                      Plays — {playsPopperTotal} total
+                    </div>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                      <tbody>
+                        {playsPopperBreakdown.map(entry => (
+                          <tr key={entry.username} style={{ borderBottom: '1px solid #f4f4f4' }}>
+                            <td style={{ padding: '4px 12px 4px 0', fontWeight: 600 }}>{entry.username}</td>
+                            <td style={{ padding: '4px 0', textAlign: 'right', color: '#F25D07', fontWeight: 700 }}>
+                              {entry.plays}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </>
                 )}
                 {onSelectGame && (
                   <div style={{ marginTop: 8, textAlign: 'right' }}>
                     <Button
                       size="small"
                       onClick={() => {
-                        const game = grPopover.game;
-                        closeGrPopper();
+                        const game = activePopper.game;
+                        closePopper();
                         onSelectGame(game);
                       }}
                       sx={{ textTransform: 'none', p: '2px 6px' }}

@@ -7,7 +7,7 @@ import { Button, Drawer, IconButton } from "@mui/material";
 import { Game } from "../models";
 import { getBggGameUrl } from "../Utilities";
 import { ScoringOptions, getGrIndexBreakdown } from "../domain/scoring";
-import { getGameStatusBadges, getGameTotalPlays } from "../domain/status";
+import { getGamePlaysByUser, getGameStatusBadges, getGameTotalPlays } from "../domain/status";
 import { useMobileDrawerHeight } from "./useMobileDrawerHeight";
 
 const DrawerContainer = styled.div`
@@ -213,6 +213,7 @@ function GameDetailDrawer({
     : 0;
   const badges = game ? getGameStatusBadges(game, activeUsernames) : [];
   const totalPlays = game ? getGameTotalPlays(game, activeUsernames) : 0;
+  const playsByUser = game ? getGamePlaysByUser(game, activeUsernames) : [];
   const sortedPolls = game
     ? [...game.playerCountStats].sort((a, b) => a.playerCount - b.playerCount)
     : [];
@@ -271,20 +272,35 @@ function GameDetailDrawer({
                 {totalPlays > 0 && (
                   <>
                     <MetaLabel>Plays</MetaLabel>
-                    <span>{totalPlays}</span>
+                    <span>
+                      {activeUsernames.length > 1 && playsByUser.length > 0
+                        ? `${totalPlays} (${playsByUser.map(e => `${e.username}: ${e.plays}`).join(', ')})`
+                        : totalPlays}
+                    </span>
                   </>
                 )}
               </MetaGrid>
             </OverviewRow>
 
             {badges.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {badges.map(badge => (
-                  <StatusPill key={badge.key} $variant={badge.key}>
-                    {activeUsernames.length > 1 ? `${badge.label} (${badge.users.length})` : badge.label}
-                  </StatusPill>
-                ))}
-              </div>
+              activeUsernames.length > 1 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {badges.map(badge => (
+                    <div key={badge.key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+                      <StatusPill $variant={badge.key}>{badge.label}</StatusPill>
+                      <span style={{ color: '#444', fontWeight: 600 }}>{badge.users.join(', ')}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {badges.map(badge => (
+                    <StatusPill key={badge.key} $variant={badge.key}>
+                      {badge.label}
+                    </StatusPill>
+                  ))}
+                </div>
+              )
             )}
 
             <ActionsRow>

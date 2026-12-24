@@ -304,4 +304,63 @@ describe('Conditional Status Matching (ANY / ALL)', () => {
     expect(screen.queryByText('Owned Only Game')).not.toBeInTheDocument();
     expect(screen.queryByText('Want Only Game')).not.toBeInTheDocument();
   });
+
+  it('opens Status and Plays breakdown poppers and shows user names in Game Detail drawer', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/collection?username=alice')) {
+        return createFetchResponse(
+          buildCollectionXml([
+            { objectId: 1, own: true, wantToPlay: false, rating: 8, numPlays: 5 },
+          ]),
+        );
+      }
+      if (url.includes('/collection?username=bob')) {
+        return createFetchResponse(
+          buildCollectionXml([
+            { objectId: 1, own: false, wantToPlay: true, numPlays: 3 },
+          ]),
+        );
+      }
+      if (url.includes('/thing?id=')) {
+        return createFetchResponse(
+          buildThingXml([{ id: 1, name: 'Group Ready Game', average: 8.5 }]),
+        );
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    setUrlSearch('u=alice+bob&own=1&wtp=1&sst=1&spl=1');
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Group Ready Game')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collection status breakdown for Group Ready Game' }));
+    await waitFor(() => {
+      expect(screen.getByText('Collection Status')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Owned')).toBeInTheDocument();
+    expect(screen.getByText('Want to Play')).toBeInTheDocument();
+    expect(screen.getByText('alice')).toBeInTheDocument();
+    expect(screen.getByText('bob')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Plays breakdown for Group Ready Game' }));
+    await waitFor(() => {
+      expect(screen.getByText('Plays — 8 total')).toBeInTheDocument();
+    });
+    expect(screen.getByText('5')).toBeInTheDocument();
+    expect(screen.getByText('3')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Group Ready Game' }));
+    await waitFor(() => {
+      expect(screen.getByText('8 (alice: 5, bob: 3)')).toBeInTheDocument();
+    });
+    const drawer = screen.getByRole('presentation');
+    expect(within(drawer).getByText('Owned')).toBeInTheDocument();
+    expect(within(drawer).getByText('Want to Play')).toBeInTheDocument();
+    expect(within(drawer).getByText('alice')).toBeInTheDocument();
+    expect(within(drawer).getByText('bob')).toBeInTheDocument();
+  });
 });
