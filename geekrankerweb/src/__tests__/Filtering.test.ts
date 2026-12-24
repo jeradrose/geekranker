@@ -198,3 +198,98 @@ describe('UX-04: matchesGameSearch tolerant matching', () => {
     expect(matchesGameSearch('Brass: Birmingham', '   ')).toBe(true);
   });
 });
+
+describe('Status Matching (ANY / ALL)', () => {
+  const mkUserStat = (username: string, gameId: number, overrides: Partial<Game['userStats'][number]> = {}) => ({
+    username,
+    gameId,
+    rating: undefined,
+    rank: undefined,
+    isOwned: false,
+    isWishlisted: false,
+    isWantToPlay: false,
+    cacheDate: new Date(),
+    accessDate: new Date(),
+    ...overrides,
+  });
+
+  it('supports single-user AND for Owned + Want to Play and Owned + Rated', () => {
+    const games = [
+      createGame({ gameId: 1, userStats: [mkUserStat('alice', 1, { isOwned: true, isWantToPlay: false, rating: 8 })] }),
+      createGame({ gameId: 2, userStats: [mkUserStat('alice', 2, { isOwned: true, isWantToPlay: true })] }),
+      createGame({ gameId: 3, userStats: [mkUserStat('alice', 3, { isOwned: false, isWantToPlay: true, rating: 9 })] }),
+    ];
+
+    expect(
+      getFilteredGames(games, baseFilterOptions({
+        includeOwned: true,
+        includeWantToPlay: true,
+        statusMatchMode: 'all',
+      })).map(g => g.gameId),
+    ).toEqual([2]);
+
+    expect(
+      getFilteredGames(games, baseFilterOptions({
+        includeOwned: true,
+        includeRated: true,
+        statusMatchMode: 'all',
+      })).map(g => g.gameId),
+    ).toEqual([1]);
+  });
+
+  it('uses group-level AND across multiple users in listMatchMode "any" and per-user AND in listMatchMode "all"', () => {
+    const games = [
+      // Alice owns AND Bob wants to play -> matches group AND, fails per-user AND
+      createGame({
+        gameId: 1,
+        userStats: [
+          mkUserStat('alice', 1, { isOwned: true }),
+          mkUserStat('bob', 1, { isWantToPlay: true }),
+        ],
+      }),
+      // Both own only -> excluded by AND
+      createGame({
+        gameId: 2,
+        userStats: [
+          mkUserStat('alice', 2, { isOwned: true }),
+          mkUserStat('bob', 2, { isOwned: true }),
+        ],
+      }),
+      // Bob wants to play only -> excluded by AND
+      createGame({
+        gameId: 3,
+        userStats: [
+          mkUserStat('bob', 3, { isWantToPlay: true }),
+        ],
+      }),
+      // Both own AND want to play -> matches both group AND and per-user AND
+      createGame({
+        gameId: 4,
+        userStats: [
+          mkUserStat('alice', 4, { isOwned: true, isWantToPlay: true }),
+          mkUserStat('bob', 4, { isOwned: true, isWantToPlay: true }),
+        ],
+      }),
+    ];
+
+    expect(
+      getFilteredGames(games, baseFilterOptions({
+        activeUsernames: ['alice', 'bob'],
+        includeOwned: true,
+        includeWantToPlay: true,
+        statusMatchMode: 'all',
+        listMatchMode: 'any',
+      })).map(g => g.gameId),
+    ).toEqual([1, 4]);
+
+    expect(
+      getFilteredGames(games, baseFilterOptions({
+        activeUsernames: ['alice', 'bob'],
+        includeOwned: true,
+        includeWantToPlay: true,
+        statusMatchMode: 'all',
+        listMatchMode: 'all',
+      })).map(g => g.gameId),
+    ).toEqual([4]);
+  });
+});

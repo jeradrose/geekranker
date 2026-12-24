@@ -228,3 +228,80 @@ describe('Phase 4 Batch 3: FEAT-09 range filters', () => {
     expect(minYear.value).toBe('2020');
   });
 });
+
+describe('Conditional Status Matching (ANY / ALL)', () => {
+  const setupGroupMock = () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/collection?username=alice')) {
+        return createFetchResponse(
+          buildCollectionXml([
+            { objectId: 1, own: true, wantToPlay: false, rating: 8 },
+            { objectId: 2, own: true, wantToPlay: false, rating: 7 },
+          ]),
+        );
+      }
+      if (url.includes('/collection?username=bob')) {
+        return createFetchResponse(
+          buildCollectionXml([
+            { objectId: 1, own: false, wantToPlay: true },
+            { objectId: 3, own: false, wantToPlay: true },
+          ]),
+        );
+      }
+      if (url.includes('/thing?id=')) {
+        const allGames = [
+          { id: 1, name: 'Group Ready Game', average: 8.5 },
+          { id: 2, name: 'Owned Only Game', average: 7.5 },
+          { id: 3, name: 'Want Only Game', average: 8.0 },
+        ];
+        const idParam = new URL(url).searchParams.get('id') || '';
+        const requestedIds = idParam.split(',').map((id) => parseInt(id, 10));
+        return createFetchResponse(buildThingXml(allGames.filter((g) => requestedIds.includes(g.id))));
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+  };
+
+  it('hides Status Matching with 1 status, reveals it with 2+, filters group AND, and syncs smatch=all', async () => {
+    setupGroupMock();
+    setUrlSearch('u=alice+bob');
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Group Ready Game')).toBeInTheDocument();
+      expect(screen.getByText('Owned Only Game')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /open settings/i }));
+    const drawer = screen.getByRole('presentation');
+
+    expect(within(drawer).queryByText('Status Matching:')).not.toBeInTheDocument();
+    expect(within(drawer).getByText('User / List Matching:')).toBeInTheDocument();
+
+    fireEvent.click(within(drawer).getByLabelText('Want to Play'));
+    expect(within(drawer).getByText('Status Matching:')).toBeInTheDocument();
+
+    fireEvent.click(within(drawer).getByLabelText('Match ALL statuses (AND)'));
+    fireEvent.keyDown(drawer, { key: 'Escape' });
+
+    await waitFor(() => {
+      expect(screen.getByText('Group Ready Game')).toBeInTheDocument();
+      expect(screen.queryByText('Owned Only Game')).not.toBeInTheDocument();
+      expect(screen.queryByText('Want Only Game')).not.toBeInTheDocument();
+    });
+    expect(new URLSearchParams(window.location.search).get('smatch')).toBe('all');
+  }, 15000);
+
+  it('initializes Status Matching from smatch=all URL query param', async () => {
+    setupGroupMock();
+    setUrlSearch('u=alice+bob&own=1&wtp=1&smatch=all');
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Group Ready Game')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Owned Only Game')).not.toBeInTheDocument();
+    expect(screen.queryByText('Want Only Game')).not.toBeInTheDocument();
+  });
+});

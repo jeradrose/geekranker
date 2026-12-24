@@ -21,6 +21,7 @@ import {
   DisplayMode,
   ListMatchMode,
   SelectedTab,
+  StatusMatchMode,
   SortOptions,
   getIsMobileView,
   getSortLabel,
@@ -225,6 +226,8 @@ export interface SettingsDrawerProps {
   setIncludePrevOwned?: React.Dispatch<React.SetStateAction<boolean>>;
   listMatchMode?: ListMatchMode;
   onListMatchModeChange?: (mode: ListMatchMode) => void;
+  statusMatchMode?: StatusMatchMode;
+  onStatusMatchModeChange?: (mode: StatusMatchMode) => void;
   includeBase: boolean;
   setIncludeBase: React.Dispatch<React.SetStateAction<boolean>>;
   includeExpansion: boolean;
@@ -334,6 +337,8 @@ function SettingsDrawer({
   setIncludePrevOwned,
   listMatchMode = "any",
   onListMatchModeChange,
+  statusMatchMode = "any",
+  onStatusMatchModeChange,
   includeBase,
   setIncludeBase,
   includeExpansion,
@@ -383,6 +388,17 @@ function SettingsDrawer({
 }: SettingsDrawerProps) {
   const isAdvancedSettings = tab === 'advanced' || Boolean(showAllSettings);
   const mobileDrawerHeight = useMobileDrawerHeight(open);
+  const enabledStatusCount = [
+    includeOwned,
+    includeWantToPlay,
+    includeWishlisted,
+    includeRated,
+    includeWantToBuy,
+    includePreordered,
+    includeForTrade,
+    includeWantInTrade,
+    includePrevOwned,
+  ].filter(Boolean).length;
   const hasRangeFilterControls = Boolean(
     setMinWeightInput &&
     setMaxWeightInput &&
@@ -556,9 +572,22 @@ function SettingsDrawer({
               {setIncludeForTrade && toggle(includeForTrade, setIncludeForTrade, "For Trade")}
               {setIncludeWantInTrade && toggle(includeWantInTrade, setIncludeWantInTrade, "Want in Trade")}
               {setIncludePrevOwned && toggle(includePrevOwned, setIncludePrevOwned, "Prev. Owned")}
+              {enabledStatusCount >= 2 && onStatusMatchModeChange && (
+                <>
+                  <FilterLabel>Status Matching:</FilterLabel>
+                  <RadioGroup
+                    aria-label="Status matching"
+                    value={statusMatchMode}
+                    onChange={(event) => onStatusMatchModeChange(event.target.value as StatusMatchMode)}
+                  >
+                    <FormControlLabel value="any" control={<Radio />} label="Match ANY status (OR)" />
+                    <FormControlLabel value="all" control={<Radio />} label="Match ALL statuses (AND)" />
+                  </RadioGroup>
+                </>
+              )}
               {(isAdvancedSettings || (tab === 'user' && activeUsernames.length >= 2)) && onListMatchModeChange && (
                 <>
-                  <FilterLabel>List Matching:</FilterLabel>
+                  <FilterLabel>User / List Matching:</FilterLabel>
                   <RadioGroup
                     value={listMatchMode}
                     onChange={(event) => onListMatchModeChange(event.target.value as ListMatchMode)}

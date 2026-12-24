@@ -1,5 +1,5 @@
 import { Game, UserStats } from "../models";
-import { ListMatchMode, SelectedTab } from "../Utilities";
+import { ListMatchMode, SelectedTab, StatusMatchMode } from "../Utilities";
 
 export type GameIdFilter = "all" | "only-selected" | "hide-selected";
 
@@ -14,6 +14,7 @@ export interface FilterOptions {
   includeForTrade?: boolean;
   includePreordered?: boolean;
   includePrevOwned?: boolean;
+  statusMatchMode?: StatusMatchMode;
   includeBase: boolean;
   includeExpansion: boolean;
   gameIdFilter: GameIdFilter;
@@ -33,18 +34,40 @@ export interface FilterOptions {
   maxYear?: number;
 }
 
+export const getActiveStatusPredicates = (options: FilterOptions): Array<(us: UserStats) => boolean> => {
+  const predicates: Array<(us: UserStats) => boolean> = [];
+  if (options.includeOwned) predicates.push(us => Boolean(us.isOwned));
+  if (options.includeWishlisted) predicates.push(us => Boolean(us.isWishlisted));
+  if (options.includeRated) predicates.push(us => Boolean(us.rating));
+  if (options.includeWantToPlay) predicates.push(us => Boolean(us.isWantToPlay));
+  if (options.includeWantToBuy) predicates.push(us => Boolean(us.isWantToBuy));
+  if (options.includeWantInTrade) predicates.push(us => Boolean(us.isWantInTrade));
+  if (options.includeForTrade) predicates.push(us => Boolean(us.isForTrade));
+  if (options.includePreordered) predicates.push(us => Boolean(us.isPreordered));
+  if (options.includePrevOwned) predicates.push(us => Boolean(us.isPrevOwned));
+  return predicates;
+};
+
 export const matchesUserStatusFilters = (us: UserStats, options: FilterOptions): boolean =>
-  Boolean(
-    (options.includeOwned && us.isOwned) ||
-    (options.includeWishlisted && us.isWishlisted) ||
-    (options.includeRated && us.rating) ||
-    (options.includeWantToPlay && us.isWantToPlay) ||
-    (options.includeWantToBuy && us.isWantToBuy) ||
-    (options.includeWantInTrade && us.isWantInTrade) ||
-    (options.includeForTrade && us.isForTrade) ||
-    (options.includePreordered && us.isPreordered) ||
-    (options.includePrevOwned && us.isPrevOwned)
-  );
+  getActiveStatusPredicates(options).some(pred => pred(us));
+
+export const matchesGameStatusFilters = (game: Game, options: FilterOptions): boolean => {
+  const predicates = getActiveStatusPredicates(options);
+  if (predicates.length === 0) return false;
+
+  const activeUsernames = options.activeUsernames ?? [];
+  const relevantStats = activeUsernames.length > 0
+    ? game.userStats.filter(us => activeUsernames.includes(us.username))
+    : game.userStats;
+
+  if (relevantStats.length === 0) return false;
+
+  if (options.statusMatchMode === "all") {
+    return predicates.every(pred => relevantStats.some(us => pred(us)));
+  }
+
+  return relevantStats.some(us => predicates.some(pred => pred(us)));
+};
 
 const stripDiacritics = (value: string): string =>
   value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -134,8 +157,14 @@ export const getFilteredGames = (games: Game[], options: FilterOptions): Game[] 
 
       if ((tab === 'user' || tab === 'advanced') && activeUsernames.length > 0) {
         const typeMatches = (includeBase && !g.isExpansion) || (includeExpansion && g.isExpansion);
-        const allUsersMatch = activeUsernames.every(username =>
-          g.userStats.some(us => us.username === username && matchesUserStatusFilters(us, options))
+        const predicates = getActiveStatusPredicates(options);
+        const allUsersMatch = predicates.length > 0 && activeUsernames.every(username =>
+          g.userStats.some(us =>
+            us.username === username &&
+            (options.statusMatchMode === "all"
+              ? predicates.every(pred => pred(us))
+              : predicates.some(pred => pred(us)))
+          )
         );
         checks.push(Boolean(typeMatches && allUsersMatch));
       }
@@ -176,7 +205,7 @@ export const getFilteredGames = (games: Game[], options: FilterOptions): Game[] 
         (
           (tab === 'advanced' || tab === 'user') &&
           (
-            g.userStats.filter(us => matchesUserStatusFilters(us, options)).length &&
+            matchesGameStatusFilters(g, options) &&
             ((includeBase && !g.isExpansion) || (includeExpansion && g.isExpansion))
           )
         ) ||

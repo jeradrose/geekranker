@@ -217,5 +217,52 @@ describe('GrApi', () => {
       expect(result.games.find((g) => g.gameId === 301)?.geekListSequence).toBe(1);
       expect(state).toEqual({});
     });
+
+    it('narrows /thing fetches to games matching all enabled statuses across users when statusMatchMode is all', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes('/collection?username=alice')) {
+          return createFetchResponse(
+            buildCollectionXml([
+              { objectId: 10, own: true, wantToPlay: false },
+              { objectId: 20, own: true, wantToPlay: false },
+            ]),
+          );
+        }
+        if (url.includes('/collection?username=bob')) {
+          return createFetchResponse(
+            buildCollectionXml([
+              { objectId: 10, own: false, wantToPlay: true },
+              { objectId: 30, own: false, wantToPlay: true },
+            ]),
+          );
+        }
+        if (url.includes('/thing?id=')) {
+          return createFetchResponse(buildThingXml([{ id: 10, name: 'Group Ready' }]));
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      });
+
+      const result = await getRankings(
+        ['alice', 'bob'],
+        [],
+        undefined,
+        undefined,
+        {},
+        vi.fn(),
+        true,
+        false,
+        false,
+        undefined,
+        {
+          includeWantToPlay: true,
+          statusMatchMode: 'all',
+        },
+      );
+
+      const thingCall = fetchSpy.mock.calls.find((call) => String(call[0]).includes('/thing?id='));
+      expect(thingCall?.[0]).toBe('https://boardgamegeek.com/xmlapi2/thing?id=10&stats=1');
+      expect(result.games.map((g) => g.gameId)).toEqual([10]);
+    });
   });
 });

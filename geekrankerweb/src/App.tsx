@@ -12,7 +12,7 @@ import { TextField, Button, IconButton, InputAdornment, Tabs, Tab, FormControl, 
 import { createTheme, ThemeProvider } from '@mui/material';
 
 import { Game } from './models';
-import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, DisplayMode, ListMatchMode, SortDirection, getDefaultSortDirection, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState, parsePlayerCounts, serializePlayerCounts, parseIdList, serializeIdList, parseOptionalNumber, formatRangeFilterLabel } from './Utilities';
+import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, DisplayMode, ListMatchMode, StatusMatchMode, SortDirection, getDefaultSortDirection, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState, parsePlayerCounts, serializePlayerCounts, parseIdList, serializeIdList, parseOptionalNumber, formatRangeFilterLabel } from './Utilities';
 import GameRanker from './GameRanker';
 import { getRankings } from './GrApi';
 import { FilterOptions, GameIdFilter, getFilteredGames as filterGames, matchesGameSearch } from './domain/filtering';
@@ -333,6 +333,7 @@ function App() {
   const [includePreordered, setIncludePreordered] = useState<boolean>(getBoolQueryParam(QueryParams.IncludePreordered));
   const [includePrevOwned, setIncludePrevOwned] = useState<boolean>(getBoolQueryParam(QueryParams.IncludePrevOwned));
   const [listMatchMode, setListMatchMode] = useState<ListMatchMode>(getTypedStringQueryParam<ListMatchMode>(QueryParams.ListMatchMode));
+  const [statusMatchMode, setStatusMatchMode] = useState<StatusMatchMode>(getTypedStringQueryParam<StatusMatchMode>(QueryParams.StatusMatchMode));
   const [includeBase, setIncludeBase] = useState<boolean>(getBoolQueryParam(QueryParams.IncludeBase));
   const [includeExpansion, setIncludeExpansion] = useState<boolean>(getBoolQueryParam(QueryParams.IncludeExpansion));
   const [gameIdFilter, setGameIdFilter] = useState<GameIdFilter>(getTypedStringQueryParam<GameIdFilter>(QueryParams.GameIdFilter));
@@ -546,6 +547,7 @@ function App() {
     [QueryParams.IncludePreordered]: includePreordered,
     [QueryParams.IncludePrevOwned]: includePrevOwned,
     [QueryParams.ListMatchMode]: listMatchMode,
+    [QueryParams.StatusMatchMode]: statusMatchMode,
     [QueryParams.IncludeBase]: includeBase,
     [QueryParams.IncludeExpansion]: includeExpansion,
     [QueryParams.GameIdFilter]: gameIdFilter,
@@ -609,6 +611,7 @@ function App() {
       case QueryParams.IncludePreordered: return tab === 'user';
       case QueryParams.IncludePrevOwned: return tab === 'user';
       case QueryParams.ListMatchMode: return tab === 'user';
+      case QueryParams.StatusMatchMode: return tab === 'user';
       case QueryParams.IncludeBase: return tab === 'user';
       case QueryParams.IncludeExpansion: return tab === 'user';
       case QueryParams.GameIdFilter: return tab === 'game';
@@ -667,6 +670,7 @@ function App() {
     includeForTrade,
     includePreordered,
     includePrevOwned,
+    statusMatchMode,
     includeBase,
     includeExpansion,
     gameIdFilter,
@@ -826,6 +830,7 @@ function App() {
           includeForTrade: activeIncludeForTrade,
           includePreordered: activeIncludePreordered,
           includePrevOwned: activeIncludePrevOwned,
+          statusMatchMode,
         },
       );
 
@@ -930,7 +935,7 @@ function App() {
 
   useMemo(() => {
     updateAllRanks();
-  }, [tab, includeOwned, includeWishlisted, includeRated, includeWantToPlay, includeWantToBuy, includeWantInTrade, includeForTrade, includePreordered, includePrevOwned, includeBase, includeExpansion, gameIdFilter, listMatchMode, hiddenGameIdsKey, minWeight, maxWeight, minTime, maxTime, minYear, maxYear])
+  }, [tab, includeOwned, includeWishlisted, includeRated, includeWantToPlay, includeWantToBuy, includeWantInTrade, includeForTrade, includePreordered, includePrevOwned, statusMatchMode, includeBase, includeExpansion, gameIdFilter, listMatchMode, hiddenGameIdsKey, minWeight, maxWeight, minTime, maxTime, minYear, maxYear])
 
   const unsearchedGames = useMemo(
     () => filterGames(allGames, { ...filterOptions, searchQuery: "" }),
@@ -946,6 +951,7 @@ function App() {
       includeForTrade,
       includePreordered,
       includePrevOwned,
+      statusMatchMode,
       includeBase,
       includeExpansion,
       gameIdFilter,
@@ -1096,7 +1102,7 @@ function App() {
       }
       controller.abort();
     };
-  }, [tab, activeUsernamesKey, activeGameIdsKey, activeThreadId, activeGeekListId, activeIncludeOwned, activeIncludeWishlisted, activeIncludeRated, activeIncludeWantToPlay, activeIncludeWantToBuy, activeIncludeWantInTrade, activeIncludeForTrade, activeIncludePreordered, activeIncludePrevOwned]);
+  }, [tab, activeUsernamesKey, activeGameIdsKey, activeThreadId, activeGeekListId, activeIncludeOwned, activeIncludeWishlisted, activeIncludeRated, activeIncludeWantToPlay, activeIncludeWantToBuy, activeIncludeWantInTrade, activeIncludeForTrade, activeIncludePreordered, activeIncludePrevOwned, statusMatchMode]);
 
   const selectedGame = useMemo(
     () => allGames.find(g => g.gameId === selectedGameId) ?? null,
@@ -1658,6 +1664,8 @@ function App() {
         setIncludePrevOwned={setIncludePrevOwned}
         listMatchMode={listMatchMode}
         onListMatchModeChange={setListMatchMode}
+        statusMatchMode={statusMatchMode}
+        onStatusMatchModeChange={setStatusMatchMode}
         includeBase={includeBase}
         setIncludeBase={setIncludeBase}
         includeExpansion={includeExpansion}

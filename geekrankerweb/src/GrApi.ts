@@ -2,7 +2,7 @@ import { getBggGames, getBggCollection, getBggThread, getBggGeekList } from "./B
 import { BggGame } from "./BggApiGames";
 import { BggCollection } from "./BggApiCollection";
 import { Game, GameExpiration, GetRankingsResponse, PlayerCountStats, UserStats } from "./models";
-import { ApiState, SetApiState } from "./Utilities";
+import { ApiState, SetApiState, StatusMatchMode } from "./Utilities";
 
 const firstString = (value: string | string[] | undefined): string =>
   Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
@@ -29,6 +29,7 @@ export interface ExtraStatusFilters {
   includeForTrade?: boolean;
   includePreordered?: boolean;
   includePrevOwned?: boolean;
+  statusMatchMode?: StatusMatchMode;
 }
 
 export const getRankings = async (
@@ -57,19 +58,36 @@ export const getRankings = async (
   const stats = await getUsers(usernames, getGameExpirations(), apiState, setApiState, signal);
   throwIfAborted(signal);
 
-  const userGameIds: number[] = stats
-    .filter(s =>
-      (s.isOwned && includeOwned) ||
-      (s.isWishlisted && includeWishlisted) ||
-      (Boolean(s.rating) && includeRated) ||
-      (Boolean(s.isWantToPlay) && Boolean(extraStatusFilters.includeWantToPlay)) ||
-      (Boolean(s.isWantToBuy) && Boolean(extraStatusFilters.includeWantToBuy)) ||
-      (Boolean(s.isWantInTrade) && Boolean(extraStatusFilters.includeWantInTrade)) ||
-      (Boolean(s.isForTrade) && Boolean(extraStatusFilters.includeForTrade)) ||
-      (Boolean(s.isPreordered) && Boolean(extraStatusFilters.includePreordered)) ||
-      (Boolean(s.isPrevOwned) && Boolean(extraStatusFilters.includePrevOwned))
-    )
-    .map(s => s.gameId);
+  const statusPredicates: Array<(s: UserStats) => boolean> = [];
+  if (includeOwned) statusPredicates.push(s => s.isOwned);
+  if (includeWishlisted) statusPredicates.push(s => s.isWishlisted);
+  if (includeRated) statusPredicates.push(s => Boolean(s.rating));
+  if (extraStatusFilters.includeWantToPlay) statusPredicates.push(s => Boolean(s.isWantToPlay));
+  if (extraStatusFilters.includeWantToBuy) statusPredicates.push(s => Boolean(s.isWantToBuy));
+  if (extraStatusFilters.includeWantInTrade) statusPredicates.push(s => Boolean(s.isWantInTrade));
+  if (extraStatusFilters.includeForTrade) statusPredicates.push(s => Boolean(s.isForTrade));
+  if (extraStatusFilters.includePreordered) statusPredicates.push(s => Boolean(s.isPreordered));
+  if (extraStatusFilters.includePrevOwned) statusPredicates.push(s => Boolean(s.isPrevOwned));
+
+  let userGameIds: number[];
+  if (extraStatusFilters.statusMatchMode === "all" && statusPredicates.length >= 2) {
+    const statsByGameId = new Map<number, UserStats[]>();
+    for (const s of stats) {
+      const existing = statsByGameId.get(s.gameId);
+      if (existing) {
+        existing.push(s);
+      } else {
+        statsByGameId.set(s.gameId, [s]);
+      }
+    }
+    userGameIds = [...statsByGameId.entries()]
+      .filter(([, gameStats]) => statusPredicates.every(pred => gameStats.some(pred)))
+      .map(([gameId]) => gameId);
+  } else {
+    userGameIds = stats
+      .filter(s => statusPredicates.some(pred => pred(s)))
+      .map(s => s.gameId);
+  }
 
   const threadGameIds: number[] = [];
 
