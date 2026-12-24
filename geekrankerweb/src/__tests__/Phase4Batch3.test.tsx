@@ -337,7 +337,8 @@ describe('Conditional Status Matching (ANY / ALL)', () => {
       expect(screen.getByText('Group Ready Game')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Collection status breakdown for Group Ready Game' }));
+    const statusCell = screen.getByRole('button', { name: 'Collection status breakdown for Group Ready Game' });
+    fireEvent.click(statusCell);
     await waitFor(() => {
       expect(screen.getByText('Collection Status')).toBeInTheDocument();
     });
@@ -345,6 +346,24 @@ describe('Conditional Status Matching (ANY / ALL)', () => {
     expect(screen.getByText('Want to Play')).toBeInTheDocument();
     expect(screen.getByText('alice')).toBeInTheDocument();
     expect(screen.getByText('bob')).toBeInTheDocument();
+
+    // Clicking the active cell again dismisses the popper
+    fireEvent.click(statusCell);
+    await waitFor(() => {
+      expect(screen.queryByText('Collection Status')).not.toBeInTheDocument();
+    });
+
+    // Re-open and dismiss by clicking outside the popup
+    fireEvent.click(statusCell);
+    await waitFor(() => {
+      expect(screen.getByText('Collection Status')).toBeInTheDocument();
+    });
+    // Allow MUI ClickAwayListener's setTimeout(0) activation guard to arm
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    fireEvent.click(document.body);
+    await waitFor(() => {
+      expect(screen.queryByText('Collection Status')).not.toBeInTheDocument();
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'Plays breakdown for Group Ready Game' }));
     await waitFor(() => {

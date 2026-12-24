@@ -486,10 +486,14 @@ function GameRanker({
     setActivePopper(null);
   };
 
-  const openPopperImmediate = (kind: BreakdownPopper['kind'], anchorEl: HTMLElement, game: Game) => {
+  const togglePopperImmediate = (kind: BreakdownPopper['kind'], anchorEl: HTMLElement, game: Game) => {
     if (kind === 'gr-index' && !getGrIndexBreakdown) return;
     cancelTimers();
-    setActivePopper({ kind, anchorEl, game });
+    setActivePopper(prev =>
+      prev && prev.anchorEl === anchorEl && prev.kind === kind && prev.game.gameId === game.gameId
+        ? null
+        : { kind, anchorEl, game }
+    );
   };
 
   const scheduleHoverOpen = (kind: BreakdownPopper['kind'], anchorEl: HTMLElement, game: Game) => {
@@ -521,11 +525,11 @@ function GameRanker({
     onPointerLeave: (e: React.PointerEvent<HTMLElement>) => {
       if (e.pointerType === 'mouse') scheduleHoverClose();
     },
-    onClick: (e: React.MouseEvent<HTMLElement>) => openPopperImmediate(kind, e.currentTarget, game),
+    onClick: (e: React.MouseEvent<HTMLElement>) => togglePopperImmediate(kind, e.currentTarget, game),
     onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        openPopperImmediate(kind, e.currentTarget, game);
+        togglePopperImmediate(kind, e.currentTarget, game);
       } else if (e.key === 'Escape') {
         closePopper();
       }
