@@ -8,6 +8,7 @@ import { Game } from "../models";
 import { getBggGameUrl } from "../Utilities";
 import { ScoringOptions, getGrIndexBreakdown } from "../domain/scoring";
 import { getGameStatusBadges, getGameTotalPlays } from "../domain/status";
+import { useMobileDrawerHeight } from "./useMobileDrawerHeight";
 
 const DrawerContainer = styled.div`
   width: 340px;
@@ -15,6 +16,7 @@ const DrawerContainer = styled.div`
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
   font-weight: 400;
 `;
 
@@ -214,6 +216,7 @@ function GameDetailDrawer({
   const sortedPolls = game
     ? [...game.playerCountStats].sort((a, b) => a.playerCount - b.playerCount)
     : [];
+  const mobileDrawerHeight = useMobileDrawerHeight(Boolean(game));
 
   return (
     <Drawer
@@ -221,7 +224,17 @@ function GameDetailDrawer({
       open={Boolean(game)}
       onClose={onClose}
       ModalProps={{ disableScrollLock: true }}
-      PaperProps={{ sx: { overscrollBehavior: 'contain' } }}
+      PaperProps={{
+        sx: {
+          overscrollBehavior: 'contain',
+          overflowY: 'auto',
+          WebkitOverflowScrolling: 'touch',
+          touchAction: 'pan-y',
+          ...(mobileDrawerHeight
+            ? { height: `${mobileDrawerHeight}px`, maxHeight: `${mobileDrawerHeight}px` }
+            : { maxHeight: '100dvh' }),
+        },
+      }}
     >
       {game && (
         <DrawerContainer role="dialog" aria-label={`Details for ${game.name}`}>

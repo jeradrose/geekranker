@@ -29,11 +29,13 @@ import {
   sortOptions,
 } from "../Utilities";
 import { GameIdFilter } from "../domain/filtering";
+import { useMobileDrawerHeight } from "./useMobileDrawerHeight";
 
 const Settings = styled.div`
   max-width: 270px;
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
   user-select: none;
 `;
 
@@ -380,6 +382,7 @@ function SettingsDrawer({
   onClearRangeFilters,
 }: SettingsDrawerProps) {
   const isAdvancedSettings = tab === 'advanced' || Boolean(showAllSettings);
+  const mobileDrawerHeight = useMobileDrawerHeight(open);
   const hasRangeFilterControls = Boolean(
     setMinWeightInput &&
     setMaxWeightInput &&
@@ -403,7 +406,17 @@ function SettingsDrawer({
       open={open}
       onClose={onClose}
       ModalProps={{ disableScrollLock: true }}
-      PaperProps={{ sx: { overscrollBehavior: 'contain' } }}
+      PaperProps={{
+        sx: {
+          overscrollBehavior: 'contain',
+          overflowY: 'auto',
+          WebkitOverflowScrolling: 'touch',
+          touchAction: 'pan-y',
+          ...(mobileDrawerHeight
+            ? { height: `${mobileDrawerHeight}px`, maxHeight: `${mobileDrawerHeight}px` }
+            : { maxHeight: '100dvh' }),
+        },
+      }}
     >
       <Settings>
         <SettingsTopBar>
