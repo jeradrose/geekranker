@@ -79,17 +79,32 @@ const getAuthHeaders = (): HeadersInit | undefined => {
   return undefined;
 }
 
+export const shouldUseDevLocalProxy = (isDev: boolean, hostname: string): boolean => {
+  if (!isDev) return false;
+  const host = hostname.trim().toLowerCase();
+  if (!host) return false;
+  return host !== "localhost" && host !== "127.0.0.1" && host !== "::1" && host !== "[::1]";
+};
+
 // If a proxy URL is configured, send requests to the proxy instead of directly to BGG.
 // The proxy is expected to accept a query param "url" that contains the full BGG URL to fetch.
 // Example proxy endpoint: https://your-proxy.example.com/bgg?url=<encoded-bgg-url>
-const rewriteUrlForProxy = (originalUrl: string): { url: string; useProxy: boolean } => {
-  const proxyBase = import.meta.env.REACT_APP_BGG_PROXY_URL;
+export const rewriteUrlForProxy = (
+  originalUrl: string,
+  options?: { proxyBase?: string; isDev?: boolean; hostname?: string },
+): { url: string; useProxy: boolean } => {
+  const proxyBase = options?.proxyBase ?? import.meta.env.REACT_APP_BGG_PROXY_URL;
   if (proxyBase && proxyBase.trim().length > 0) {
+    const isDev = options?.isDev ?? import.meta.env.DEV;
+    const hostname = options?.hostname ?? (typeof window !== "undefined" ? window.location.hostname : "");
+    if (shouldUseDevLocalProxy(isDev, hostname)) {
+      return { url: `/__bgg-proxy?url=${encodeURIComponent(originalUrl)}`, useProxy: true };
+    }
     const separator = proxyBase.includes("?") ? "&" : "?";
     return { url: `${proxyBase}${separator}url=${encodeURIComponent(originalUrl)}`, useProxy: true };
   }
   return { url: originalUrl, useProxy: false };
-}
+};
 
 const fetchFromBgg = async <T>(url: string, apiState: ApiState, setApiState: SetApiState, tries = 1, signal?: AbortSignal): Promise<T> => {
   if (signal?.aborted) {

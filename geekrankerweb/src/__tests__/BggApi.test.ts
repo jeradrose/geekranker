@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getBggCollection, getBggGames, getBggGeekList, getBggThread } from '../BggApi';
+import { getBggCollection, getBggGames, getBggGeekList, getBggThread, rewriteUrlForProxy, shouldUseDevLocalProxy } from '../BggApi';
 import { ApiState, SetApiState } from '../Utilities';
 import {
   BGG_QUEUED_XML,
@@ -115,6 +115,40 @@ describe('BggApi', () => {
     vi.stubEnv('REACT_APP_BGG_PROXY_URL', 'https://proxy.example.com/bgg?foo=bar');
     await getBggGames([13], {}, vi.fn());
     expect(fetchSpy).toHaveBeenNthCalledWith(2, `https://proxy.example.com/bgg?foo=bar&url=${expectedTarget}`, undefined);
+  });
+
+  it('uses same-origin /__bgg-proxy only during dev on non-localhost LAN hosts', () => {
+    const bggUrl = 'https://boardgamegeek.com/xmlapi2/thing?id=174430&stats=1';
+    const encoded = encodeURIComponent(bggUrl);
+
+    expect(shouldUseDevLocalProxy(true, '192.168.68.101')).toBe(true);
+    expect(shouldUseDevLocalProxy(true, 'localhost')).toBe(false);
+    expect(shouldUseDevLocalProxy(true, '127.0.0.1')).toBe(false);
+    expect(shouldUseDevLocalProxy(false, '192.168.68.101')).toBe(false);
+
+    expect(
+      rewriteUrlForProxy(bggUrl, {
+        proxyBase: 'https://proxy.example.com',
+        isDev: true,
+        hostname: '192.168.68.101',
+      }),
+    ).toEqual({ url: `/__bgg-proxy?url=${encoded}`, useProxy: true });
+
+    expect(
+      rewriteUrlForProxy(bggUrl, {
+        proxyBase: 'https://proxy.example.com',
+        isDev: true,
+        hostname: 'localhost',
+      }),
+    ).toEqual({ url: `https://proxy.example.com?url=${encoded}`, useProxy: true });
+
+    expect(
+      rewriteUrlForProxy(bggUrl, {
+        proxyBase: 'https://proxy.example.com',
+        isDev: false,
+        hostname: '192.168.68.101',
+      }),
+    ).toEqual({ url: `https://proxy.example.com?url=${encoded}`, useProxy: true });
   });
 
   it('retries queued BGG responses, sets retry metadata during wait, and clears it on success', async () => {
