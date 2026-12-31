@@ -395,6 +395,78 @@ describe('GrApi', () => {
       expect(adult.communityMinAge).toBe(21);
       expect(adult.minAge).toBeUndefined();
     });
+
+    it('resolves base-game BGG rank for unranked Big Box & Deluxe compilations, ignores expansions, and caches under v3', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes('id=271320,296100,247030')) {
+          return createFetchResponse(
+            buildThingXml([
+              {
+                id: 271320,
+                name: 'The Castles of Burgundy (2019)',
+                bggRank: 'Not Ranked',
+                compilationLinks: [
+                  { id: 84876, name: 'The Castles of Burgundy' },
+                  { id: 132477, name: 'New Hex Tiles Expansion' },
+                ],
+                implementationLinks: [{ id: 11111, name: 'Older Prototype' }],
+              },
+              {
+                id: 296100,
+                name: 'Rococo: Deluxe Edition',
+                bggRank: 'Not Ranked',
+                compilationLinks: [{ id: 176990, name: 'Rococo: Jewelry Box' }],
+                implementationLinks: [{ id: 144344, name: 'Rococo' }],
+              },
+              {
+                id: 247030,
+                type: 'boardgameexpansion',
+                name: 'Terraforming Mars: Prelude',
+                bggRank: 'Not Ranked',
+                compilationLinks: [{ id: 167791, name: 'Terraforming Mars' }],
+              },
+            ]),
+          );
+        }
+        if (url.includes('id=84876,132477,11111,176990,144344')) {
+          return createFetchResponse(
+            buildThingXml([
+              { id: 84876, name: 'The Castles of Burgundy', bggRank: 17 },
+              { id: 132477, type: 'boardgameexpansion', name: 'New Hex Tiles Expansion', bggRank: 1 },
+              { id: 11111, name: 'Older Prototype', bggRank: 5 },
+              { id: 176990, type: 'boardgameexpansion', name: 'Rococo: Jewelry Box', bggRank: 'Not Ranked' },
+              { id: 144344, name: 'Rococo', bggRank: 185 },
+            ]),
+          );
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      });
+
+      const games = await getGames([271320, 296100, 247030], {}, vi.fn());
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      // Expansion link 167791 must not be requested because 247030 is an expansion
+      expect(String(fetchSpy.mock.calls[1][0])).not.toContain('167791');
+
+      const burgundy = games.find(g => g.gameId === 271320)!;
+      expect(burgundy.bggRank).toBe(17);
+      expect(burgundy.bggRankSourceName).toBe('The Castles of Burgundy');
+
+      const rococo = games.find(g => g.gameId === 296100)!;
+      expect(rococo.bggRank).toBe(185);
+      expect(rococo.bggRankSourceName).toBe('Rococo');
+
+      const prelude = games.find(g => g.gameId === 247030)!;
+      expect(prelude.bggRank).toBeUndefined();
+      expect(prelude.bggRankSourceName).toBeUndefined();
+
+      const stored = JSON.parse(localStorage.getItem('game-271320') || '{}');
+      expect(stored.schemaVersion).toBe(3);
+      expect(stored.bggRank).toBe(17);
+      expect(stored.bggRankSourceName).toBe('The Castles of Burgundy');
+      // Expansion candidate should not pollute localStorage
+      expect(localStorage.getItem('game-132477')).toBeNull();
+    });
   });
 
   describe('getRankings', () => {

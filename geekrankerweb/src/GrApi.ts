@@ -22,7 +22,7 @@ const throwIfAborted = (signal?: AbortSignal) => {
   }
 };
 
-export const GAME_CACHE_SCHEMA_VERSION = 2;
+export const GAME_CACHE_SCHEMA_VERSION = 3;
 export const GAME_CACHE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 export interface RefreshOptions {
@@ -239,6 +239,11 @@ export const getGames = async (
   if (missingGameIds.length) {
     const gamesPerPage = 20;
     const totalPages = Math.ceil(missingGameIds.length / gamesPerPage);
+    const pendingCompilations: Array<{
+      game: Game;
+      compilationIds: number[];
+      implementationIds: number[];
+    }> = [];
 
     for (let page = 0; page < totalPages; page++) {
       throwIfAborted(signal);
@@ -259,11 +264,105 @@ export const getGames = async (
       const bggGames = await getBggGames(gameIdsToLoad, apiState, setApiState, signal);
       throwIfAborted(signal);
 
-      const newGames = (bggGames ?? []).map(bggGameToGrGame);
+      const safeBggGames = bggGames ?? [];
+      const newGames = safeBggGames.map(bggGameToGrGame);
 
-      newGames.map(g => cacheGame(g, gameExpirations));
+      for (let i = 0; i < newGames.length; i++) {
+        const game = newGames[i];
+        cacheGame(game, gameExpirations);
+        if (!game.isExpansion && !game.bggRank) {
+          const candidates = extractCompilationCandidates(safeBggGames[i]);
+          if (candidates.compilationIds.length > 0 || candidates.implementationIds.length > 0) {
+            pendingCompilations.push({ game, ...candidates });
+          }
+        }
+      }
 
       games.push(...newGames);
+    }
+
+    if (pendingCompilations.length > 0) {
+      const candidateInfo = new Map<number, { isExpansion: boolean; name: string; bggRank?: number }>();
+      for (const loaded of games) {
+        if (loaded.bggRank && loaded.bggRank > 0) {
+          candidateInfo.set(loaded.gameId, {
+            isExpansion: loaded.isExpansion,
+            name: loaded.name,
+            bggRank: loaded.bggRank,
+          });
+        }
+      }
+
+      const uncachedCandidateIds = new Set<number>();
+      for (const entry of pendingCompilations) {
+        for (const id of [...entry.compilationIds, ...entry.implementationIds]) {
+          if (candidateInfo.has(id)) continue;
+          const cached = safeParseJson<Game>(localStorage.getItem(`game-${id}`));
+          if (isCachedGameValid(cached, expirationById.get(id))) {
+            candidateInfo.set(id, {
+              isExpansion: cached!.isExpansion,
+              name: cached!.name,
+              bggRank: cached!.bggRank,
+            });
+          } else {
+            uncachedCandidateIds.add(id);
+          }
+        }
+      }
+
+      const idsToFetch = [...uncachedCandidateIds];
+      const noopSetApiState: SetApiState = () => {};
+      for (let i = 0; i < idsToFetch.length; i += gamesPerPage) {
+        throwIfAborted(signal);
+        const batch = idsToFetch.slice(i, i + gamesPerPage);
+        try {
+          const bggCandidates = await getBggGames(batch, apiState, noopSetApiState, signal);
+          throwIfAborted(signal);
+          for (const bgg of bggCandidates ?? []) {
+            const id = parseInt(bgg.$.id.toString(), 10);
+            if (isNaN(id) || id <= 0) continue;
+            const name = bgg.name?.find(n => n.$?.type === "primary")?.$.value || "";
+            const ranks = bgg.statistics?.[0]?.ratings?.[0]?.ranks?.[0]?.rank;
+            candidateInfo.set(id, {
+              isExpansion: bgg.$.type === "boardgameexpansion",
+              name,
+              bggRank: parseBggRank(ranks),
+            });
+          }
+        } catch (ex) {
+          if (
+            signal?.aborted ||
+            (ex instanceof DOMException && ex.name === "AbortError") ||
+            (ex instanceof Error && ex.name === "AbortError")
+          ) {
+            throw ex;
+          }
+          // Non-fatal: leave unranked compilation games as-is if fallback lookup fails.
+        }
+      }
+
+      const pickBestRankedBase = (ids: number[]) => {
+        let best: { isExpansion: boolean; name: string; bggRank: number } | undefined;
+        for (const id of ids) {
+          const info = candidateInfo.get(id);
+          if (!info || info.isExpansion || !info.bggRank || info.bggRank <= 0) continue;
+          if (!best || info.bggRank < best.bggRank) {
+            best = { isExpansion: false, name: info.name, bggRank: info.bggRank };
+          }
+        }
+        return best;
+      };
+
+      for (const entry of pendingCompilations) {
+        const resolved =
+          pickBestRankedBase(entry.compilationIds) ??
+          pickBestRankedBase(entry.implementationIds);
+        if (resolved) {
+          entry.game.bggRank = resolved.bggRank;
+          entry.game.bggRankSourceName = resolved.name;
+          cacheGame(entry.game, gameExpirations);
+        }
+      }
     }
 
     setLocalStorageSafely('game-expirations', gameExpirations, gameExpirations);
@@ -407,6 +506,30 @@ const extractLinks = (links: BggGameLink[] | undefined, type: string): string[] 
     result.push(value);
   }
   return result;
+};
+
+const extractCompilationCandidates = (
+  bggGame: BggGame,
+): { compilationIds: number[]; implementationIds: number[] } => {
+  const compilationIds: number[] = [];
+  const implementationIds: number[] = [];
+  const seenComp = new Set<number>();
+  const seenImpl = new Set<number>();
+
+  for (const link of bggGame.link ?? []) {
+    if (link.$?.inbound !== "true") continue;
+    const id = parseInt(link.$?.id ?? "", 10);
+    if (isNaN(id) || id <= 0) continue;
+    if (link.$.type === "boardgamecompilation" && !seenComp.has(id)) {
+      seenComp.add(id);
+      compilationIds.push(id);
+    } else if (link.$.type === "boardgameimplementation" && !seenImpl.has(id)) {
+      seenImpl.add(id);
+      implementationIds.push(id);
+    }
+  }
+
+  return { compilationIds, implementationIds };
 };
 
 const parseBggRank = (ranks: BggGameRank[] | undefined): number | undefined => {

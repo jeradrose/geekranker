@@ -329,7 +329,11 @@ function GameDetailDrawer({
                 <MetaLabel>Geek Rating</MetaLabel>
                 <span>{game.geekRating > 0 ? game.geekRating.toFixed(2) : "—"}</span>
                 <MetaLabel>BGG Rank</MetaLabel>
-                <span>{game.bggRank && game.bggRank > 0 ? `#${game.bggRank}` : "Unranked"}</span>
+                <span>
+                  {game.bggRank && game.bggRank > 0
+                    ? (game.bggRankSourceName ? `#${game.bggRank} (base game: ${game.bggRankSourceName})` : `#${game.bggRank}`)
+                    : "Unranked"}
+                </span>
                 <MetaLabel>Age</MetaLabel>
                 <span>{formatAgeLabel(game)}</span>
                 {totalPlays > 0 && (

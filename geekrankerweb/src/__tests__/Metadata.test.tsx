@@ -247,4 +247,42 @@ describe('FEAT-08: metadata drawer, columns, filters, and CSV integration', () =
     expect(csv).toContain(',Categories,Mechanics,Designers,Publishers');
     expect(csv).toContain('"Economic; Industry","Hand Management; Network Building","Martin Wallace; Gavan Brown"');
   });
+
+  it('displays inherited base-game rank with asterisk tooltip in table and note in Detail Drawer', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/collection?username=alice')) {
+        return createFetchResponse(buildCollectionXml([{ objectId: 271320, own: true, rating: 9 }]));
+      }
+      if (url.includes('id=271320')) {
+        return createFetchResponse(
+          buildThingXml([
+            {
+              id: 271320,
+              name: 'The Castles of Burgundy (2019)',
+              bggRank: 'Not Ranked',
+              compilationLinks: [{ id: 84876, name: 'The Castles of Burgundy' }],
+            },
+          ]),
+        );
+      }
+      if (url.includes('id=84876')) {
+        return createFetchResponse(buildThingXml([{ id: 84876, name: 'The Castles of Burgundy', bggRank: 17 }]));
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    setUrlSearch('u=alice&sbr=1');
+    render(<App />);
+
+    const rankCell = await screen.findByText('#17*');
+    expect(rankCell).toBeInTheDocument();
+
+    fireEvent.mouseOver(rankCell);
+    expect(await screen.findByText('Base game rank: The Castles of Burgundy (#17)')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('The Castles of Burgundy (2019)'));
+    const dialog = await screen.findByRole('dialog', { name: /details for the castles of burgundy/i });
+    expect(within(dialog).getByText('#17 (base game: The Castles of Burgundy)')).toBeInTheDocument();
+  });
 });

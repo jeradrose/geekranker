@@ -754,6 +754,20 @@ function GameRanker({
   const endGame = Math.min(page * gamesPerPage, games.length);
   const pageGames = games.slice(startGame - 1, endGame);
 
+  const renderBggRankCell = (g: Game) => {
+    if (g.bggRank && g.bggRank > 0) {
+      if (g.bggRankSourceName) {
+        return (
+          <Tooltip title={`Base game rank: ${g.bggRankSourceName} (#${g.bggRank})`}>
+            <span>#{g.bggRank}*</span>
+          </Tooltip>
+        );
+      }
+      return `#${g.bggRank}`;
+    }
+    return "—";
+  };
+
   const renderHorizontalRow = (g: Game) => (
     <GameHorizontally key={`game-horizontal-${g.gameId}`}>
       <GameNameCellHorizontal>
@@ -826,7 +840,7 @@ function GameRanker({
       )}
       {showPlayerRating && <HorizontalCell>{bar(g.avgPlayerRating, 10, g.avgPlayerRatingRank)}</HorizontalCell>}
       {showGeekRating && <HorizontalCell>{bar(g.geekRating, 10, g.geekRatingRank)}</HorizontalCell>}
-      {showBggRank && <HorizontalCell $width={100}>{g.bggRank && g.bggRank > 0 ? `#${g.bggRank}` : "—"}</HorizontalCell>}
+      {showBggRank && <HorizontalCell $width={100}>{renderBggRankCell(g)}</HorizontalCell>}
       {showAge && <HorizontalCell $width={85}>{getEffectiveMinAge(g) > 0 ? `${getEffectiveMinAge(g)}+` : "—"}</HorizontalCell>}
       {showPlayerCount && playerCountArray.map(pc => <HorizontalCell key={`h-pc-${pc}`}>{playerCountBar(pc, g)}</HorizontalCell>)}
       {showWeight && <HorizontalCell>{bar(g.avgWeight, 5, g.avgWeightRank, scoreIdealWeight && idealWeight)}</HorizontalCell>}
@@ -956,7 +970,7 @@ function GameRanker({
             )}
             {showPlayerRating && verticalCell(getSortLabel("player-rating"), bar(g.avgPlayerRating, 10, g.avgPlayerRatingRank))}
             {showGeekRating && verticalCell(getSortLabel("geek-rating"), bar(g.geekRating, 10, g.geekRatingRank))}
-            {showBggRank && verticalCell(getSortLabel("bgg-rank"), g.bggRank && g.bggRank > 0 ? `#${g.bggRank}` : "—")}
+            {showBggRank && verticalCell(getSortLabel("bgg-rank"), renderBggRankCell(g))}
             {showAge && verticalCell(getSortLabel("age"), getEffectiveMinAge(g) > 0 ? `${getEffectiveMinAge(g)}+` : "—")}
             {showPlayerCount && playerCountArray.map(pc => verticalCell(`${pc}-Player Rating`, playerCountBar(pc, g), pc))}
             {showWeight && verticalCell(getSortLabel("weight"), bar(g.avgWeight, 5, g.avgWeightRank, scoreIdealWeight && idealWeight))}

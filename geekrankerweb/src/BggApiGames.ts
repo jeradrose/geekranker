@@ -27,6 +27,7 @@ export interface BggGameLinkAttributes {
   type: string,
   id: string,
   value: string,
+  inbound?: string,
 }
 
 export interface BggGameAttributes {

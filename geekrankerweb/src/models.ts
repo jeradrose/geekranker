@@ -27,6 +27,7 @@ export interface Game {
   geekListSequence: number;
   yearPublished: number;
   bggRank?: number;
+  bggRankSourceName?: string;
   minAge?: number;
   communityMinAge?: number;
   categories?: string[];

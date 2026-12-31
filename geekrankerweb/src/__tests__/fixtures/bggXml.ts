@@ -32,6 +32,8 @@ export interface ThingGameFixture {
   mechanics?: string[];
   designers?: string[];
   publishers?: string[];
+  compilationLinks?: Array<{ id: number; name: string }>;
+  implementationLinks?: Array<{ id: number; name: string }>;
   omitPoll?: boolean;
   omitStatistics?: boolean;
   omitYearPublished?: boolean;
@@ -123,11 +125,20 @@ export const buildThingXml = (games: ThingGameFixture[]): string => {
         (values ?? [])
           .map(value => `<link type="${type}" id="${linkId++}" value="${escapeXml(value)}" />`)
           .join('');
+      const inboundLinksXml = [
+        ...(game.compilationLinks ?? []).map(
+          l => `<link type="boardgamecompilation" id="${l.id}" value="${escapeXml(l.name)}" inbound="true" />`,
+        ),
+        ...(game.implementationLinks ?? []).map(
+          l => `<link type="boardgameimplementation" id="${l.id}" value="${escapeXml(l.name)}" inbound="true" />`,
+        ),
+      ].join('');
       const linksXml = [
         buildLinks('boardgamecategory', game.categories),
         buildLinks('boardgamemechanic', game.mechanics),
         buildLinks('boardgamedesigner', game.designers),
         buildLinks('boardgamepublisher', game.publishers),
+        inboundLinksXml,
       ].join('');
 
       return `<item type="${type}" id="${game.id}">
