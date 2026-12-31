@@ -474,4 +474,59 @@ describe('Game search & autocomplete integration', () => {
     expect(await screen.findByRole('option', { name: /brass: future edition/i })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: /brass: birmingham/i })).toBeInTheDocument();
   });
+
+  it('shows BGG Top 25 / 50 / 100 quick-load buttons on empty By Game tab, loads Top ranked IDs, and hides them once loaded', async () => {
+    setStaticGameIndexForTests([
+      [224517, 'Brass: Birmingham', 2018, 1, 8.56],
+      [161936, 'Pandemic Legacy: Season 1', 2015, 2, 8.52],
+      [174430, 'Gloomhaven', 2017, 3, 8.55],
+    ]);
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = decodeURIComponent(String(input));
+      if (url.includes('/xmlapi2/thing')) {
+        return createFetchResponse(
+          buildThingXml([
+            { id: 224517, name: 'Brass: Birmingham', yearPublished: 2018 },
+            { id: 161936, name: 'Pandemic Legacy: Season 1', yearPublished: 2015 },
+            { id: 174430, name: 'Gloomhaven', yearPublished: 2017 },
+          ]),
+        );
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    setUrlSearch('tab=game');
+    render(<App />);
+
+    expect(screen.getByRole('button', { name: 'BGG Top 25' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'BGG Top 50' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'BGG Top 100' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'BGG Top 25' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: /brass: birmingham/i })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /pandemic legacy: season 1/i })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /gloomhaven/i })).toBeInTheDocument();
+    });
+
+    expect(window.location.search).toContain('g=224517+161936+174430');
+    expect(screen.queryByRole('button', { name: 'BGG Top 25' })).not.toBeInTheDocument();
+  });
+
+  it('shows a snackbar without console errors when clicking BGG Top 25 and the static index fails to load', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(createFetchResponse('Not Found', 404, 'Not Found'));
+
+    setUrlSearch('tab=game');
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'BGG Top 25' }));
+
+    expect(await screen.findByText(/unable to load bgg top games index/i)).toBeInTheDocument();
+    expect(warnSpy).not.toHaveBeenCalled();
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
 });
