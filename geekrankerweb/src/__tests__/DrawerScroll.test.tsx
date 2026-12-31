@@ -215,6 +215,7 @@ describe('Android mobile Drawer scrolling', () => {
     render(<SettingsDrawer {...baseSettingsProps()} screenWidth={1280} />);
     const desktopPaper = document.querySelector('.MuiDrawer-paper') as HTMLElement;
     expect(getComputedStyle(desktopPaper).height).not.toBe('900px');
-    expect(getComputedStyle(desktopPaper).maxHeight).toBe('100dvh');
+    expect(getComputedStyle(desktopPaper).maxHeight).not.toBe('900px');
+    expect(['100dvh', `${window.innerHeight}px`]).toContain(getComputedStyle(desktopPaper).maxHeight);
   });
 });

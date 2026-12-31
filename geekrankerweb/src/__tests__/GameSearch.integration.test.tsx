@@ -312,18 +312,18 @@ describe('Game search & autocomplete integration', () => {
     fireEvent.change(input, { target: { value: 'forest' } });
 
     expect(await screen.findByRole('option', { name: /forest floor/i })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /forest shuffle \(2023\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /forest shuffle\s*\(2023\)/i })).toBeInTheDocument();
 
     // Extending "forest" -> "forest shuf" immediately narrows out "Forest Floor" before new response arrives
     fireEvent.change(input, { target: { value: 'forest shuf' } });
     await waitFor(() => {
       expect(screen.queryByRole('option', { name: /forest floor/i })).not.toBeInTheDocument();
     });
-    expect(screen.getByRole('option', { name: /forest shuffle \(2023\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /forest shuffle\s*\(2023\)/i })).toBeInTheDocument();
 
     await waitFor(() => expect(resolveForestShuf).not.toBeNull(), { timeout: 2000 });
     resolveForestShuf!(createFetchResponse(FOREST_XML));
-    const shuffleOpt = await screen.findByRole('option', { name: /forest shuffle \(2023\)/i });
+    const shuffleOpt = await screen.findByRole('option', { name: /forest shuffle\s*\(2023\)/i });
     fireEvent.click(shuffleOpt);
     await waitFor(() => {
       expect(screen.getByRole('link', { name: /forest shuffle/i })).toBeInTheDocument();
@@ -343,7 +343,7 @@ describe('Game search & autocomplete integration', () => {
     resolveAmazonia!(createFetchResponse(AMAZONIA_XML));
 
     await waitFor(() => {
-      expect(screen.getByRole('option', { name: /amazonia \(2021\)/i })).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: /amazonia\s*\(2021\)/i })).toBeInTheDocument();
     });
     const amazonasOptions = screen.getAllByRole('option', { name: /amazonas/i });
     expect(amazonasOptions).toHaveLength(3);

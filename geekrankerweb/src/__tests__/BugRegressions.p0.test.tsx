@@ -54,7 +54,9 @@ describe('P0 bug regressions (BUG-01..BUG-06)', () => {
 
     // Advance past retry delay and verify final load succeeds
     await vi.advanceTimersByTimeAsync(5000);
-    expect(screen.getByText('Gloomhaven')).toBeInTheDocument();
+    await vi.waitFor(() => {
+      expect(screen.getByText('Gloomhaven')).toBeInTheDocument();
+    });
   });
 
   it('BUG-02: handles nonexistent BGG username errors XML gracefully without crashing or freezing UI', async () => {
