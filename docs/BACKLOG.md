@@ -8,14 +8,14 @@
 
 ## Executive Summary
 
-Last audited at `master` commit `c32722e` (Dec 31, 2026).
+Last audited at `master` commit `c32722e` (Dec 31, 2026); updated with Batch 1 (`BUG-24`, `TECH-09`, `TECH-11`, `TECH-14`).
 
 Geek Ranker has moved to **React 18 / TypeScript / MUI v5 / Vite 6 / Vitest 5 / jsdom 31**, backed by a **Cloudflare Worker BGG auth proxy** (`bgg-proxy/`) and **Cloudflare Web Analytics** (`www.geekranker.com`).
 
-- **Current health:** `25/25` Vitest suites (`201/201` tests) passing, `tsc --noEmit` clean, `npm audit` at **0 vulnerabilities**, and strict-mode console warning audit passing with 0 warnings/errors.
-- **Progress against original backlog:** All `P0` and `P1` items are closed, **29 of 30 audited bugs** are fixed, and **27 items remain open** (`0` P0, `1` P1, `13` P2, `10` P3, `3` P4) including the Dec 31 follow-up roadmap additions.
+- **Current health:** `27/27` Vitest suites (`209/209` tests) passing, `tsc --noEmit` clean, `npm audit` at **0 vulnerabilities**, and strict-mode console warning audit passing with 0 warnings/errors.
+- **Progress against original backlog:** All `P0` and `P1` items are closed, **30 of 30 audited bugs** are fixed, and **23 items remain open** (`0` P0, `0` P1, `11` P2, `9` P3, `3` P4) including the Dec 31 follow-up roadmap additions.
 - **Recommended Next Batches:**
-  1. **Batch 1 — Reliability, Caching & Hook Cleanup:** `TECH-09` (shared `bgg-proxy` caching), `TECH-11` (Error Boundary), `TECH-14` (analytics `spa: false`), `BUG-24` / `TECH-12` (pure URL sync + immutable score/rank derivation).
+  1. ~~**Batch 1 — Reliability, Caching & Hook Cleanup:** `TECH-09` (shared `bgg-proxy` caching), `TECH-11` (Error Boundary), `TECH-14` (analytics `spa: false`), `BUG-24` (pure URL sync + immutable score/rank derivation).~~ *(Completed Dec 31, 2026)*
   2. **Batch 2 — Data Unlock:** `TECH-04` (cache schema versioning) + `TECH-10` (`game-<id>` TTL + Refresh) → **`FEAT-08`** (Mechanics, Categories, Designers, Publishers, Min Age, BGG Rank).
   3. **Batch 3 — Search & Discovery Upgrade:** **`FEAT-16`** (Option 3 static rank-sorted search index; also unlocks `FEAT-15`).
 - **Also shipped beyond the original backlog:** BGG game name/ID autocomplete with instant-add `By Game` UX, smart BGG URL/`[thing]` paste parsing with tab auto-switching, conditional Status Matching (`ANY`/`ALL`), mobile scroll/sticky-header/Android drawer polish, Dependabot/audit sweep, and runtime console warning cleanup.
@@ -24,11 +24,9 @@ Geek Ranker has moved to **React 18 / TypeScript / MUI v5 / Vite 6 / Vitest 5 / 
 
 ## Open Items
 
-### 1. Open Bugs (1)
+### 1. Open Bugs (0)
 
-| ID | Title | Priority | Complexity | Reporter | Source / Code Reference | Details & Impact |
-| :--- | :--- | :---: | :---: | :--- | :--- | :--- |
-| **BUG-24** | URL sync `useEffect` lacks explicit dependency array; two `useMemo` hooks mutate `allGames` objects in place | **P2** | 2 | `Antigravity` | `App.tsx` | **Partially resolved in `85e4c94`:** `window.addEventListener("resize")` now has `[]` deps and `history.replaceState` skips unchanged URLs. Still open: add explicit dependencies to the URL sync `useEffect` and replace in-place `useMemo` score/rank mutation with pure derived arrays. |
+_None — all 30 audited bugs are closed._
 
 ### 2. Open Feature Requests (8)
 
@@ -54,18 +52,15 @@ Geek Ranker has moved to **React 18 / TypeScript / MUI v5 / Vite 6 / Vitest 5 / 
 | **UX-12** | Saved Lists / Bookmarks & "Load BGG Hotness" quick button | **P4** | 2 | `Antigravity` | Let users bookmark favorite GeekLists/threads/groups locally, and add a 1-click "BGG Hot 50" loader (using BGG's official `/xmlapi2/hot?type=boardgame` endpoint). |
 | **UX-14** | Sticky `Game` column on horizontal scroll | **P2** | 2 | `Antigravity` | Split out from `UX-11`. Pin the `Game` column (`position: sticky; left: 0`) when scrolling wide tables horizontally — high everyday payoff on mobile (~64% of visits) and multi-user desktop tables. |
 
-### 4. Open Tech Debt & Infrastructure (12)
+### 4. Open Tech Debt & Infrastructure (9)
 
 | ID | Title | Priority | Complexity | Reporter | Details & Rationale |
 | :--- | :--- | :---: | :---: | :--- | :--- |
 | **TECH-04** | Add cache schema versioning & fix `localStorage` cache management (or move to IndexedDB) | **P2** | 2 | `Antigravity` | Needed for `FEAT-08` (new BGG fields) and to eliminate `localStorage` 5MB quota pressure on large collections like `@nightcrawler555`'s 4,000-game wishlist. |
 | **TECH-08** | Optimize large-list rendering performance (200–1,000+ rows) | **P3** | 2 | `@jader201`, `Antigravity` | **Partially improved in `85e4c94`** (memoized filtering/sorting + removed status-toggle flash). Still open: plain HTML/CSS classes inside table rows instead of per-bar `styled-components`, and `useTransition` for Settings toggles. Only adopt virtualization (`@tanstack/react-virtual`) if production builds still lag at 200+ rows. |
-| **TECH-09** | Shared edge caching (`caches.default`) + bounded L1 isolate cache in `bgg-proxy` | **P1** | 2 | `Antigravity` | Right now `bgg-proxy` only sets browser `Cache-Control` headers; `workers.dev` does not share an edge cache across users. Add a bounded L1 memory cache (works immediately on `workers.dev`) plus `caches.default` persistence (activates cleanly on custom domains / compatible zones) for `/xmlapi2/thing` and `/xmlapi2/search` to reduce cold latency and BGG `429` risk. |
 | **TECH-10** | `game-<id>` cache TTL (14–30 days) + manual Refresh action | **P2** | 2 | `Antigravity` | User collections expire after 24h, but individual `game-<id>` entries never expire unless evicted or cleared. Adding a 14–30 day TTL (plus a refresh action) prevents newer games' ratings, weights, and player-count polls from going stale silently. Pairs with `TECH-04`. |
-| **TECH-11** | React Error Boundary with recovery UI | **P2** | 1 | `Antigravity` | Prevent unexpected render/state errors from white-screening the app by wrapping `<App />` in an Error Boundary offering **Reload** and **Clear cache & reload**. |
-| **TECH-12** | Follow-up modularization of `App.tsx` (1,899 lines) & `GameRanker.tsx` (1,137 lines) | **P2** | 3 | `Antigravity` | Extract pure URL state helpers (`urlState.ts`), a game loader hook, and table row/header subcomponents before larger features like `FEAT-08` and `UX-05`. Pairs with `BUG-24`. |
+| **TECH-12** | Follow-up modularization of `App.tsx` (1,899 lines) & `GameRanker.tsx` (1,137 lines) | **P2** | 3 | `Antigravity` | **Partially addressed in `0a66937`** (`urlState.ts` extracted). Remaining: extract a game loader hook and `GameRanker.tsx` table row/header subcomponents before larger features like `FEAT-08` and `UX-05`. |
 | **TECH-13** | Bundle code-splitting (lazy drawers + Vite `manualChunks`) | **P3** | 1 | `Antigravity` | Production JS is `606.58 kB` (`194.52 kB` gzip), above Vite's `500 kB` chunk warning. Lazy-load `SettingsDrawer` and `GameDetailDrawer` and split `@mui` vendor chunks for faster initial mobile loads. |
-| **TECH-14** | Disable SPA pageview inflation (`"spa": false`) in Cloudflare Web Analytics | **P3** | 1 | `Antigravity` | Prevent `history.replaceState` filter/sort URL syncs from inflating Page Views in Cloudflare Web Analytics (`290` of `430` recent views were in-app transitions). |
 | **TECH-15** | Playwright E2E smoke tests (desktop + 390px mobile) | **P3** | 3 | `Antigravity` | Add real-browser smoke tests covering sticky headers, Android drawer scroll, autocomplete taps, and remove/undo flows that jsdom cannot verify. |
 | **TECH-16** | Custom domain for `bgg-proxy` (`api.geekranker.com`) | **P3** | 1 | `Antigravity` | Cleaner logs and unlocks standard Cloudflare zone edge caching & rules. |
 | **TECH-17** | Repo & test hygiene: prune stale branches and quiet test `act(...)` warnings | **P3** | 1 | `Antigravity` | Delete stale local branches (`experimental-updates`, `feat/improve-paste-ux`) and wrap async test triggers cleanly so real warnings stand out. |
@@ -76,16 +71,16 @@ Geek Ranker has moved to **React 18 / TypeScript / MUI v5 / Vite 6 / Vitest 5 / 
 ## Open Summary Counts by Priority
 
 - **P0 (Must Fix / Implement):** 0 open
-- **P1 (High Priority):** 1 open (`TECH-09`)
-- **P2 (Medium Priority):** 13 open (`BUG-24`, `FEAT-07`, `FEAT-08`, `FEAT-11`, `FEAT-12`, `FEAT-16`, `UX-05`, `UX-06`, `UX-14`, `TECH-04`, `TECH-10`, `TECH-11`, `TECH-12`)
-- **P3 (Low Priority):** 10 open (`FEAT-13`, `FEAT-14`, `UX-07`, `UX-11`, `TECH-08`, `TECH-13`, `TECH-14`, `TECH-15`, `TECH-16`, `TECH-17`)
+- **P1 (High Priority):** 0 open
+- **P2 (Medium Priority):** 11 open (`FEAT-07`, `FEAT-08`, `FEAT-11`, `FEAT-12`, `FEAT-16`, `UX-05`, `UX-06`, `UX-14`, `TECH-04`, `TECH-10`, `TECH-12`)
+- **P3 (Low Priority):** 9 open (`FEAT-13`, `FEAT-14`, `UX-07`, `UX-11`, `TECH-08`, `TECH-13`, `TECH-15`, `TECH-16`, `TECH-17`)
 - **P4 (Someday / Maybe):** 3 open (`FEAT-15`, `UX-12`, `TECH-18`)
 
 ---
 
 ## Closed Items (Completed & Shipped)
 
-### Closed Bugs (29)
+### Closed Bugs (30)
 
 | ID | Priority | Title | Commit(s) |
 | :--- | :---: | :--- | :--- |
@@ -112,6 +107,7 @@ Geek Ranker has moved to **React 18 / TypeScript / MUI v5 / Vite 6 / Vitest 5 / 
 | **BUG-21** | P2 | `getAvgUserRatings` denominator / empty-array reduce risk | `fef3597`, `11139ed` |
 | **BUG-22** | P2 | `Game ID` toggle switch in Advanced tab wiped table & triggered full reload | `49cbdc7` |
 | **BUG-23** | P2 | `GeekList` tab ignored `gameIdFilter` bypass | `49cbdc7` |
+| **BUG-24** | P2 | URL sync `useEffect` explicit deps & immutable score/rank derivation | `85e4c94`, `0a66937` |
 | **BUG-25** | P2 | Vertical view Game ID label, `showYear` width, and Settings Sort dropdown options | `c494b1d` |
 | **BUG-26** | P2 | `multiline` enabled on single-line inputs & missing `id`/`name` attributes | `c494b1d` |
 | **BUG-27** | P3 | `[thing]` copy ignored active sort order; `clearCache` could show negative item count | `c494b1d` |
@@ -145,7 +141,7 @@ Geek Ranker has moved to **React 18 / TypeScript / MUI v5 / Vite 6 / Vitest 5 / 
 | **UX-10** | P2 | Game Detail slide-over drawer with GR Index breakdown & stacked player-count polls | `2a4c794`, `3a9a7fe`, `de80d94` |
 | **UX-13** | P2 | "All" toggle in Settings drawer header to reveal Advanced settings on any tab | `9ea05cc`, `bc7bf60`, `6071a98` |
 
-### Closed Tech Debt & Infrastructure (7)
+### Closed Tech Debt & Infrastructure (10)
 
 | ID | Priority | Title | Commit(s) |
 | :--- | :---: | :--- | :--- |
@@ -156,6 +152,9 @@ Geek Ranker has moved to **React 18 / TypeScript / MUI v5 / Vite 6 / Vitest 5 / 
 | **TECH-06A** | P1 | Migrated build & test toolchain from Create React App to Vite + Vitest | `e523968`, `4c7f49a`, `98696b0` |
 | **TECH-06B** | P2 | Replaced `xml2js` + Node polyfills with native browser `DOMParser` | `e6370a0`, `303ba6d` |
 | **TECH-07** | P1 | GitHub Actions CI workflow (`tsc --noEmit`, tests, build) | `03613cc` |
+| **TECH-09** | P1 | Shared Cache API (`caches.default`) + bounded L1 isolate cache & observability in `bgg-proxy` | `f578445` |
+| **TECH-11** | P2 | React ErrorBoundary with Reload & Clear cache recovery UI | `c7ca47b` |
+| **TECH-14** | P3 | Disable SPA pageview inflation (`"spa": false`) in Cloudflare Web Analytics | `b8590ee` |
 
 ### Shipped Beyond Original Backlog
 
