@@ -3,6 +3,62 @@ export interface Env {
   ALLOWED_ORIGINS?: string;
 }
 
+export interface WorkerExecutionContext {
+  waitUntil(promise: Promise<unknown>): void;
+}
+
+export interface CacheLike {
+  match(request: Request): Promise<Response | undefined>;
+  put(request: Request, response: Response): Promise<void>;
+}
+
+interface MemoryCacheEntry {
+  body: string;
+  contentType: string;
+  ttlSeconds: number;
+  expiresAt: number;
+}
+
+const MAX_MEMORY_CACHE_ENTRIES = 200;
+const MAX_MEMORY_CACHE_BODY_BYTES = 131_072;
+const memoryCache = new Map<string, MemoryCacheEntry>();
+
+export const clearMemoryCache = (): void => {
+  memoryCache.clear();
+};
+
+export const buildCanonicalCacheUrl = (targetUrl: URL): string => {
+  const normalized = new URL(targetUrl.toString());
+  if (normalized.hostname.toLowerCase() === "www.boardgamegeek.com") {
+    normalized.hostname = "boardgamegeek.com";
+  }
+  return normalized.toString();
+};
+
+const getDefaultCache = (): CacheLike | undefined =>
+  (globalThis as unknown as { caches?: { default?: CacheLike } }).caches?.default;
+
+const setMemoryCacheEntry = (key: string, entry: MemoryCacheEntry): void => {
+  if (entry.body.length > MAX_MEMORY_CACHE_BODY_BYTES) {
+    return;
+  }
+  if (memoryCache.has(key)) {
+    memoryCache.delete(key);
+  } else if (memoryCache.size >= MAX_MEMORY_CACHE_ENTRIES) {
+    const oldestKey = memoryCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      memoryCache.delete(oldestKey);
+    }
+  }
+  memoryCache.set(key, entry);
+};
+
+const parseMaxAgeSeconds = (cacheControl: string | null): number => {
+  if (!cacheControl) return 0;
+  const match = /max-age=(\d+)/i.exec(cacheControl);
+  return match ? parseInt(match[1], 10) : 0;
+};
+
 export const DEFAULT_ALLOWED_ORIGINS = [
   "https://www.geekranker.com",
   "https://geekranker.com",
@@ -112,7 +168,9 @@ const jsonResponse = (
 export const handleRequest = async (
   request: Request,
   env: Env,
-  fetchFn: typeof fetch = fetch
+  fetchFn: typeof fetch = fetch,
+  ctx?: WorkerExecutionContext,
+  cache: CacheLike | undefined = getDefaultCache()
 ): Promise<Response> => {
   const allowedOrigins = parseAllowedOrigins(env);
   const origin = request.headers.get("Origin");
@@ -154,6 +212,60 @@ export const handleRequest = async (
     );
   }
 
+  const canonicalCacheUrl = buildCanonicalCacheUrl(targetUrl);
+  const now = Date.now();
+
+  // 1. L1 bounded isolate memory cache (works immediately on workers.dev)
+  const memEntry = memoryCache.get(canonicalCacheUrl);
+  if (memEntry) {
+    if (memEntry.expiresAt > now) {
+      const responseHeaders = new Headers(corsHeaders);
+      responseHeaders.set("Content-Type", memEntry.contentType);
+      responseHeaders.set("Cache-Control", `public, max-age=${memEntry.ttlSeconds}`);
+      responseHeaders.set("X-Cache", "HIT-MEM");
+      return new Response(memEntry.body, {
+        status: 200,
+        statusText: "OK",
+        headers: responseHeaders,
+      });
+    }
+    memoryCache.delete(canonicalCacheUrl);
+  }
+
+  // 2. Shared Cache API (caches.default — active on custom domains / compatible zones)
+  const cacheKeyRequest = new Request(canonicalCacheUrl, { method: "GET" });
+  if (cache) {
+    try {
+      const cachedResponse = await cache.match(cacheKeyRequest);
+      if (cachedResponse) {
+        const bodyText = await cachedResponse.text();
+        const contentType =
+          cachedResponse.headers.get("Content-Type") || "application/xml; charset=utf-8";
+        const ttlSeconds = parseMaxAgeSeconds(cachedResponse.headers.get("Cache-Control")) || 300;
+        setMemoryCacheEntry(canonicalCacheUrl, {
+          body: bodyText,
+          contentType,
+          ttlSeconds,
+          expiresAt: now + ttlSeconds * 1000,
+        });
+        const responseHeaders = new Headers(corsHeaders);
+        responseHeaders.set("Content-Type", contentType);
+        responseHeaders.set(
+          "Cache-Control",
+          cachedResponse.headers.get("Cache-Control") || `public, max-age=${ttlSeconds}`
+        );
+        responseHeaders.set("X-Cache", "HIT");
+        return new Response(bodyText, {
+          status: cachedResponse.status,
+          statusText: cachedResponse.statusText,
+          headers: responseHeaders,
+        });
+      }
+    } catch {
+      // Cache API unavailable or unsupported in current environment; continue to upstream
+    }
+  }
+
   const upstream = await fetchFn(targetUrl.toString(), {
     method: "GET",
     headers: {
@@ -164,16 +276,47 @@ export const handleRequest = async (
 
   const bodyText = await upstream.text();
   const ttlSeconds = getCacheTtlSeconds(targetUrl, upstream.status, bodyText);
+  const contentType =
+    upstream.headers.get("Content-Type") || "application/xml; charset=utf-8";
+
+  if (ttlSeconds > 0) {
+    setMemoryCacheEntry(canonicalCacheUrl, {
+      body: bodyText,
+      contentType,
+      ttlSeconds,
+      expiresAt: Date.now() + ttlSeconds * 1000,
+    });
+
+    if (cache) {
+      // Store CORS-free response so each caller receives only its own validated CORS headers
+      const cacheableResponse = new Response(bodyText, {
+        status: upstream.status,
+        statusText: upstream.statusText,
+        headers: {
+          "Content-Type": contentType,
+          "Cache-Control": `public, max-age=${ttlSeconds}`,
+        },
+      });
+      try {
+        const putPromise = cache.put(cacheKeyRequest, cacheableResponse).catch(() => {});
+        if (ctx) {
+          ctx.waitUntil(putPromise);
+        } else {
+          await putPromise;
+        }
+      } catch {
+        // Ignore Cache API write errors on environments where it is a no-op/unsupported
+      }
+    }
+  }
 
   const responseHeaders = new Headers(corsHeaders);
-  responseHeaders.set(
-    "Content-Type",
-    upstream.headers.get("Content-Type") || "application/xml; charset=utf-8"
-  );
+  responseHeaders.set("Content-Type", contentType);
   responseHeaders.set(
     "Cache-Control",
     ttlSeconds > 0 ? `public, max-age=${ttlSeconds}` : "no-store"
   );
+  responseHeaders.set("X-Cache", ttlSeconds > 0 ? "MISS" : "BYPASS");
 
   return new Response(bodyText, {
     status: upstream.status,
@@ -183,7 +326,8 @@ export const handleRequest = async (
 };
 
 const worker = {
-  fetch: (request: Request, env: Env): Promise<Response> => handleRequest(request, env),
+  fetch: (request: Request, env: Env, ctx: WorkerExecutionContext): Promise<Response> =>
+    handleRequest(request, env, fetch, ctx),
 };
 
 export default worker;

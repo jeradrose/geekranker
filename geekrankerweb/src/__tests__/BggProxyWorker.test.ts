@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  CacheLike,
+  clearMemoryCache,
   DEFAULT_ALLOWED_ORIGINS,
   Env,
   getCacheTtlSeconds,
@@ -15,7 +17,21 @@ const makeEnv = (overrides: Partial<Env> = {}): Env => ({
   ...overrides,
 });
 
+const makeMemoryCacheApi = (): { cache: CacheLike; store: Map<string, Response> } => {
+  const store = new Map<string, Response>();
+  const cache: CacheLike = {
+    match: async (req) => store.get(req.url)?.clone(),
+    put: async (req, res) => {
+      store.set(req.url, res.clone());
+    },
+  };
+  return { cache, store };
+};
+
 describe("BGG Proxy Worker (TECH-02)", () => {
+  beforeEach(() => {
+    clearMemoryCache();
+  });
   it("responds 204 with CORS headers to allowed OPTIONS preflight", async () => {
     const fetchSpy = vi.fn<typeof fetch>();
     const request = new Request(`${PROXY_BASE}/`, {
@@ -192,5 +208,91 @@ describe("BGG Proxy Worker (TECH-02)", () => {
     );
     expect(resErr.status).toBe(200);
     expect(resErr.headers.get("Cache-Control")).toBe("no-store");
+    expect(resErr.headers.get("X-Cache")).toBe("BYPASS");
+  });
+
+  it("serves repeat /xmlapi2/thing and /xmlapi2/search requests from L1 memory cache across www/apex hosts with per-caller CORS headers", async () => {
+    const xmlBody = `<items><item id="224517"><name type="primary" value="Brass: Birmingham"/></item></items>`;
+    const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(xmlBody, {
+        status: 200,
+        headers: { "Content-Type": "text/xml; charset=utf-8" },
+      })
+    );
+
+    const first = await handleRequest(
+      new Request(`${PROXY_BASE}/?url=${encodeURIComponent("https://boardgamegeek.com/xmlapi2/search?query=brass&type=boardgame")}`, {
+        method: "GET",
+        headers: { Origin: DEFAULT_ALLOWED_ORIGINS[0] },
+      }),
+      makeEnv(),
+      fetchSpy
+    );
+    expect(first.status).toBe(200);
+    expect(first.headers.get("X-Cache")).toBe("MISS");
+    expect(first.headers.get("Access-Control-Allow-Origin")).toBe(DEFAULT_ALLOWED_ORIGINS[0]);
+
+    const second = await handleRequest(
+      new Request(`${PROXY_BASE}/?url=${encodeURIComponent("https://www.boardgamegeek.com/xmlapi2/search?query=brass&type=boardgame")}`, {
+        method: "GET",
+        headers: { Origin: "http://localhost:3000" },
+      }),
+      makeEnv(),
+      fetchSpy
+    );
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(second.status).toBe(200);
+    expect(second.headers.get("X-Cache")).toBe("HIT-MEM");
+    expect(second.headers.get("Access-Control-Allow-Origin")).toBe("http://localhost:3000");
+    expect(await second.text()).toBe(xmlBody);
+  });
+
+  it("persists CORS-free responses in Cache API via ctx.waitUntil and serves HIT with caller Origin", async () => {
+    const targetUrl = "https://boardgamegeek.com/xmlapi2/thing?id=174430&stats=1";
+    const xmlBody = `<items><item id="174430"><name type="primary" value="Gloomhaven"/></item></items>`;
+    const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(xmlBody, {
+        status: 200,
+        headers: { "Content-Type": "text/xml; charset=utf-8" },
+      })
+    );
+    const { cache, store } = makeMemoryCacheApi();
+    const pending: Promise<unknown>[] = [];
+    const ctx = { waitUntil: (p: Promise<unknown>) => pending.push(p) };
+
+    const first = await handleRequest(
+      new Request(`${PROXY_BASE}/?url=${encodeURIComponent(targetUrl)}`, {
+        method: "GET",
+        headers: { Origin: DEFAULT_ALLOWED_ORIGINS[0] },
+      }),
+      makeEnv(),
+      fetchSpy,
+      ctx,
+      cache
+    );
+    expect(first.headers.get("X-Cache")).toBe("MISS");
+    await Promise.all(pending);
+
+    const stored = store.get(targetUrl);
+    expect(stored).toBeDefined();
+    expect(stored?.headers.get("Access-Control-Allow-Origin")).toBeNull();
+    expect(stored?.headers.get("Cache-Control")).toBe("public, max-age=3600");
+
+    // Simulate cold isolate (empty L1 memory cache)
+    clearMemoryCache();
+    const second = await handleRequest(
+      new Request(`${PROXY_BASE}/?url=${encodeURIComponent(targetUrl)}`, {
+        method: "GET",
+        headers: { Origin: "http://localhost:3000" },
+      }),
+      makeEnv(),
+      fetchSpy,
+      ctx,
+      cache
+    );
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(second.headers.get("X-Cache")).toBe("HIT");
+    expect(second.headers.get("Access-Control-Allow-Origin")).toBe("http://localhost:3000");
+    expect(await second.text()).toBe(xmlBody);
   });
 });
