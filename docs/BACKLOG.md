@@ -8,15 +8,15 @@
 
 ## Executive Summary
 
-Last audited at `master` commit `c32722e` (Dec 31, 2026); updated with Batch 1 (`BUG-24`, `TECH-09`, `TECH-11`, `TECH-14`).
+Last audited at `master` commit `c32722e` (Dec 31, 2026); updated through Batch 2 (`BUG-24`, `TECH-09`, `TECH-11`, `TECH-14`, `FEAT-08`, `TECH-04`, `TECH-10`).
 
 Geek Ranker has moved to **React 18 / TypeScript / MUI v5 / Vite 6 / Vitest 5 / jsdom 31**, backed by a **Cloudflare Worker BGG auth proxy** (`bgg-proxy/`) and **Cloudflare Web Analytics** (`www.geekranker.com`).
 
-- **Current health:** `27/27` Vitest suites (`209/209` tests) passing, `tsc --noEmit` clean, `npm audit` at **0 vulnerabilities**, and strict-mode console warning audit passing with 0 warnings/errors.
-- **Progress against original backlog:** All `P0` and `P1` items are closed, **30 of 30 audited bugs** are fixed, and **23 items remain open** (`0` P0, `0` P1, `11` P2, `9` P3, `3` P4) including the Dec 31 follow-up roadmap additions.
+- **Current health:** `29/29` Vitest suites (`230/230` tests) passing, `tsc --noEmit` clean, `npm audit` at **0 vulnerabilities**, and strict-mode console warning audit passing with 0 warnings/errors.
+- **Progress against original backlog:** All `P0` and `P1` items are closed, **30 of 30 audited bugs** are fixed, and **20 items remain open** (`0` P0, `0` P1, `8` P2, `9` P3, `3` P4) including the Dec 31 follow-up roadmap additions.
 - **Recommended Next Batches:**
   1. ~~**Batch 1 — Reliability, Caching & Hook Cleanup:** `TECH-09` (shared `bgg-proxy` caching), `TECH-11` (Error Boundary), `TECH-14` (analytics `spa: false`), `BUG-24` (pure URL sync + immutable score/rank derivation).~~ *(Completed Dec 31, 2026)*
-  2. **Batch 2 — Data Unlock:** `TECH-04` (cache schema versioning) + `TECH-10` (`game-<id>` TTL + Refresh) → **`FEAT-08`** (Mechanics, Categories, Designers, Publishers, Min Age, BGG Rank).
+  2. ~~**Batch 2 — Data Unlock:** `TECH-04` (cache schema versioning) + `TECH-10` (`game-<id>` TTL + Refresh) → **`FEAT-08`** (Mechanics, Categories, Designers, Publishers, Min Age, BGG Rank).~~ *(Completed Dec 31, 2026)*
   3. **Batch 3 — Search & Discovery Upgrade:** **`FEAT-16`** (Option 3 static rank-sorted search index; also unlocks `FEAT-15`).
 - **Also shipped beyond the original backlog:** BGG game name/ID autocomplete with instant-add `By Game` UX, smart BGG URL/`[thing]` paste parsing with tab auto-switching, conditional Status Matching (`ANY`/`ALL`), mobile scroll/sticky-header/Android drawer polish, Dependabot/audit sweep, and runtime console warning cleanup.
 
@@ -28,12 +28,11 @@ Geek Ranker has moved to **React 18 / TypeScript / MUI v5 / Vite 6 / Vitest 5 / 
 
 _None — all 30 audited bugs are closed._
 
-### 2. Open Feature Requests (8)
+### 2. Open Feature Requests (7)
 
 | ID | Title | Priority | Complexity | Reporter | Recommendation / Notes |
 | :--- | :--- | :---: | :---: | :--- | :--- |
 | **FEAT-07** | Customizable Player Count vote weighting (e.g., equal weight for "Best" and "Recommended", or user-adjustable slider) | **P2** | 2 | `@Roygbiiv` | **Worth considering.** Currently hardcoded to Best = `1.0`, Recommended = `0.75`, Not Recommended = `0.0` (`GrApi.ts`). Adding a simple mode toggle in Settings (e.g., `"Prefer Best (100/75)"` vs `"Best = Recommended (100/100)"` or a slider for Recommended weight) is very clean because `bestPercent` and `recommendedPercent` are already stored on `PlayerCountStats`. Requires calculating scores dynamically rather than only at cache time. |
-| **FEAT-08** | Support additional BGG metadata: Mechanics, Categories/Genres, Designers, Publishers, Min Age, BGG Rank | **P2** | 3 | `@jader201` | **High value, moderate complexity.** BGG's `thing` XML already returns `<link>` entries (`boardgamecategory`, `boardgamemechanic`, `boardgamefamily`, `boardgamedesigner`, `boardgameartist`, `boardgamepublisher`) and `minage`—no extra API calls needed. Existing cached `game-<id>` entries lack these fields, so pair with `TECH-04` cache schema versioning plus multi-select filter UI and compact display chips/columns. |
 | **FEAT-11** | Improved multi-username input (chip/tag input or comma separation instead of space + quotes) | **P2** | 2 | `@Team Pixie`, `@Le Yann` | **Worth considering.** Quotes workaround (`"Team Pixie"`) works but isn't discoverable. Replacing the raw text field with an MUI chip/tag input (or supporting comma-separated usernames + clear helper text) eliminates username-with-spaces friction permanently. |
 | **FEAT-12** | In-app Help / Formula Guide explaining GR Index & Settings | **P2** | 2 | `@cicerunner`, `@ZeekLTK` | **Worth considering.** Breakdown poppers (`UX-03`) and the Game Detail Drawer (`UX-10`) already explain individual scores, but a clean `?` Help modal/drawer explaining GR Index math, Ideal Weight/Time/Year curves, and Settings options is still open. |
 | **FEAT-13** | Game Night Voting (share a filtered shortlist and let friends vote on what to play) | **P3** | 5 | `@jader201`, `@pancakesown`, `@PrinceHamlet` | **Ambitious flagship feature.** Lets a host load combined collections, narrow down to a shortlist, create a shareable "Game Night Poll" link, and let friends vote (Ranked Choice / Approval / Top-3) in real time without accounts. Requires lightweight backend + storage (e.g., Cloudflare Workers + D1/KV), expiration/cleanup, and basic anti-spam. |
@@ -52,13 +51,11 @@ _None — all 30 audited bugs are closed._
 | **UX-12** | Saved Lists / Bookmarks & "Load BGG Hotness" quick button | **P4** | 2 | `Antigravity` | Let users bookmark favorite GeekLists/threads/groups locally, and add a 1-click "BGG Hot 50" loader (using BGG's official `/xmlapi2/hot?type=boardgame` endpoint). |
 | **UX-14** | Sticky `Game` column on horizontal scroll | **P2** | 2 | `Antigravity` | Split out from `UX-11`. Pin the `Game` column (`position: sticky; left: 0`) when scrolling wide tables horizontally — high everyday payoff on mobile (~64% of visits) and multi-user desktop tables. |
 
-### 4. Open Tech Debt & Infrastructure (9)
+### 4. Open Tech Debt & Infrastructure (7)
 
 | ID | Title | Priority | Complexity | Reporter | Details & Rationale |
 | :--- | :--- | :---: | :---: | :--- | :--- |
-| **TECH-04** | Add cache schema versioning & fix `localStorage` cache management (or move to IndexedDB) | **P2** | 2 | `Antigravity` | Needed for `FEAT-08` (new BGG fields) and to eliminate `localStorage` 5MB quota pressure on large collections like `@nightcrawler555`'s 4,000-game wishlist. |
 | **TECH-08** | Optimize large-list rendering performance (200–1,000+ rows) | **P3** | 2 | `@jader201`, `Antigravity` | **Partially improved in `85e4c94`** (memoized filtering/sorting + removed status-toggle flash). Still open: plain HTML/CSS classes inside table rows instead of per-bar `styled-components`, and `useTransition` for Settings toggles. Only adopt virtualization (`@tanstack/react-virtual`) if production builds still lag at 200+ rows. |
-| **TECH-10** | `game-<id>` cache TTL (14–30 days) + manual Refresh action | **P2** | 2 | `Antigravity` | User collections expire after 24h, but individual `game-<id>` entries never expire unless evicted or cleared. Adding a 14–30 day TTL (plus a refresh action) prevents newer games' ratings, weights, and player-count polls from going stale silently. Pairs with `TECH-04`. |
 | **TECH-12** | Follow-up modularization of `App.tsx` (1,899 lines) & `GameRanker.tsx` (1,137 lines) | **P2** | 3 | `Antigravity` | **Partially addressed in `0a66937`** (`urlState.ts` extracted). Remaining: extract a game loader hook and `GameRanker.tsx` table row/header subcomponents before larger features like `FEAT-08` and `UX-05`. |
 | **TECH-13** | Bundle code-splitting (lazy drawers + Vite `manualChunks`) | **P3** | 1 | `Antigravity` | Production JS is `606.58 kB` (`194.52 kB` gzip), above Vite's `500 kB` chunk warning. Lazy-load `SettingsDrawer` and `GameDetailDrawer` and split `@mui` vendor chunks for faster initial mobile loads. |
 | **TECH-15** | Playwright E2E smoke tests (desktop + 390px mobile) | **P3** | 3 | `Antigravity` | Add real-browser smoke tests covering sticky headers, Android drawer scroll, autocomplete taps, and remove/undo flows that jsdom cannot verify. |
@@ -72,7 +69,7 @@ _None — all 30 audited bugs are closed._
 
 - **P0 (Must Fix / Implement):** 0 open
 - **P1 (High Priority):** 0 open
-- **P2 (Medium Priority):** 11 open (`FEAT-07`, `FEAT-08`, `FEAT-11`, `FEAT-12`, `FEAT-16`, `UX-05`, `UX-06`, `UX-14`, `TECH-04`, `TECH-10`, `TECH-12`)
+- **P2 (Medium Priority):** 8 open (`FEAT-07`, `FEAT-11`, `FEAT-12`, `FEAT-16`, `UX-05`, `UX-06`, `UX-14`, `TECH-12`)
 - **P3 (Low Priority):** 9 open (`FEAT-13`, `FEAT-14`, `UX-07`, `UX-11`, `TECH-08`, `TECH-13`, `TECH-15`, `TECH-16`, `TECH-17`)
 - **P4 (Someday / Maybe):** 3 open (`FEAT-15`, `UX-12`, `TECH-18`)
 
@@ -115,7 +112,7 @@ _None — all 30 audited bugs are closed._
 | **BUG-29** | P3 | Typos & copy-paste errors across intro cards, tips, meta description, and CSS | `561c850` |
 | **BUG-30** | P3 | Zero-game thread / GeekList silently fell back to intro card | `c494b1d` |
 
-### Closed Feature Requests (8)
+### Closed Feature Requests (9)
 
 | ID | Priority | Title | Commit(s) |
 | :--- | :---: | :--- | :--- |
@@ -125,6 +122,7 @@ _None — all 30 audited bugs are closed._
 | **FEAT-04** | P1 | BGG collection status filters & compact `Status` / `Plays` columns | `a0f8a42`, `650b53c` |
 | **FEAT-05** | P1 | Cross-reference / Intersect lists (`Match ANY` vs `Match ALL`) | `79605c0`, `650b53c` |
 | **FEAT-06** | P2 | Allow hiding and restoring specific games on any list (with Undo snackbar) | `53854da`, `3a9a7fe` |
+| **FEAT-08** | P2 | BGG metadata: BGG Rank (incl. compilation base-game fallback), Community/Published Age, Categories, Mechanics, Designers, Publishers (drawer, opt-in columns, dynamic facet filters, URL sync, CSV) | `0c4d660`, `9b602be`, `673f5d4`, `9b60924`, `24b8b74`, `d4ab578` |
 | **FEAT-09** | P2 | Year, Weight, and Playtime Min/Max range filters + toolbar chips + input sanitization | `110ac9d`, `aba29a9`, `83a5580` |
 | **FEAT-10** | P2 | Privacy-friendly usage analytics (Cloudflare Web Analytics beacon) | `e1d2559` |
 
@@ -141,18 +139,20 @@ _None — all 30 audited bugs are closed._
 | **UX-10** | P2 | Game Detail slide-over drawer with GR Index breakdown & stacked player-count polls | `2a4c794`, `3a9a7fe`, `de80d94` |
 | **UX-13** | P2 | "All" toggle in Settings drawer header to reveal Advanced settings on any tab | `9ea05cc`, `bc7bf60`, `6071a98` |
 
-### Closed Tech Debt & Infrastructure (10)
+### Closed Tech Debt & Infrastructure (12)
 
 | ID | Priority | Title | Commit(s) |
 | :--- | :---: | :--- | :--- |
 | **TECH-01** | P0 | Comprehensive Vitest + React Testing Library baseline & regression suite | `b76a884`, `b93faac`, `4901545`, `2f5397e`, `dc062c9`, `61f80a4`, `187a689`, `826cf4f` |
 | **TECH-02** | P1 | Cloudflare Worker BGG auth proxy (`bgg-proxy/`) + LAN dev proxy route | `c3e5b63`, `8a5b89d` |
 | **TECH-03** | P1 | Initial modular extraction (`filtering`, `scoring`, `sorting`, `csv`, `LoadingOverlay`, `IntroCards`, `SettingsDrawer`) | `a48c412`, `11139ed`, `1211067`, `79ab13a`, `82eb6e3`, `fc7a9ea` |
+| **TECH-04** | P2 | Game cache schema versioning (`schemaVersion = 3`) in `localStorage` | `0ef6403`, `9b60924` |
 | **TECH-05** | P1 | Repo hygiene: retired legacy C# backend, GCP deploy, and VS project files | `a8e0f3e` |
 | **TECH-06A** | P1 | Migrated build & test toolchain from Create React App to Vite + Vitest | `e523968`, `4c7f49a`, `98696b0` |
 | **TECH-06B** | P2 | Replaced `xml2js` + Node polyfills with native browser `DOMParser` | `e6370a0`, `303ba6d` |
 | **TECH-07** | P1 | GitHub Actions CI workflow (`tsc --noEmit`, tests, build) | `03613cc` |
 | **TECH-09** | P1 | Shared Cache API (`caches.default`) + bounded L1 isolate cache & observability in `bgg-proxy` | `f578445` |
+| **TECH-10** | P2 | 14-day `game-<id>` cache TTL + targeted Refresh action with inline spinner | `0ef6403`, `24b8b74`, `d4ab578` |
 | **TECH-11** | P2 | React ErrorBoundary with Reload & Clear cache recovery UI | `c7ca47b` |
 | **TECH-14** | P3 | Disable SPA pageview inflation (`"spa": false`) in Cloudflare Web Analytics | `b8590ee` |
 
