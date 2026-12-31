@@ -1429,7 +1429,13 @@ function App() {
               <Form $compact={hasLoadedGames}>
               {getIsMobileView(screenWidth) ?
                 <FormControl variant="standard">
-                  <Select value={tab} onChange={e => setTab(e.target.value as SelectedTab)} MenuProps={{ disableScrollLock: true }}>
+                  <Select
+                    name="selectedTab"
+                    value={tab}
+                    onChange={e => setTab(e.target.value as SelectedTab)}
+                    inputProps={{ id: 'mobile-tab-input', 'aria-label': 'Select mode' }}
+                    MenuProps={{ disableScrollLock: true }}
+                  >
                     <MenuItem value="user">By Username</MenuItem>
                     <MenuItem value="thread">By Thread</MenuItem>
                     <MenuItem value="geeklist">By GeekList</MenuItem>

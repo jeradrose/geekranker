@@ -1079,11 +1079,12 @@ function GameRanker({
         const perPageSelect = (
           <Select
             variant='standard'
+            name='gamesPerPage'
             value={gamesPerPage.toString()}
             onChange={event => setGamesPerPage(parseInt(event.target.value))}
             size="small"
             sx={{ mr: isCondensedFooter ? 0.5 : 1 }}
-            inputProps={{ 'aria-label': 'Games per page' }}
+            inputProps={{ id: 'games-per-page-input', 'aria-label': 'Games per page' }}
             MenuProps={{ disableScrollLock: true }}
           >
             {["25", "50", "100", "200", "500", "1000"].map(x => <MenuItem key={`games-per-page-select-${x}`} value={x}>{x}</MenuItem>)}

@@ -492,6 +492,7 @@ function SettingsDrawer({
                   value={sort}
                   onChange={event => setSort(event.target.value)}
                   size="small"
+                  inputProps={{ id: 'settings-sort-input', 'aria-label': 'Sort' }}
                   MenuProps={{ disableScrollLock: true }}
                 >
                   {sortOptions.map((sortOption: SortOptions) => (
@@ -622,6 +623,8 @@ function SettingsDrawer({
               <FilterLabel>Weight (1–5):</FilterLabel>
               <RangeRow>
                 <TextField
+                  id="min-weight"
+                  name="minWeight"
                   size="small"
                   variant="outlined"
                   placeholder="Min"
@@ -636,6 +639,8 @@ function SettingsDrawer({
                 />
                 <RangeDash>–</RangeDash>
                 <TextField
+                  id="max-weight"
+                  name="maxWeight"
                   size="small"
                   variant="outlined"
                   placeholder="Max"
@@ -652,6 +657,8 @@ function SettingsDrawer({
               <FilterLabel>Playtime (min):</FilterLabel>
               <RangeRow>
                 <TextField
+                  id="min-time"
+                  name="minTime"
                   size="small"
                   variant="outlined"
                   placeholder="Min"
@@ -666,6 +673,8 @@ function SettingsDrawer({
                 />
                 <RangeDash>–</RangeDash>
                 <TextField
+                  id="max-time"
+                  name="maxTime"
                   size="small"
                   variant="outlined"
                   placeholder="Max"
@@ -682,6 +691,8 @@ function SettingsDrawer({
               <FilterLabel>Year:</FilterLabel>
               <RangeRow>
                 <TextField
+                  id="min-year"
+                  name="minYear"
                   size="small"
                   variant="outlined"
                   placeholder="Min"
@@ -696,6 +707,8 @@ function SettingsDrawer({
                 />
                 <RangeDash>–</RangeDash>
                 <TextField
+                  id="max-year"
+                  name="maxYear"
                   size="small"
                   variant="outlined"
                   placeholder="Max"
