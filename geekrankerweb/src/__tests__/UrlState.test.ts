@@ -59,4 +59,32 @@ describe("domain/urlState", () => {
     expect(parsed.searchParams.get("sgi")).toBe("0");
     expect(parsed.searchParams.get("iw")).toBe("2.5");
   });
+
+  it("includes and serializes FEAT-08 rank, age, and metadata params across tabs", () => {
+    const url = buildQueryUrl(
+      "/",
+      "user",
+      makeDefaultQueryValues({
+        [QueryParams.ShowBggRank]: true,
+        [QueryParams.ShowAge]: true,
+        [QueryParams.MaxAge]: 10,
+        [QueryParams.FilterCategories]: "Animals|Economic",
+        [QueryParams.FilterMechanics]: "Hand Management|Tile Placement",
+        [QueryParams.MechanicMatchMode]: "any",
+        [QueryParams.FilterDesigners]: "Martin Wallace",
+        [QueryParams.FilterPublishers]: "Roxley",
+      }),
+    );
+
+    const parsed = new URL(`https://www.geekranker.com${url}`);
+    expect(parsed.searchParams.get("sbr")).toBe("1");
+    expect(parsed.searchParams.get("sage")).toBe("1");
+    expect(parsed.searchParams.get("amax")).toBe("10");
+    expect(parsed.searchParams.get("cat")).toBe("Animals|Economic");
+    expect(parsed.searchParams.get("catm")).toBeNull();
+    expect(parsed.searchParams.get("mech")).toBe("Hand Management|Tile Placement");
+    expect(parsed.searchParams.get("mechm")).toBe("any");
+    expect(parsed.searchParams.get("des")).toBe("Martin Wallace");
+    expect(parsed.searchParams.get("pub")).toBe("Roxley");
+  });
 });

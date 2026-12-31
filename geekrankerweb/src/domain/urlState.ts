@@ -57,6 +57,17 @@ export const getShouldIncludeQueryParam = (tab: SelectedTab, queryParam: QueryPa
     case QueryParams.MaxTime: return true;
     case QueryParams.MinYear: return true;
     case QueryParams.MaxYear: return true;
+    case QueryParams.ShowBggRank: return true;
+    case QueryParams.ShowAge: return true;
+    case QueryParams.MaxAge: return true;
+    case QueryParams.FilterCategories: return true;
+    case QueryParams.FilterMechanics: return true;
+    case QueryParams.FilterDesigners: return true;
+    case QueryParams.FilterPublishers: return true;
+    case QueryParams.CategoryMatchMode: return true;
+    case QueryParams.MechanicMatchMode: return true;
+    case QueryParams.DesignerMatchMode: return true;
+    case QueryParams.PublisherMatchMode: return true;
   }
 };
 

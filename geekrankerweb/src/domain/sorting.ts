@@ -1,5 +1,5 @@
 import { Game } from "../models";
-import { SortDirection, getDefaultSortDirection, getGameUserRating } from "../Utilities";
+import { SortDirection, getDefaultSortDirection, getEffectiveMinAge, getGameUserRating } from "../Utilities";
 import { getAvgUserRatings } from "./scoring";
 import { getGameStatusSortScore, getGameTotalPlays } from "./status";
 
@@ -50,7 +50,23 @@ export const getSortedGames = (
             : (b.geekListSequence || 0) - (a.geekListSequence || 0)
         ) :
           (sort === 'geek-rating') ? [...filteredGames].sort((a, b) => dir * (a.geekRating - b.geekRating)) :
-            (sort === 'player-rating') ? [...filteredGames].sort((a, b) => dir * (a.avgPlayerRating - b.avgPlayerRating)) :
+            (sort === 'bgg-rank') ? [...filteredGames].sort((a, b) => {
+              const aRank = a.bggRank && a.bggRank > 0 ? a.bggRank : 0;
+              const bRank = b.bggRank && b.bggRank > 0 ? b.bggRank : 0;
+              if (!aRank && !bRank) return 0;
+              if (!aRank) return 1;
+              if (!bRank) return -1;
+              return dir * (aRank - bRank);
+            }) :
+              (sort === 'age') ? [...filteredGames].sort((a, b) => {
+                const aAge = getEffectiveMinAge(a);
+                const bAge = getEffectiveMinAge(b);
+                if (!aAge && !bAge) return 0;
+                if (!aAge) return 1;
+                if (!bAge) return -1;
+                return dir * (aAge - bAge);
+              }) :
+                (sort === 'player-rating') ? [...filteredGames].sort((a, b) => dir * (a.avgPlayerRating - b.avgPlayerRating)) :
               (sort === 'weight') ? [...filteredGames].sort((a, b) => dir * (a.avgWeight - b.avgWeight)) :
                 ((sort as string).startsWith('playercount-')) ? getGamesSortedByPlayerCount(filteredGames, parseInt(sort.split("-")[1]), direction) :
                   (sort === 'time') ? [...filteredGames].sort((a, b) => dir * (a.maxPlayTime - b.maxPlayTime)) :

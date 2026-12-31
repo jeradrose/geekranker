@@ -153,6 +153,8 @@ describe('Utilities', () => {
         'Plays',
         'Average Rating',
         'Geek Rating',
+        'BGG Rank',
+        'Age',
         'Weight',
         'Time',
         '# in Thread',

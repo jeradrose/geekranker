@@ -1,7 +1,13 @@
 import { Game, UserStats } from "../models";
-import { ListMatchMode, SelectedTab, StatusMatchMode } from "../Utilities";
+import { ListMatchMode, MetadataMatchMode, SelectedTab, StatusMatchMode, getEffectiveMinAge } from "../Utilities";
 
 export type GameIdFilter = "all" | "only-selected" | "hide-selected";
+export type MetadataFacetField = "categories" | "mechanics" | "designers" | "publishers";
+
+export interface MetadataFacetOption {
+  value: string;
+  count: number;
+}
 
 export interface FilterOptions {
   tab: SelectedTab;
@@ -32,7 +38,52 @@ export interface FilterOptions {
   maxTime?: number;
   minYear?: number;
   maxYear?: number;
+  maxAge?: number;
+  selectedCategories?: string[];
+  categoryMatchMode?: MetadataMatchMode;
+  selectedMechanics?: string[];
+  mechanicMatchMode?: MetadataMatchMode;
+  selectedDesigners?: string[];
+  designerMatchMode?: MetadataMatchMode;
+  selectedPublishers?: string[];
+  publisherMatchMode?: MetadataMatchMode;
 }
+
+const matchesMetadataList = (
+  gameValues: string[] | undefined,
+  selected: string[] | undefined,
+  mode: MetadataMatchMode = "all",
+): boolean => {
+  if (!selected?.length) return true;
+  if (!gameValues?.length) return false;
+  const valueSet = new Set(gameValues);
+  return mode === "any"
+    ? selected.some(val => valueSet.has(val))
+    : selected.every(val => valueSet.has(val));
+};
+
+export const getMetadataFacetCounts = (
+  games: Game[],
+  field: MetadataFacetField,
+): MetadataFacetOption[] => {
+  const counts = new Map<string, number>();
+  for (const game of games) {
+    const values = game[field];
+    if (!values?.length) continue;
+    const seen = new Set<string>();
+    for (const value of values) {
+      const trimmed = value.trim();
+      if (!trimmed || seen.has(trimmed)) continue;
+      seen.add(trimmed);
+      counts.set(trimmed, (counts.get(trimmed) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .map(([value, count]) => ({ value, count }))
+    .sort((a, b) =>
+      b.count - a.count || a.value.localeCompare(b.value, undefined, { sensitivity: "base" })
+    );
+};
 
 export const getActiveStatusPredicates = (options: FilterOptions): Array<(us: UserStats) => boolean> => {
   const predicates: Array<(us: UserStats) => boolean> = [];
@@ -145,6 +196,24 @@ export const getFilteredGames = (games: Game[], options: FilterOptions): Game[] 
         if (!g.yearPublished) return false;
         if (minYear !== undefined && g.yearPublished < minYear) return false;
         if (maxYear !== undefined && g.yearPublished > maxYear) return false;
+      }
+
+      if (options.maxAge !== undefined) {
+        const age = getEffectiveMinAge(g);
+        if (age <= 0 || age > options.maxAge) return false;
+      }
+
+      if (!matchesMetadataList(g.categories, options.selectedCategories, options.categoryMatchMode)) {
+        return false;
+      }
+      if (!matchesMetadataList(g.mechanics, options.selectedMechanics, options.mechanicMatchMode)) {
+        return false;
+      }
+      if (!matchesMetadataList(g.designers, options.selectedDesigners, options.designerMatchMode)) {
+        return false;
+      }
+      if (!matchesMetadataList(g.publishers, options.selectedPublishers, options.publisherMatchMode)) {
+        return false;
       }
 
       return true;

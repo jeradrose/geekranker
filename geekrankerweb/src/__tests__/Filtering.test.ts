@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../models';
-import { FilterOptions, getFilteredGames, matchesGameSearch } from '../domain/filtering';
-import { formatRangeFilterLabel, parseOptionalNumber, sanitizeDecimalInput, sanitizeIntegerInput } from '../Utilities';
+import { FilterOptions, getFilteredGames, getMetadataFacetCounts, matchesGameSearch } from '../domain/filtering';
+import { getSortedGames } from '../domain/sorting';
+import { getCsvFromGames } from '../domain/csv';
+import { formatRangeFilterLabel, getDefaultSortDirection, getEffectiveMinAge, parseOptionalNumber, parseStringList, sanitizeDecimalInput, sanitizeIntegerInput, serializeStringList } from '../Utilities';
 
 const createGame = (overrides: Partial<Game> = {}): Game => {
   const gameId = overrides.gameId ?? 1;
@@ -291,5 +293,138 @@ describe('Status Matching (ANY / ALL)', () => {
         listMatchMode: 'all',
       })).map(g => g.gameId),
     ).toEqual([4]);
+  });
+});
+
+describe('FEAT-08: metadata helpers, filtering, sorting, and CSV export', () => {
+  const metaGames = [
+    createGame({
+      gameId: 1,
+      name: 'Brass: Birmingham',
+      bggRank: 1,
+      minAge: 14,
+      communityMinAge: 12,
+      categories: ['Economic', 'Industry / Manufacturing'],
+      mechanics: ['Hand Management', 'Network and Route Building'],
+      designers: ['Martin Wallace', 'Gavan Brown'],
+      publishers: ['Roxley'],
+    }),
+    createGame({
+      gameId: 2,
+      name: 'Cascadia',
+      bggRank: 50,
+      minAge: 10,
+      categories: ['Animals', 'Abstract Strategy'],
+      mechanics: ['Tile Placement', 'Pattern Building'],
+      designers: ['Randy Flynn'],
+      publishers: ['Flatout Games'],
+    }),
+    createGame({
+      gameId: 3,
+      name: 'Hand Engine',
+      bggRank: 200,
+      communityMinAge: 14,
+      categories: ['Economic'],
+      mechanics: ['Hand Management', 'Tile Placement'],
+      designers: ['Martin Wallace'],
+      publishers: ['Roxley'],
+    }),
+    createGame({
+      gameId: 4,
+      name: 'Unranked Mystery',
+    }),
+  ];
+
+  it('round-trips pipe-delimited string lists preserving commas and spaces', () => {
+    const serialized = serializeStringList(['Hand Management', 'Action, Dexterity', 'Hand Management', '  ']);
+    expect(serialized).toBe('Action, Dexterity|Hand Management');
+    expect(parseStringList(serialized)).toEqual(['Action, Dexterity', 'Hand Management']);
+    expect(parseStringList('')).toEqual([]);
+  });
+
+  it('prefers communityMinAge over published minAge and filters inclusively by maxAge', () => {
+    expect(getEffectiveMinAge(metaGames[0])).toBe(12);
+    expect(getEffectiveMinAge(metaGames[1])).toBe(10);
+    expect(getEffectiveMinAge(metaGames[2])).toBe(14);
+    expect(getEffectiveMinAge(metaGames[3])).toBe(0);
+
+    expect(
+      getFilteredGames(metaGames, baseFilterOptions({ maxAge: 12 })).map(g => g.gameId),
+    ).toEqual([1, 2]);
+  });
+
+  it('filters metadata with ALL (default) and ANY match modes', () => {
+    expect(
+      getFilteredGames(metaGames, baseFilterOptions({
+        selectedMechanics: ['Hand Management', 'Tile Placement'],
+      })).map(g => g.gameId),
+    ).toEqual([3]);
+
+    expect(
+      getFilteredGames(metaGames, baseFilterOptions({
+        selectedMechanics: ['Hand Management', 'Tile Placement'],
+        mechanicMatchMode: 'any',
+      })).map(g => g.gameId),
+    ).toEqual([1, 2, 3]);
+
+    expect(
+      getFilteredGames(metaGames, baseFilterOptions({
+        selectedCategories: ['Economic'],
+        selectedDesigners: ['Martin Wallace'],
+        selectedPublishers: ['Roxley'],
+      })).map(g => g.gameId),
+    ).toEqual([1, 3]);
+  });
+
+  it('computes facet counts sorted by count desc then alphabetical', () => {
+    expect(getMetadataFacetCounts(metaGames, 'mechanics')).toEqual([
+      { value: 'Hand Management', count: 2 },
+      { value: 'Tile Placement', count: 2 },
+      { value: 'Network and Route Building', count: 1 },
+      { value: 'Pattern Building', count: 1 },
+    ]);
+  });
+
+  it('sorts bgg-rank and age ascending by default with missing values always last', () => {
+    expect(getDefaultSortDirection('bgg-rank')).toBe('asc');
+    expect(getDefaultSortDirection('age')).toBe('asc');
+
+    expect(getSortedGames(metaGames, 'bgg-rank', ['alice'], 'asc').map(g => g.gameId)).toEqual([1, 2, 3, 4]);
+    expect(getSortedGames(metaGames, 'bgg-rank', ['alice'], 'desc').map(g => g.gameId)).toEqual([3, 2, 1, 4]);
+
+    expect(getSortedGames(metaGames, 'age', ['alice'], 'asc').map(g => g.gameId)).toEqual([2, 1, 3, 4]);
+    expect(getSortedGames(metaGames, 'age', ['alice'], 'desc').map(g => g.gameId)).toEqual([3, 1, 2, 4]);
+  });
+
+  it('exports BGG Rank, Age, and semicolon-delimited metadata in CSV when enabled', () => {
+    const csv = getCsvFromGames({
+      games: [metaGames[0], metaGames[3]],
+      activeUsernames: ['alice'],
+      showGameId: false,
+      showThreadSequence: false,
+      showGeekListSequence: false,
+      showGrIndex: false,
+      showUserRating: false,
+      showIndividualUserRatings: false,
+      showPlayerRating: false,
+      showGeekRating: false,
+      showBggRank: true,
+      showAge: true,
+      showPlayerCount: false,
+      playerCounts: [],
+      showWeight: false,
+      showTime: false,
+      showYear: false,
+      includeMetadata: true,
+    });
+
+    const lines = csv.split('\n');
+    expect(lines[0]).toBe('Game,BGG Link,BGG Rank,Age,Categories,Mechanics,Designers,Publishers');
+    expect(lines[1]).toBe(
+      '"Brass: Birmingham",https://www.boardgamegeek.com/boardgame/1,1,12,"Economic; Industry / Manufacturing","Hand Management; Network and Route Building","Martin Wallace; Gavan Brown","Roxley"',
+    );
+    expect(lines[2]).toBe(
+      '"Unranked Mystery",https://www.boardgamegeek.com/boardgame/4,,,"","","",""',
+    );
   });
 });

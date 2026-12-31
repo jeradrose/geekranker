@@ -633,6 +633,17 @@ function App() {
     [QueryParams.MaxTime]: maxTime,
     [QueryParams.MinYear]: minYear,
     [QueryParams.MaxYear]: maxYear,
+    [QueryParams.ShowBggRank]: false,
+    [QueryParams.ShowAge]: false,
+    [QueryParams.MaxAge]: undefined,
+    [QueryParams.FilterCategories]: undefined,
+    [QueryParams.FilterMechanics]: undefined,
+    [QueryParams.FilterDesigners]: undefined,
+    [QueryParams.FilterPublishers]: undefined,
+    [QueryParams.CategoryMatchMode]: "all",
+    [QueryParams.MechanicMatchMode]: "all",
+    [QueryParams.DesignerMatchMode]: "all",
+    [QueryParams.PublisherMatchMode]: "all",
   }
 
   const getShowGameId = () => showGameId;

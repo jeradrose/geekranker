@@ -1,5 +1,5 @@
 import { Game } from "../models";
-import { getBggGameUrl, getGamePlayerCountStats, getGameUserRating, getSortLabel } from "../Utilities";
+import { getBggGameUrl, getEffectiveMinAge, getGamePlayerCountStats, getGameUserRating, getSortLabel } from "../Utilities";
 import { formatStatusBadgesForCsv, getGameTotalPlays } from "./status";
 
 export interface CsvExportOptions {
@@ -15,12 +15,17 @@ export interface CsvExportOptions {
   showPlays?: boolean;
   showPlayerRating: boolean;
   showGeekRating: boolean;
+  showBggRank?: boolean;
+  showAge?: boolean;
   showPlayerCount: boolean;
   playerCounts: number[];
   showWeight: boolean;
   showTime: boolean;
   showYear: boolean;
+  includeMetadata?: boolean;
 }
+
+const escapeCsvField = (value: string): string => `"${value.replaceAll('"', '""')}"`;
 
 export const getCsvFromGames = (options: CsvExportOptions): string => {
   const {
@@ -36,11 +41,14 @@ export const getCsvFromGames = (options: CsvExportOptions): string => {
     showPlays,
     showPlayerRating,
     showGeekRating,
+    showBggRank = false,
+    showAge = false,
     showPlayerCount,
     playerCounts,
     showWeight,
     showTime,
     showYear,
+    includeMetadata = false,
   } = options;
 
   const useIndividualUsers = showIndividualUserRatings || activeUsernames.length < 2;
@@ -62,12 +70,17 @@ export const getCsvFromGames = (options: CsvExportOptions): string => {
   if (showPlays) header.push(getSortLabel("plays"));
   if (showPlayerRating) header.push(getSortLabel("player-rating"));
   if (showGeekRating) header.push(getSortLabel("geek-rating"));
+  if (showBggRank) header.push(getSortLabel("bgg-rank"));
+  if (showAge) header.push(getSortLabel("age"));
   if (showPlayerCount) header.push(...activePlayerCounts.map(pc => `${pc}-Player`));
   if (showWeight) header.push(getSortLabel("weight"));
   if (showTime) {
     header.push("Min Playtime", "Max Playtime");
   }
   if (showYear) header.push("Year Published");
+  if (includeMetadata) {
+    header.push("Categories", "Mechanics", "Designers", "Publishers");
+  }
 
   const rows: string[][] = [header];
 
@@ -96,6 +109,11 @@ export const getCsvFromGames = (options: CsvExportOptions): string => {
     }
     if (showPlayerRating) row.push(g.avgPlayerRating.toString());
     if (showGeekRating) row.push(g.geekRating.toString());
+    if (showBggRank) row.push(g.bggRank && g.bggRank > 0 ? g.bggRank.toString() : "");
+    if (showAge) {
+      const age = getEffectiveMinAge(g);
+      row.push(age > 0 ? age.toString() : "");
+    }
     if (showPlayerCount) {
       row.push(...activePlayerCounts.map(pc => getGamePlayerCountStats(pc, g)?.score.toString() ?? ""));
     }
@@ -104,6 +122,14 @@ export const getCsvFromGames = (options: CsvExportOptions): string => {
       row.push(g.minPlayTime.toString(), g.maxPlayTime.toString());
     }
     if (showYear) row.push(g.yearPublished.toString());
+    if (includeMetadata) {
+      row.push(
+        escapeCsvField((g.categories ?? []).join("; ")),
+        escapeCsvField((g.mechanics ?? []).join("; ")),
+        escapeCsvField((g.designers ?? []).join("; ")),
+        escapeCsvField((g.publishers ?? []).join("; ")),
+      );
+    }
     rows.push(row);
   });
 

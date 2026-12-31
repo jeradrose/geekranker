@@ -2,16 +2,17 @@ import { Game, PlayerCountStats } from "./models";
 
 export type SelectedTab = "user" | "game" | "thread" | "geeklist" | "advanced";
 
-export const sortOptions = ["game", "id", "gr-index", "user-rating", "status", "plays", "player-rating", "geek-rating", "weight", "time", "thread", "geek-list", "year"] as const;
+export const sortOptions = ["game", "id", "gr-index", "user-rating", "status", "plays", "player-rating", "geek-rating", "bgg-rank", "age", "weight", "time", "thread", "geek-list", "year"] as const;
 export type SortOptions = typeof sortOptions[number];
 export type SortDirection = "asc" | "desc";
 
 export const getDefaultSortDirection = (sort: string): SortDirection =>
-  (sort === "game" || sort === "id" || sort === "thread" || sort === "geek-list") ? "asc" : "desc";
+  (sort === "game" || sort === "id" || sort === "thread" || sort === "geek-list" || sort === "bgg-rank" || sort === "age") ? "asc" : "desc";
 
 export type DisplayMode = "vertical" | "horizontal";
 export type ListMatchMode = "any" | "all";
 export type StatusMatchMode = "any" | "all";
+export type MetadataMatchMode = "any" | "all";
 
 export type CurrentlyLoading = "users" | "games" | "thread" | "geeklist";
 
@@ -82,6 +83,17 @@ export enum QueryParams {
   MaxTime = "tmax",
   MinYear = "ymin",
   MaxYear = "ymax",
+  ShowBggRank = "sbr",
+  ShowAge = "sage",
+  MaxAge = "amax",
+  FilterCategories = "cat",
+  FilterMechanics = "mech",
+  FilterDesigners = "des",
+  FilterPublishers = "pub",
+  CategoryMatchMode = "catm",
+  MechanicMatchMode = "mechm",
+  DesignerMatchMode = "desm",
+  PublisherMatchMode = "pubm",
 }
 
 export const defaultQueryValues: { [key in QueryParams]: number | string | boolean | undefined } = {
@@ -136,6 +148,17 @@ export const defaultQueryValues: { [key in QueryParams]: number | string | boole
   [QueryParams.MaxTime]: undefined,
   [QueryParams.MinYear]: undefined,
   [QueryParams.MaxYear]: undefined,
+  [QueryParams.ShowBggRank]: false,
+  [QueryParams.ShowAge]: false,
+  [QueryParams.MaxAge]: undefined,
+  [QueryParams.FilterCategories]: undefined,
+  [QueryParams.FilterMechanics]: undefined,
+  [QueryParams.FilterDesigners]: undefined,
+  [QueryParams.FilterPublishers]: undefined,
+  [QueryParams.CategoryMatchMode]: "all",
+  [QueryParams.MechanicMatchMode]: "all",
+  [QueryParams.DesignerMatchMode]: "all",
+  [QueryParams.PublisherMatchMode]: "all",
 }
 
 export const getQueryParam = (queryParam: QueryParams) =>
@@ -216,6 +239,27 @@ export const serializeIdList = (ids: number[]): string | undefined => {
   return normalized.length ? normalized.join(",") : undefined;
 };
 
+export const parseStringList = (raw: string | null | undefined): string[] => {
+  if (!raw || !raw.trim()) return [];
+  const items = raw
+    .split("|")
+    .map(part => part.trim())
+    .filter(part => part.length > 0);
+  return [...new Set(items)].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+};
+
+export const serializeStringList = (values: string[]): string | undefined => {
+  const normalized = [...new Set(values.map(v => v.trim()).filter(v => v.length > 0))]
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  return normalized.length ? normalized.join("|") : undefined;
+};
+
+export const getEffectiveMinAge = (game: Game): number => {
+  if (game.communityMinAge && game.communityMinAge > 0) return game.communityMinAge;
+  if (game.minAge && game.minAge > 0) return game.minAge;
+  return 0;
+};
+
 export const parseOptionalNumber = (
   raw: string | null | undefined,
   options?: { min?: number; max?: number },
@@ -277,6 +321,8 @@ export const getSortLabel = (sortOption: SortOptions) => {
     case "plays": return "Plays";
     case "player-rating": return "Average Rating";
     case "geek-rating": return "Geek Rating";
+    case "bgg-rank": return "BGG Rank";
+    case "age": return "Age";
     case "weight": return "Weight";
     case "time": return "Time";
     case "year": return "Year";
