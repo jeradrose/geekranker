@@ -50,6 +50,6 @@ describe('FEAT-10: Cloudflare Web Analytics beacon', () => {
     expect(scripts).toHaveLength(1);
     expect(scripts[0].defer).toBe(true);
     expect(scripts[0].src).toBe(CLOUDFLARE_BEACON_SRC);
-    expect(JSON.parse(scripts[0].getAttribute('data-cf-beacon') || '{}')).toEqual({ token: 'cf-test-token' });
+    expect(JSON.parse(scripts[0].getAttribute('data-cf-beacon') || '{}')).toEqual({ token: 'cf-test-token', spa: false });
   });
 });

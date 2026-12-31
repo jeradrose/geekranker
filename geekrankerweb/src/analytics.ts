@@ -53,7 +53,7 @@ export const initAnalytics = (options: InitAnalyticsOptions = {}): boolean => {
   const script = doc.createElement("script");
   script.defer = true;
   script.src = CLOUDFLARE_BEACON_SRC;
-  script.setAttribute("data-cf-beacon", JSON.stringify({ token }));
+  script.setAttribute("data-cf-beacon", JSON.stringify({ token, spa: false }));
 
   const target = doc.head || doc.body || doc.documentElement;
   if (!target) {
