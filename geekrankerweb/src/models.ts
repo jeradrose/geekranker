@@ -26,6 +26,8 @@ export interface Game {
   threadSequence: number;
   geekListSequence: number;
   yearPublished: number;
+  schemaVersion?: number;
+  cacheDate?: string | Date;
 }
 
 export interface PlayerCountStats {

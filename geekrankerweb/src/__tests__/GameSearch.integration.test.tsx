@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import { clearBggSearchCache } from '../BggApi';
+import { GAME_CACHE_SCHEMA_VERSION } from '../GrApi';
 import { buildThingXml, createFetchResponse } from './fixtures/bggXml';
 import { Game } from '../models';
 import { resetBrowserState, setUrlSearch } from './testUtils';
@@ -28,6 +29,8 @@ const createCachedGame = (overrides: Partial<Game> = {}): Game => ({
   threadSequence: 0,
   geekListSequence: 0,
   yearPublished: 2020,
+  schemaVersion: GAME_CACHE_SCHEMA_VERSION,
+  cacheDate: new Date().toISOString(),
   ...overrides,
 });
 

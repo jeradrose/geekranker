@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getGames, getRankings, getUsers } from '../GrApi';
+import { GAME_CACHE_SCHEMA_VERSION, GAME_CACHE_TTL_MS, getGames, getRankings, getUsers } from '../GrApi';
 import { ApiState, SetApiState } from '../Utilities';
 import {
   buildCollectionXml,
@@ -139,6 +139,195 @@ describe('GrApi', () => {
       expect(fetchSpy.mock.calls[0][0]).toContain(`id=${ids.slice(0, 20).join(',')}`);
       expect(fetchSpy.mock.calls[1][0]).toContain(`id=${ids.slice(20).join(',')}`);
       expect(games).toHaveLength(25);
+    });
+
+    it('re-fetches v1 cached games lacking schemaVersion and saves them as v2', async () => {
+      const legacyGame = {
+        gameId: 174430,
+        name: 'Legacy Gloomhaven',
+        imageUrl: '',
+        playerCountStats: [],
+        userStats: [],
+        grIndex: 0,
+        grIndexRank: 0,
+        avgWeight: 3.8,
+        avgWeightRank: 0,
+        avgPlayerRating: 8.5,
+        avgPlayerRatingRank: 0,
+        avgUserRating: undefined,
+        avgUserRatingRank: 0,
+        geekRating: 8.2,
+        geekRatingRank: 0,
+        minPlayTime: 60,
+        maxPlayTime: 120,
+        isExpansion: false,
+        threadSequence: 0,
+        geekListSequence: 0,
+        yearPublished: 2017,
+      };
+      localStorage.setItem('game-174430', JSON.stringify(legacyGame));
+
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        createFetchResponse(buildThingXml([{ id: 174430, name: 'Gloomhaven Fresh', yearPublished: 2017 }])),
+      );
+
+      const games = await getGames([174430], {}, vi.fn());
+
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(games[0].name).toBe('Gloomhaven Fresh');
+      expect(games[0].schemaVersion).toBe(GAME_CACHE_SCHEMA_VERSION);
+      const stored = JSON.parse(localStorage.getItem('game-174430') || '{}');
+      expect(stored.schemaVersion).toBe(GAME_CACHE_SCHEMA_VERSION);
+      expect(typeof stored.cacheDate).toBe('string');
+    });
+
+    it('hits cache for v2 games within 14 days and re-fetches games older than 14 days, updating cacheDate on both stores', async () => {
+      const freshDate = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+      const staleDate = new Date(Date.now() - GAME_CACHE_TTL_MS - 60_000).toISOString();
+      const baseGame = {
+        imageUrl: '',
+        playerCountStats: [],
+        userStats: [],
+        grIndex: 0,
+        grIndexRank: 0,
+        avgWeight: 2.5,
+        avgWeightRank: 0,
+        avgPlayerRating: 7.5,
+        avgPlayerRatingRank: 0,
+        avgUserRating: undefined,
+        avgUserRatingRank: 0,
+        geekRating: 7.0,
+        geekRatingRank: 0,
+        minPlayTime: 30,
+        maxPlayTime: 60,
+        isExpansion: false,
+        threadSequence: 0,
+        geekListSequence: 0,
+        yearPublished: 2020,
+        schemaVersion: GAME_CACHE_SCHEMA_VERSION,
+      };
+      localStorage.setItem('game-1', JSON.stringify({ ...baseGame, gameId: 1, name: 'Fresh Cached', cacheDate: freshDate }));
+      localStorage.setItem('game-2', JSON.stringify({ ...baseGame, gameId: 2, name: 'Stale Cached', cacheDate: staleDate }));
+      localStorage.setItem(
+        'game-expirations',
+        JSON.stringify([
+          { gameId: 1, cacheDate: freshDate, accessDate: freshDate },
+          { gameId: 2, cacheDate: staleDate, accessDate: staleDate },
+        ]),
+      );
+
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        createFetchResponse(buildThingXml([{ id: 2, name: 'Refreshed Game 2' }])),
+      );
+
+      const games = await getGames([1, 2], {}, vi.fn());
+
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(String(fetchSpy.mock.calls[0][0])).toContain('id=2');
+      expect(games.find((g) => g.gameId === 1)?.name).toBe('Fresh Cached');
+      expect(games.find((g) => g.gameId === 2)?.name).toBe('Refreshed Game 2');
+
+      const storedGame2 = JSON.parse(localStorage.getItem('game-2') || '{}');
+      expect(new Date(storedGame2.cacheDate).getTime()).toBeGreaterThan(new Date(staleDate).getTime());
+
+      const expirations = JSON.parse(localStorage.getItem('game-expirations') || '[]');
+      const exp2 = expirations.find((e: { gameId: number }) => e.gameId === 2);
+      expect(new Date(exp2.cacheDate).getTime()).toBeGreaterThan(new Date(staleDate).getTime());
+    });
+
+    it('supports forceRefreshUsers (pulls newly added games without re-fetching valid cached games) and forceRefreshGames', async () => {
+      const freshDate = new Date().toISOString();
+      localStorage.setItem(
+        'user-alice',
+        JSON.stringify([
+          {
+            username: 'alice',
+            gameId: 10,
+            isOwned: true,
+            isWishlisted: false,
+            isWantToPlay: false,
+            cacheDate: freshDate,
+            accessDate: freshDate,
+          },
+        ]),
+      );
+      localStorage.setItem(
+        'game-10',
+        JSON.stringify({
+          gameId: 10,
+          name: 'Cached Game 10',
+          imageUrl: '',
+          playerCountStats: [],
+          userStats: [],
+          grIndex: 0,
+          grIndexRank: 0,
+          avgWeight: 2,
+          avgWeightRank: 0,
+          avgPlayerRating: 7.5,
+          avgPlayerRatingRank: 0,
+          avgUserRating: undefined,
+          avgUserRatingRank: 0,
+          geekRating: 7.0,
+          geekRatingRank: 0,
+          minPlayTime: 30,
+          maxPlayTime: 60,
+          isExpansion: false,
+          threadSequence: 0,
+          geekListSequence: 0,
+          yearPublished: 2020,
+          schemaVersion: GAME_CACHE_SCHEMA_VERSION,
+          cacheDate: freshDate,
+        }),
+      );
+
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes('/collection?username=alice')) {
+          return createFetchResponse(
+            buildCollectionXml([
+              { objectId: 10, own: true, rating: 8 },
+              { objectId: 20, own: true, rating: 9 },
+            ]),
+          );
+        }
+        if (url.includes('/thing?id=20')) {
+          return createFetchResponse(buildThingXml([{ id: 20, name: 'New Game 20' }]));
+        }
+        if (url.includes('/thing?id=10,20')) {
+          return createFetchResponse(
+            buildThingXml([
+              { id: 10, name: 'Refreshed Game 10' },
+              { id: 20, name: 'Refreshed Game 20' },
+            ]),
+          );
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      });
+
+      const refreshedUsers = await getRankings(
+        ['alice'],
+        [],
+        undefined,
+        undefined,
+        {},
+        vi.fn(),
+        true,
+        false,
+        false,
+        undefined,
+        {},
+        { forceRefreshUsers: true, forceRefreshGames: false },
+      );
+
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(String(fetchSpy.mock.calls[0][0])).toContain('/collection?username=alice');
+      expect(String(fetchSpy.mock.calls[1][0])).toContain('/thing?id=20');
+      expect(refreshedUsers.games.map((g) => g.name)).toEqual(['Cached Game 10', 'New Game 20']);
+
+      const refreshedGames = await getGames([10, 20], {}, vi.fn(), undefined, true);
+      expect(fetchSpy).toHaveBeenCalledTimes(3);
+      expect(String(fetchSpy.mock.calls[2][0])).toContain('/thing?id=10,20');
+      expect(refreshedGames.map((g) => g.name)).toEqual(['Refreshed Game 10', 'Refreshed Game 20']);
     });
   });
 

@@ -22,6 +22,14 @@ const throwIfAborted = (signal?: AbortSignal) => {
   }
 };
 
+export const GAME_CACHE_SCHEMA_VERSION = 2;
+export const GAME_CACHE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+
+export interface RefreshOptions {
+  forceRefreshUsers?: boolean;
+  forceRefreshGames?: boolean;
+}
+
 export interface ExtraStatusFilters {
   includeWantToPlay?: boolean;
   includeWantToBuy?: boolean;
@@ -44,6 +52,7 @@ export const getRankings = async (
   includeWishlisted: boolean,
   signal?: AbortSignal,
   extraStatusFilters: ExtraStatusFilters = {},
+  refreshOptions: RefreshOptions = {},
 ): Promise<GetRankingsResponse> => {
   throwIfAborted(signal);
 
@@ -55,7 +64,14 @@ export const getRankings = async (
 
   usernames = [...new Set(usernames)].sort();
 
-  const stats = await getUsers(usernames, getGameExpirations(), apiState, setApiState, signal);
+  const stats = await getUsers(
+    usernames,
+    getGameExpirations(),
+    apiState,
+    setApiState,
+    signal,
+    Boolean(refreshOptions.forceRefreshUsers),
+  );
   throwIfAborted(signal);
 
   const statusPredicates: Array<(s: UserStats) => boolean> = [];
@@ -139,7 +155,13 @@ export const getRankings = async (
     ...geekListGameIds,
   ])];
 
-  const games = await getGames(gameIdsToLoad, apiState, setApiState, signal);
+  const games = await getGames(
+    gameIdsToLoad,
+    apiState,
+    setApiState,
+    signal,
+    Boolean(refreshOptions.forceRefreshGames),
+  );
   throwIfAborted(signal);
 
   games.map(g => {
@@ -165,20 +187,58 @@ const getGameExpirations = (): GameExpiration[] => {
   return Array.isArray(parsed) ? (parsed as GameExpiration[]) : [];
 };
 
-export const getGames = async (gameIds: number[], apiState: ApiState, setApiState: SetApiState, signal?: AbortSignal): Promise<Game[]> => {
+const isCachedGameValid = (game: Game | undefined, expiration?: GameExpiration): boolean => {
+  if (!game || typeof game.gameId !== 'number' || !Array.isArray(game.playerCountStats)) {
+    return false;
+  }
+  if (game.schemaVersion !== GAME_CACHE_SCHEMA_VERSION) {
+    return false;
+  }
+  const rawCacheDate = game.cacheDate ?? expiration?.cacheDate;
+  if (!rawCacheDate) {
+    return false;
+  }
+  const cachedAt = new Date(rawCacheDate).getTime();
+  if (isNaN(cachedAt)) {
+    return false;
+  }
+  return Date.now() - cachedAt <= GAME_CACHE_TTL_MS;
+};
+
+export const getGames = async (
+  gameIds: number[],
+  apiState: ApiState,
+  setApiState: SetApiState,
+  signal?: AbortSignal,
+  forceRefresh = false,
+): Promise<Game[]> => {
   throwIfAborted(signal);
 
-  const games: Game[] = gameIds
-    .map(id => safeParseJson<Game>(localStorage.getItem(`game-${id}`)))
-    .filter((g): g is Game => Boolean(g && typeof g.gameId === 'number' && Array.isArray(g.playerCountStats)));
+  const gameExpirations = getGameExpirations();
+  const expirationById = new Map<number, GameExpiration>(gameExpirations.map(ge => [ge.gameId, ge]));
+  let expirationsChanged = false;
+
+  const games: Game[] = [];
+  if (!forceRefresh) {
+    const now = new Date();
+    for (const id of gameIds) {
+      const parsed = safeParseJson<Game>(localStorage.getItem(`game-${id}`));
+      const expiration = expirationById.get(id);
+      if (isCachedGameValid(parsed, expiration)) {
+        games.push(parsed!);
+        if (expiration) {
+          expiration.accessDate = now;
+          expirationsChanged = true;
+        }
+      }
+    }
+  }
 
   const missingGameIds = gameIds.filter(id => !games.find(g => g.gameId === id));
 
   if (missingGameIds.length) {
     const gamesPerPage = 20;
     const totalPages = Math.ceil(missingGameIds.length / gamesPerPage);
-
-    const gameExpirations = getGameExpirations();
 
     for (let page = 0; page < totalPages; page++) {
       throwIfAborted(signal);
@@ -206,6 +266,8 @@ export const getGames = async (gameIds: number[], apiState: ApiState, setApiStat
       games.push(...newGames);
     }
 
+    setLocalStorageSafely('game-expirations', gameExpirations, gameExpirations);
+  } else if (expirationsChanged) {
     setLocalStorageSafely('game-expirations', gameExpirations, gameExpirations);
   }
 
@@ -250,15 +312,22 @@ const setLocalStorageSafely = (key: string, object: any, gameExpirations: GameEx
 }
 
 const cacheGame = (game: Game, gameExpirations: GameExpiration[]) => {
+  const now = new Date();
+  game.schemaVersion = GAME_CACHE_SCHEMA_VERSION;
+  game.cacheDate = now.toISOString();
+
   let gameExpiration = gameExpirations.find(ge => ge.gameId === game.gameId);
   if (!gameExpiration) {
     gameExpiration = {
       gameId: game.gameId,
-      accessDate: new Date(),
-      cacheDate: new Date(),
+      accessDate: now,
+      cacheDate: now,
     };
 
     gameExpirations.push(gameExpiration);
+  } else {
+    gameExpiration.accessDate = now;
+    gameExpiration.cacheDate = now;
   }
   setLocalStorageSafely(`game-${game.gameId}`, game, gameExpirations);
 }
@@ -270,22 +339,31 @@ const getDateHasExpired = (cacheDate: Date): boolean => {
   return now.getTime() - expirationDate.getTime() > 0;
 }
 
-export const getUsers = async (usernames: string[], gameExpirations: GameExpiration[], apiState: ApiState, setApiState: SetApiState, signal?: AbortSignal): Promise<UserStats[]> => {
+export const getUsers = async (
+  usernames: string[],
+  gameExpirations: GameExpiration[],
+  apiState: ApiState,
+  setApiState: SetApiState,
+  signal?: AbortSignal,
+  forceRefresh = false,
+): Promise<UserStats[]> => {
   throwIfAborted(signal);
 
-  const userStats: UserStats[] = usernames
-    .map(u => safeParseJson<unknown>(localStorage.getItem(`user-${u}`)))
-    .filter((parsed): parsed is UserStats[] => Array.isArray(parsed))
-    .flat()
-    .filter((us: UserStats) =>
-      Boolean(
-        us &&
-        typeof us.username === 'string' &&
-        typeof us.gameId === 'number' &&
-        typeof us.isWantToPlay === 'boolean' &&
-        !getDateHasExpired(us.cacheDate)
-      )
-    );
+  const userStats: UserStats[] = forceRefresh
+    ? []
+    : usernames
+        .map(u => safeParseJson<unknown>(localStorage.getItem(`user-${u}`)))
+        .filter((parsed): parsed is UserStats[] => Array.isArray(parsed))
+        .flat()
+        .filter((us: UserStats) =>
+          Boolean(
+            us &&
+            typeof us.username === 'string' &&
+            typeof us.gameId === 'number' &&
+            typeof us.isWantToPlay === 'boolean' &&
+            !getDateHasExpired(us.cacheDate)
+          )
+        );
 
   const missingUsernames = usernames.filter(u => !userStats.find(us => us.username === u));
 
@@ -369,6 +447,8 @@ const bggGameToGrGame = (bggGame: BggGame): Game => {
     threadSequence: 0,
     geekListSequence: 0,
     yearPublished: parseInt(bggGame.yearpublished?.[0]?.$?.value ?? "0") || 0,
+    schemaVersion: GAME_CACHE_SCHEMA_VERSION,
+    cacheDate: new Date().toISOString(),
   };
 
   return game;

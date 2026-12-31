@@ -6,6 +6,7 @@ import "typeface-open-sans";
 import Clear from '@mui/icons-material/Clear';
 import Download from '@mui/icons-material/Download';
 import Link from '@mui/icons-material/Link';
+import Refresh from '@mui/icons-material/Refresh';
 import Search from '@mui/icons-material/Search';
 import SettingsIcon from '@mui/icons-material/Settings';
 import { TextField, Button, IconButton, InputAdornment, Tabs, Tab, FormControl, Select, MenuItem, Tooltip, Snackbar } from '@mui/material';
@@ -14,7 +15,7 @@ import { createTheme, ThemeProvider } from '@mui/material';
 import { Game } from './models';
 import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getTypedStringQueryParam, getNumberQueryParam, DisplayMode, ListMatchMode, StatusMatchMode, SortDirection, getDefaultSortDirection, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState, parsePlayerCounts, serializePlayerCounts, parseIdList, serializeIdList, parseOptionalNumber, formatRangeFilterLabel } from './Utilities';
 import GameRanker from './GameRanker';
-import { getRankings } from './GrApi';
+import { RefreshOptions, getRankings } from './GrApi';
 import { FilterOptions, GameIdFilter, getFilteredGames as filterGames, matchesGameSearch } from './domain/filtering';
 import { PasteField, getTabDisplayLabel, resolvePasteAction } from './domain/paste';
 import { ScoringOptions, getGrIndexBreakdown, getRatedGameStats, updateAllCalculatedScores as applyCalculatedScores, updateAllRanks as applyRanks } from './domain/scoring';
@@ -512,6 +513,8 @@ function App() {
   const [snackbarKey, setSnackbarKey] = useState<number>(0);
   const [lastUndoAction, setLastUndoAction] = useState<{ type: 'hide' | 'remove'; gameId: number; name: string } | null>(null);
   const [isIncrementalGameLoading, setIsIncrementalGameLoading] = useState<boolean>(false);
+  const [refreshNonce, setRefreshNonce] = useState<number>(0);
+  const pendingRefreshRef = useRef<RefreshOptions>({});
 
   const showSnackbar = (message: string, undoAction?: { type: 'hide' | 'remove'; gameId: number; name: string }) => {
     setSnackbarMessage(message);
@@ -805,6 +808,9 @@ function App() {
     }));
 
     try {
+      const refreshOptions = pendingRefreshRef.current;
+      pendingRefreshRef.current = {};
+
       const rankings = await getRankings(
         activeUsernames,
         activeGameIds,
@@ -825,6 +831,7 @@ function App() {
           includePrevOwned: activeIncludePrevOwned,
           statusMatchMode,
         },
+        refreshOptions,
       );
 
       if (signal?.aborted) {
@@ -1156,6 +1163,24 @@ function App() {
     showSnackbar("Loading cancelled.");
   };
 
+  const handleRefresh = () => {
+    const options: RefreshOptions =
+      tab === 'user' || (tab === 'advanced' && activeUsernames.length > 0)
+        ? { forceRefreshUsers: true, forceRefreshGames: false }
+        : tab === 'game'
+          ? { forceRefreshGames: true }
+          : { forceRefreshUsers: false, forceRefreshGames: false };
+    pendingRefreshRef.current = options;
+    setRefreshNonce(n => n + 1);
+  };
+
+  const refreshTooltip =
+    tab === 'user' || (tab === 'advanced' && activeUsernames.length > 0)
+      ? "Refresh user collection(s) from BGG — pulls new games, ratings, statuses, and plays without clearing cached games"
+      : tab === 'game'
+        ? "Refresh game details and ratings from BGG"
+        : "Reload list from BGG and fetch any newly added games";
+
   useEffect(() => {
     const controller = new AbortController();
     activeAbortControllerRef.current = controller;
@@ -1166,7 +1191,7 @@ function App() {
       }
       controller.abort();
     };
-  }, [tab, activeUsernamesKey, activeGameIdsKey, activeThreadId, activeGeekListId, activeIncludeOwned, activeIncludeWishlisted, activeIncludeRated, activeIncludeWantToPlay, activeIncludeWantToBuy, activeIncludeWantInTrade, activeIncludeForTrade, activeIncludePreordered, activeIncludePrevOwned, statusMatchMode]);
+  }, [tab, activeUsernamesKey, activeGameIdsKey, activeThreadId, activeGeekListId, activeIncludeOwned, activeIncludeWishlisted, activeIncludeRated, activeIncludeWantToPlay, activeIncludeWantToBuy, activeIncludeWantInTrade, activeIncludeForTrade, activeIncludePreordered, activeIncludePrevOwned, statusMatchMode, refreshNonce]);
 
   const selectedGame = useMemo(
     () => rankedGames.find(g => g.gameId === selectedGameId) ?? null,
@@ -1512,6 +1537,21 @@ function App() {
                       Clear List
                     </Button>
                   ) : null}
+                  {hasLoadedGames && (
+                    <Tooltip title={refreshTooltip}>
+                      <span>
+                        <IconButton
+                          aria-label="Refresh from BGG"
+                          size="small"
+                          onClick={handleRefresh}
+                          disabled={Boolean(apiState.currentlyLoading)}
+                          style={{ color: '#348CE9' }}
+                        >
+                          <Refresh />
+                        </IconButton>
+                      </span>
+                    </Tooltip>
+                  )}
                   <Tooltip title="Change column visibility, game filters, scoring options, and other settings">
                     <IconButton aria-label="Open settings" size="small" onClick={() => setShowDrawer(true)} style={{ color: '#348CE9' }}>
                       <SettingsIcon />
