@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useMemo } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useState, useRef, useMemo } from 'react';
 import styled, { createGlobalStyle } from "styled-components"
 
 import "typeface-open-sans";
@@ -253,6 +253,8 @@ const getInitialGamesPerPage = (): number => {
 };
 
 const SAVED_USERNAMES_KEY = "savedUsernames";
+const EMPTY_STRINGS: string[] = [];
+const EMPTY_NUMBERS: number[] = [];
 
 function App() {
   const urlUsernames = getQueryParam(QueryParams.Usernames);
@@ -307,14 +309,17 @@ function App() {
     return (param === 'asc' || param === 'desc') ? param : getDefaultSortDirection(sort);
   });
 
-  const handleSortChange = (nextSort: string) => {
-    if (nextSort === sort) {
+  const sortRef = useRef<string>(sort);
+  sortRef.current = sort;
+
+  const handleSortChange = useCallback((nextSort: string) => {
+    if (nextSort === sortRef.current) {
       setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
     } else {
       setSort(nextSort);
       setSortDirection(getDefaultSortDirection(nextSort));
     }
-  };
+  }, []);
 
   // Column visibility
   const [showGameId, setShowGameId] = useState<boolean>(getBoolQueryParam(QueryParams.ShowGameId));
@@ -446,34 +451,44 @@ function App() {
   const [page, setPage] = useState<number>(1);
   const [showTips, setShowTips] = useState<boolean>(false);
 
-  const activeScoredPlayerCounts = scorePlayerCount
-    ? playerCounts.filter(pc => !excludedScoredPlayerCounts.includes(pc))
-    : [];
+  const activeScoredPlayerCounts = useMemo(
+    () => (scorePlayerCount ? playerCounts.filter(pc => !excludedScoredPlayerCounts.includes(pc)) : EMPTY_NUMBERS),
+    [scorePlayerCount, playerCounts, excludedScoredPlayerCounts],
+  );
 
-  const handleTogglePlayerCount = (count: number) => {
-    if (playerCounts.includes(count)) {
-      if (playerCounts.length <= 1) return;
-      const next = playerCounts.filter(pc => pc !== count);
+  const playerCountStateRef = useRef({ scorePlayerCount, playerCounts, activeScoredPlayerCounts });
+  playerCountStateRef.current = { scorePlayerCount, playerCounts, activeScoredPlayerCounts };
+
+  const handleTogglePlayerCount = useCallback((count: number) => {
+    const { playerCounts: currentCounts } = playerCountStateRef.current;
+    if (currentCounts.includes(count)) {
+      if (currentCounts.length <= 1) return;
+      const next = currentCounts.filter(pc => pc !== count);
       setPlayerCounts(next);
       setExcludedScoredPlayerCounts(prev => prev.filter(pc => pc !== count));
     } else {
-      setPlayerCounts([...playerCounts, count].sort((a, b) => a - b));
+      setPlayerCounts([...currentCounts, count].sort((a, b) => a - b));
       setExcludedScoredPlayerCounts(prev => prev.filter(pc => pc !== count));
     }
-  };
+  }, []);
 
-  const handleToggleScoredPlayerCount = (count: number) => {
-    if (!scorePlayerCount) {
-      if (!playerCounts.includes(count)) {
-        setPlayerCounts([...playerCounts, count].sort((a, b) => a - b));
+  const handleToggleScoredPlayerCount = useCallback((count: number) => {
+    const {
+      scorePlayerCount: isScoring,
+      playerCounts: currentCounts,
+      activeScoredPlayerCounts: currentScored,
+    } = playerCountStateRef.current;
+    if (!isScoring) {
+      if (!currentCounts.includes(count)) {
+        setPlayerCounts([...currentCounts, count].sort((a, b) => a - b));
       }
       setScorePlayerCount(true);
-      setExcludedScoredPlayerCounts(playerCounts.filter(pc => pc !== count));
+      setExcludedScoredPlayerCounts(currentCounts.filter(pc => pc !== count));
       return;
     }
 
-    if (activeScoredPlayerCounts.includes(count)) {
-      const nextScored = activeScoredPlayerCounts.filter(pc => pc !== count);
+    if (currentScored.includes(count)) {
+      const nextScored = currentScored.filter(pc => pc !== count);
       if (nextScored.length === 0) {
         setScorePlayerCount(false);
         setExcludedScoredPlayerCounts([]);
@@ -481,24 +496,26 @@ function App() {
         setExcludedScoredPlayerCounts(prev => [...new Set([...prev, count])]);
       }
     } else {
-      if (!playerCounts.includes(count)) {
-        setPlayerCounts([...playerCounts, count].sort((a, b) => a - b));
+      if (!currentCounts.includes(count)) {
+        setPlayerCounts([...currentCounts, count].sort((a, b) => a - b));
       }
       setExcludedScoredPlayerCounts(prev => prev.filter(pc => pc !== count));
     }
-  };
+  }, []);
 
-  const handleSetScorePlayerCount: React.Dispatch<React.SetStateAction<boolean>> = (value) => {
-    const next = typeof value === 'function' ? value(scorePlayerCount) : value;
-    if (next) {
-      setExcludedScoredPlayerCounts([]);
-    }
-    setScorePlayerCount(next);
-  };
+  const handleSetScorePlayerCount: React.Dispatch<React.SetStateAction<boolean>> = useCallback((value) => {
+    setScorePlayerCount(prev => {
+      const next = typeof value === 'function' ? value(prev) : value;
+      if (next) {
+        setExcludedScoredPlayerCounts([]);
+      }
+      return next;
+    });
+  }, []);
 
   // Tab-scoped active inputs (only Advanced combines all sources)
-  const activeUsernames = (tab === 'user' || tab === 'advanced') ? usernames : [];
-  const activeGameIds = (tab === 'game' || tab === 'advanced') ? gameIds : [];
+  const activeUsernames = (tab === 'user' || tab === 'advanced') ? usernames : EMPTY_STRINGS;
+  const activeGameIds = (tab === 'game' || tab === 'advanced') ? gameIds : EMPTY_NUMBERS;
   const activeThreadId = (tab === 'thread' || tab === 'advanced') ? threadId : undefined;
   const activeGeekListId = (tab === 'geeklist' || tab === 'advanced') ? geekListId : undefined;
   const playerCountsKey = playerCounts.join(',');
@@ -536,17 +553,17 @@ function App() {
   const autoDisabledShowUserRatingRef = useRef<boolean>(false);
   const autoDisabledScoreUserRatingRef = useRef<boolean>(false);
 
-  const handleSetShowUserRating: React.Dispatch<React.SetStateAction<boolean>> = (value) => {
+  const handleSetShowUserRating: React.Dispatch<React.SetStateAction<boolean>> = useCallback((value) => {
     userExplicitShowUserRatingRef.current = true;
     autoDisabledShowUserRatingRef.current = false;
     setShowUserRating(value);
-  };
+  }, []);
 
-  const handleSetScoreUserRating: React.Dispatch<React.SetStateAction<boolean>> = (value) => {
+  const handleSetScoreUserRating: React.Dispatch<React.SetStateAction<boolean>> = useCallback((value) => {
     userExplicitScoreUserRatingRef.current = true;
     autoDisabledScoreUserRatingRef.current = false;
     setScoreUserRating(value);
-  };
+  }, []);
 
   // Snackbar states
   const [openSnackbar, setOpenSnackbar] = useState<boolean>(false);
@@ -558,28 +575,46 @@ function App() {
   const [refreshNonce, setRefreshNonce] = useState<number>(0);
   const pendingRefreshRef = useRef<RefreshOptions>({});
 
-  const showSnackbar = (message: string, undoAction?: { type: 'hide' | 'remove'; gameId: number; name: string }) => {
+  const showSnackbar = useCallback((message: string, undoAction?: { type: 'hide' | 'remove'; gameId: number; name: string }) => {
     setSnackbarMessage(message);
     setLastUndoAction(undoAction ?? null);
     setSnackbarKey(prev => prev + 1);
     setOpenSnackbar(true);
-  };
+  }, []);
 
-  const handleHideGame = (gameId: number) => {
-    const game = allGames.find(g => g.gameId === gameId);
+  const tabRef = useRef<SelectedTab>(tab);
+  tabRef.current = tab;
+  const allGamesRef = useRef<Game[]>(allGames);
+  allGamesRef.current = allGames;
+  const mergedKnownGameMetaRef = useRef<Record<number, KnownGameMeta>>(knownGameMeta);
+
+  const handleHideGame = useCallback((gameId: number) => {
+    const game = allGamesRef.current.find(g => g.gameId === gameId);
     const name = game?.name ?? 'game';
     setHiddenGameIds(prev => prev.includes(gameId) ? prev : [...prev, gameId].sort((a, b) => a - b));
     showSnackbar(`Hid "${name}"`, { type: 'hide', gameId, name });
-  };
+  }, [showSnackbar]);
 
-  const handleRemoveGame = (gameId: number) => {
-    const game = allGames.find(g => g.gameId === gameId);
-    const name = game?.name ?? mergedKnownGameMeta[gameId]?.name ?? `#${gameId}`;
+  const handleRemoveGame = useCallback((gameId: number) => {
+    const game = allGamesRef.current.find(g => g.gameId === gameId);
+    const name = game?.name ?? mergedKnownGameMetaRef.current[gameId]?.name ?? `#${gameId}`;
     setGameIds(prev => prev.filter(id => id !== gameId));
     setStagedGameIds(prev => prev.filter(id => id !== gameId));
     setAllGames(prev => prev.filter(g => g.gameId !== gameId));
     showSnackbar(`Removed "${name}"`, { type: 'remove', gameId, name });
-  };
+  }, [showSnackbar]);
+
+  const handleRowGameAction = useCallback((gameId: number) => {
+    if (tabRef.current === 'game') {
+      handleRemoveGame(gameId);
+    } else {
+      handleHideGame(gameId);
+    }
+  }, [handleHideGame, handleRemoveGame]);
+
+  const handleSelectGame = useCallback((game: Game) => {
+    setSelectedGameId(game.gameId);
+  }, []);
 
   const handleUndoAction = () => {
     if (!lastUndoAction) return;
@@ -757,6 +792,13 @@ function App() {
     scoreIdealTime,
     idealTime,
   };
+  const scoringOptionsRef = useRef<ScoringOptions>(scoringOptions);
+  scoringOptionsRef.current = scoringOptions;
+
+  const handleGetGrIndexBreakdown = useCallback(
+    (game: Game) => getGrIndexBreakdown(game, scoringOptionsRef.current),
+    [],
+  );
 
   const getFilteredGames = (games: Game[] = allGames) => filterGames(games, filterOptions);
 
@@ -1133,12 +1175,14 @@ function App() {
   const designerFacets = useMemo(() => getDynamicMetadataFacets(rankedGames, filterOptions, 'designers'), facetDeps);
   const publisherFacets = useMemo(() => getDynamicMetadataFacets(rankedGames, filterOptions, 'publishers'), facetDeps);
 
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+
   const filteredGames = useMemo(
     () => {
-      if (!searchQuery.trim()) return unsearchedGames;
-      return unsearchedGames.filter(g => matchesGameSearch(g.name, searchQuery));
+      if (!deferredSearchQuery.trim()) return unsearchedGames;
+      return unsearchedGames.filter(g => matchesGameSearch(g.name, deferredSearchQuery));
     },
-    [unsearchedGames, searchQuery]
+    [unsearchedGames, deferredSearchQuery]
   );
 
   const sortedGames = useMemo(
@@ -1248,6 +1292,7 @@ function App() {
     }
     return next;
   }, [knownGameMeta, allGames]);
+  mergedKnownGameMetaRef.current = mergedKnownGameMeta;
 
   const handleRememberGame = (game: { gameId: number; name: string; yearPublished?: number }) => {
     setKnownGameMeta(prev => {
@@ -1920,15 +1965,15 @@ function App() {
           setScoreIdealWeight={setScoreIdealWeight}
           scoreIdealYear={scoreIdealYear}
           setScoreIdealYear={setScoreIdealYear}
-          playerCountArray={getPlayerCountArray()}
+          playerCountArray={playerCounts}
           gamesPerPage={gamesPerPage}
           setGamesPerPage={setGamesPerPage}
           page={page}
           setPage={setPage}
-          onHideGame={tab === 'game' ? handleRemoveGame : handleHideGame}
+          onHideGame={handleRowGameAction}
           gameActionMode={tab === 'game' ? 'remove' : 'hide'}
-          onSelectGame={(game) => setSelectedGameId(game.gameId)}
-          getGrIndexBreakdown={(game) => getGrIndexBreakdown(game, scoringOptions)}
+          onSelectGame={handleSelectGame}
+          getGrIndexBreakdown={handleGetGrIndexBreakdown}
           hasLoadedGames={allGames.length > 0}
           emptyContent={emptyFilterContent}
         />

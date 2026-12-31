@@ -854,7 +854,7 @@ function GameRanker({
   );
 
   const horizontalTableInner = (
-    <TableRowsInner>
+    <TableRowsInner data-render-count={renderCount.current}>
       <HeaderRow>
         <ImageAndNameHeader onClick={() => setSort("game")}>
           Game{sortArrow("game")}
@@ -1163,4 +1163,4 @@ function GameRanker({
   );
 }
 
-export default GameRanker;
+export default React.memo(GameRanker);

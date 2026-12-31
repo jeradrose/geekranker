@@ -516,4 +516,4 @@ function GameDetailDrawer({
   );
 }
 
-export default GameDetailDrawer;
+export default React.memo(GameDetailDrawer, (prev, next) => !prev.game && !next.game);

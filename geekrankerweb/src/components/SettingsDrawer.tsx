@@ -1047,4 +1047,4 @@ function SettingsDrawer({
   );
 }
 
-export default SettingsDrawer;
+export default React.memo(SettingsDrawer, (prev, next) => !prev.open && !next.open);

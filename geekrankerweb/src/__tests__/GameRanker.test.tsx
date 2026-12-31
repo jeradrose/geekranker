@@ -1,3 +1,4 @@
+import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import GameRanker from '../GameRanker';
@@ -74,7 +75,7 @@ const createGame = (overrides: Partial<Game> = {}): Game => ({
   ...overrides,
 });
 
-const createBaseProps = (overrides: Partial<Parameters<typeof GameRanker>[0]> = {}) => ({
+const createBaseProps = (overrides: Partial<React.ComponentProps<typeof GameRanker>> = {}) => ({
   usernames: ['alice'],
   gameIds: [],
   setGameIds: vi.fn(),
