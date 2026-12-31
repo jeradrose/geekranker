@@ -12,7 +12,7 @@ import { TextField, Button, IconButton, InputAdornment, Tabs, Tab, FormControl, 
 import { createTheme, ThemeProvider } from '@mui/material';
 
 import { Game } from './models';
-import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getTypedStringQueryParam, getNumberQueryParam, defaultQueryValues, DisplayMode, ListMatchMode, StatusMatchMode, SortDirection, getDefaultSortDirection, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState, parsePlayerCounts, serializePlayerCounts, parseIdList, serializeIdList, parseOptionalNumber, formatRangeFilterLabel } from './Utilities';
+import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getTypedStringQueryParam, getNumberQueryParam, DisplayMode, ListMatchMode, StatusMatchMode, SortDirection, getDefaultSortDirection, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState, parsePlayerCounts, serializePlayerCounts, parseIdList, serializeIdList, parseOptionalNumber, formatRangeFilterLabel } from './Utilities';
 import GameRanker from './GameRanker';
 import { getRankings } from './GrApi';
 import { FilterOptions, GameIdFilter, getFilteredGames as filterGames, matchesGameSearch } from './domain/filtering';
@@ -20,6 +20,7 @@ import { PasteField, getTabDisplayLabel, resolvePasteAction } from './domain/pas
 import { ScoringOptions, getGrIndexBreakdown, getRatedGameStats, updateAllCalculatedScores as applyCalculatedScores, updateAllRanks as applyRanks } from './domain/scoring';
 import { getSortedGames as sortGames } from './domain/sorting';
 import { downloadCsvFile, getCsvFromGames } from './domain/csv';
+import { buildQueryUrl } from './domain/urlState';
 import LoadingOverlay, { EmptyState } from './components/LoadingOverlay';
 import IntroCards from './components/IntroCards';
 import GameSearchInput, { KnownGameMeta } from './components/GameSearchInput';
@@ -636,88 +637,14 @@ function App() {
   const getShowGeekListSequence = () => tab === 'geeklist' || showGeekListSequence;
   const getShowGrIndex = () => showGrIndex;
 
-  const getShouldIncludeQueryParam = (queryParam: QueryParams): boolean => {
-    if (tab === 'advanced') return true;
+  const nextUrl = buildQueryUrl(window.location.pathname, tab, queryValues);
 
-    switch (queryParam) {
-      case QueryParams.SelectedTab: return true;
-      case QueryParams.Usernames: return tab === 'user';
-      case QueryParams.GameIds: return tab === 'game';
-      case QueryParams.ThreadId: return tab === 'thread';
-      case QueryParams.GeekListId: return tab === 'geeklist';
-      case QueryParams.Sort: return true;
-      case QueryParams.SortDirection: return true;
-      case QueryParams.ShowGameId: return true;
-      case QueryParams.ShowThreadSequence: return true;
-      case QueryParams.ShowGeekListSequence: return true;
-      case QueryParams.ShowGrIndex: return true;
-      case QueryParams.ShowUserRating: return true;
-      case QueryParams.ShowPlayerRating: return true;
-      case QueryParams.ShowGeekRating: return true;
-      case QueryParams.ShowPlayerCount: return true;
-      case QueryParams.ShowWeight: return true;
-      case QueryParams.ShowTime: return true;
-      case QueryParams.ShowYear: return true;
-      case QueryParams.ShowIndividualUserRatings: return tab === 'user';
-      case QueryParams.ShowStatus: return tab === 'user';
-      case QueryParams.ShowPlays: return tab === 'user';
-      case QueryParams.IncludeOwned: return tab === 'user';
-      case QueryParams.IncludeWishlisted: return tab === 'user';
-      case QueryParams.IncludeRated: return tab === 'user';
-      case QueryParams.IncludeWantToPlay: return tab === 'user';
-      case QueryParams.IncludeWantToBuy: return tab === 'user';
-      case QueryParams.IncludeWantInTrade: return tab === 'user';
-      case QueryParams.IncludeForTrade: return tab === 'user';
-      case QueryParams.IncludePreordered: return tab === 'user';
-      case QueryParams.IncludePrevOwned: return tab === 'user';
-      case QueryParams.ListMatchMode: return tab === 'user';
-      case QueryParams.StatusMatchMode: return tab === 'user';
-      case QueryParams.IncludeBase: return tab === 'user';
-      case QueryParams.IncludeExpansion: return tab === 'user';
-      case QueryParams.GameIdFilter: return tab === 'game';
-      case QueryParams.ScorePlayerCount: return true;
-      case QueryParams.PlayerCountRange: return true;
-      case QueryParams.ScoredPlayerCounts: return true;
-      case QueryParams.IdealWieght: return true;
-      case QueryParams.IdealTime: return true;
-      case QueryParams.IdealYear: return true;
-      case QueryParams.ScoreUserRating: return true;
-      case QueryParams.ScorePlayerRating: return true;
-      case QueryParams.ScoreGeekRating: return true;
-      case QueryParams.HiddenGameIds: return true;
-      case QueryParams.MinWeight: return true;
-      case QueryParams.MaxWeight: return true;
-      case QueryParams.MinTime: return true;
-      case QueryParams.MaxTime: return true;
-      case QueryParams.MinYear: return true;
-      case QueryParams.MaxYear: return true;
-    }
-  }
-
-  // Update URL query params
+  // Update URL query params only when serialized URL changes
   useEffect(() => {
-    const params = new URLSearchParams();
-
-    Object.values(QueryParams).forEach(queryParam => {
-      if (JSON.stringify(queryValues[queryParam]) === JSON.stringify(defaultQueryValues[queryParam]) || queryValues[queryParam] === undefined || !getShouldIncludeQueryParam(queryParam)) {
-        params.delete(queryParam);
-      } else {
-        if (typeof queryValues[queryParam] === "boolean") {
-          params.set(queryParam, queryValues[queryParam] ? "1" : "0");
-        } else {
-          params.set(queryParam, queryValues[queryParam] as string);
-        }
-      }
-    });
-
-    const url = params.toString()
-      ? `${window.location.pathname}?${params}`
-      : window.location.pathname;
-
-    if (url !== window.location.pathname + window.location.search) {
-      window.history.replaceState({}, '', url);
+    if (nextUrl !== window.location.pathname + window.location.search) {
+      window.history.replaceState({}, '', nextUrl);
     }
-  });
+  }, [nextUrl]);
 
   const filterOptions: FilterOptions = {
     tab,
@@ -976,14 +903,15 @@ function App() {
     }
   };
 
-  const updateAllCalculatedScores = (games: Game[] = allGames) => applyCalculatedScores(games, scoringOptions);
-
   const getPlayerCountArray = () => playerCounts;
 
-  useMemo(() => {
-    updateAllCalculatedScores();
-    updateAllRanks();
+  const scoredGames = useMemo<Game[]>(() => {
+    if (allGames.length === 0) return allGames;
+    const next = allGames.map(g => ({ ...g }));
+    applyCalculatedScores(next, scoringOptions);
+    return next;
   }, [
+    allGames,
     scorePlayerCount,
     scoreIdealWeight,
     scoreIdealTime,
@@ -998,16 +926,51 @@ function App() {
     scoreIdealYear,
     tab,
     activeUsernamesKey,
-  ])
+  ]);
 
-  useMemo(() => {
-    updateAllRanks();
-  }, [tab, includeOwned, includeWishlisted, includeRated, includeWantToPlay, includeWantToBuy, includeWantInTrade, includeForTrade, includePreordered, includePrevOwned, statusMatchMode, includeBase, includeExpansion, gameIdFilter, listMatchMode, hiddenGameIdsKey, minWeight, maxWeight, minTime, maxTime, minYear, maxYear])
+  const rankedGames = useMemo<Game[]>(() => {
+    if (scoredGames.length === 0) return scoredGames;
+    const next = scoredGames.map(g => ({
+      ...g,
+      userStats: g.userStats.map(us => ({ ...us })),
+      playerCountStats: g.playerCountStats.map(pc => ({ ...pc })),
+    }));
+    applyRanks(next, { ...filterOptions, searchQuery: "" }, activeUsernames);
+    return next;
+  }, [
+    scoredGames,
+    tab,
+    includeOwned,
+    includeWishlisted,
+    includeRated,
+    includeWantToPlay,
+    includeWantToBuy,
+    includeWantInTrade,
+    includeForTrade,
+    includePreordered,
+    includePrevOwned,
+    statusMatchMode,
+    includeBase,
+    includeExpansion,
+    gameIdFilter,
+    activeGameIdsKey,
+    listMatchMode,
+    activeUsernamesKey,
+    activeThreadId,
+    activeGeekListId,
+    hiddenGameIdsKey,
+    minWeight,
+    maxWeight,
+    minTime,
+    maxTime,
+    minYear,
+    maxYear,
+  ]);
 
   const unsearchedGames = useMemo(
-    () => filterGames(allGames, { ...filterOptions, searchQuery: "" }),
+    () => filterGames(rankedGames, { ...filterOptions, searchQuery: "" }),
     [
-      allGames,
+      rankedGames,
       tab,
       includeOwned,
       includeWishlisted,
@@ -1206,8 +1169,8 @@ function App() {
   }, [tab, activeUsernamesKey, activeGameIdsKey, activeThreadId, activeGeekListId, activeIncludeOwned, activeIncludeWishlisted, activeIncludeRated, activeIncludeWantToPlay, activeIncludeWantToBuy, activeIncludeWantInTrade, activeIncludeForTrade, activeIncludePreordered, activeIncludePrevOwned, statusMatchMode]);
 
   const selectedGame = useMemo(
-    () => allGames.find(g => g.gameId === selectedGameId) ?? null,
-    [allGames, selectedGameId]
+    () => rankedGames.find(g => g.gameId === selectedGameId) ?? null,
+    [rankedGames, selectedGameId]
   );
 
   const filteredGamesCount = filteredGames.length;
