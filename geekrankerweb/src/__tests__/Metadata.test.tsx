@@ -184,8 +184,8 @@ describe('FEAT-08: metadata drawer, columns, filters, and CSV integration', () =
     // Select 1 mechanic -> chip renders outside input, no ANY/ALL switch yet
     const mechInput = within(drawer).getByLabelText('Mechanics');
     fireEvent.mouseDown(mechInput);
-    fireEvent.click(await screen.findByRole('option', { name: /hand management/i }));
-    expect(within(drawer).getByText('Hand Management')).toBeInTheDocument();
+    fireEvent.click(await within(drawer).findByRole('option', { name: /hand management/i }));
+    expect(within(drawer).getByText('Hand Management', { selector: '.MuiChip-label' })).toBeInTheDocument();
     expect(within(drawer).queryByRole('radiogroup', { name: /mechanics match mode/i })).not.toBeInTheDocument();
 
     // Select 2nd mechanic -> defaults to ANY (all 3 match)
@@ -200,11 +200,20 @@ describe('FEAT-08: metadata drawer, columns, filters, and CSV integration', () =
       expect(screen.getByText('Hand Tile Mix')).toBeInTheDocument();
     });
 
-    // Switch to ALL (AND) -> only Hand Tile Mix has both
+    // Switch to ALL (AND) -> only Hand Tile Mix has both, and facet counts narrow dynamically
     fireEvent.click(screen.getByRole('button', { name: /open settings/i }));
-    const drawer2 = screen.getByRole('presentation');
+    const drawer2 = document.querySelector('.MuiDrawer-root') as HTMLElement;
     const matchGroup2 = within(drawer2).getByRole('radiogroup', { name: /mechanics match mode/i });
     fireEvent.click(within(matchGroup2).getByRole('radio', { name: /match all/i }));
+
+    // Confirm co-occurring count reflects only Hand Tile Mix when Mechanics dropdown is open
+    const mechField = within(drawer2).getByLabelText('Mechanics').closest('.MuiAutocomplete-root') as HTMLElement;
+    if (!within(drawer2).queryByRole('listbox')) {
+      fireEvent.click(within(mechField).getByRole('button', { name: 'Open' }));
+    }
+    expect(await within(drawer2).findByRole('option', { name: /hand management\s*\(1\)/i })).toBeInTheDocument();
+    expect(within(drawer2).queryByRole('option', { name: /network building/i })).not.toBeInTheDocument();
+
     fireEvent.keyDown(drawer2, { key: 'Escape' });
 
     await waitFor(() => {

@@ -500,8 +500,10 @@ function SettingsDrawer({
       <div style={{ marginTop: 10 }}>
         <FilterLabel style={{ marginTop: 0 }}>{label}:</FilterLabel>
         <Autocomplete
+          id={id}
           multiple
           disableCloseOnSelect
+          disablePortal
           size="small"
           options={options}
           value={selected}
@@ -510,7 +512,6 @@ function SettingsDrawer({
           renderTags={() => null}
           renderOption={(props, option) => {
             const { key: _muiKey, ...restProps } = props as React.HTMLAttributes<HTMLLIElement> & { key?: React.Key };
-            const count = countMap.get(option);
             return (
               <li
                 key={option}
@@ -525,18 +526,15 @@ function SettingsDrawer({
                 }}
               >
                 <span style={{ flex: '1 1 auto', minWidth: 0, lineHeight: 1.35 }}>{option}</span>
-                {count !== undefined && (
-                  <span style={{ color: '#777', flexShrink: 0, fontVariantNumeric: 'tabular-nums', lineHeight: 1.35 }}>
-                    ({count})
-                  </span>
-                )}
+                <span style={{ color: '#777', flexShrink: 0, fontVariantNumeric: 'tabular-nums', lineHeight: 1.35 }}>
+                  ({countMap.get(option) ?? 0})
+                </span>
               </li>
             );
           }}
           renderInput={(params) => (
             <TextField
               {...params}
-              id={id}
               name={name}
               placeholder={selected.length ? "Add another..." : `Select ${label.toLowerCase()}...`}
               sx={{ backgroundColor: '#fff' }}

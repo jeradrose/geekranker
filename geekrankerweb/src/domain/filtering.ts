@@ -85,6 +85,40 @@ export const getMetadataFacetCounts = (
     );
 };
 
+export const getDynamicMetadataFacets = (
+  games: Game[],
+  options: FilterOptions,
+  field: MetadataFacetField,
+): MetadataFacetOption[] => {
+  const baseOptions: FilterOptions = { ...options, searchQuery: "" };
+
+  const fieldSelected =
+    field === "categories" ? baseOptions.selectedCategories
+      : field === "mechanics" ? baseOptions.selectedMechanics
+        : field === "designers" ? baseOptions.selectedDesigners
+          : baseOptions.selectedPublishers;
+
+  const fieldMode =
+    field === "categories" ? (baseOptions.categoryMatchMode ?? "any")
+      : field === "mechanics" ? (baseOptions.mechanicMatchMode ?? "any")
+        : field === "designers" ? (baseOptions.designerMatchMode ?? "any")
+          : (baseOptions.publisherMatchMode ?? "any");
+
+  const useConjunctive = fieldMode === "all" && Boolean(fieldSelected?.length);
+
+  const scopedOptions: FilterOptions = useConjunctive
+    ? baseOptions
+    : {
+        ...baseOptions,
+        ...(field === "categories" ? { selectedCategories: [] } : {}),
+        ...(field === "mechanics" ? { selectedMechanics: [] } : {}),
+        ...(field === "designers" ? { selectedDesigners: [] } : {}),
+        ...(field === "publishers" ? { selectedPublishers: [] } : {}),
+      };
+
+  return getMetadataFacetCounts(getFilteredGames(games, scopedOptions), field);
+};
+
 export const getActiveStatusPredicates = (options: FilterOptions): Array<(us: UserStats) => boolean> => {
   const predicates: Array<(us: UserStats) => boolean> = [];
   if (options.includeOwned) predicates.push(us => Boolean(us.isOwned));

@@ -16,7 +16,7 @@ import { Game } from './models';
 import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getTypedStringQueryParam, getNumberQueryParam, DisplayMode, ListMatchMode, MetadataMatchMode, StatusMatchMode, SortDirection, getDefaultSortDirection, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState, parsePlayerCounts, serializePlayerCounts, parseIdList, serializeIdList, parseStringList, serializeStringList, parseOptionalNumber, formatRangeFilterLabel } from './Utilities';
 import GameRanker from './GameRanker';
 import { RefreshOptions, getRankings } from './GrApi';
-import { FilterOptions, GameIdFilter, getFilteredGames as filterGames, getMetadataFacetCounts, matchesGameSearch } from './domain/filtering';
+import { FilterOptions, GameIdFilter, getDynamicMetadataFacets, getFilteredGames as filterGames, matchesGameSearch } from './domain/filtering';
 import { PasteField, getTabDisplayLabel, resolvePasteAction } from './domain/paste';
 import { ScoringOptions, getGrIndexBreakdown, getRatedGameStats, updateAllCalculatedScores as applyCalculatedScores, updateAllRanks as applyRanks } from './domain/scoring';
 import { getSortedGames as sortGames } from './domain/sorting';
@@ -1090,10 +1090,48 @@ function App() {
     ]
   );
 
-  const categoryFacets = useMemo(() => getMetadataFacetCounts(allGames, 'categories'), [allGames]);
-  const mechanicFacets = useMemo(() => getMetadataFacetCounts(allGames, 'mechanics'), [allGames]);
-  const designerFacets = useMemo(() => getMetadataFacetCounts(allGames, 'designers'), [allGames]);
-  const publisherFacets = useMemo(() => getMetadataFacetCounts(allGames, 'publishers'), [allGames]);
+  const facetDeps = [
+    rankedGames,
+    tab,
+    includeOwned,
+    includeWishlisted,
+    includeRated,
+    includeWantToPlay,
+    includeWantToBuy,
+    includeWantInTrade,
+    includeForTrade,
+    includePreordered,
+    includePrevOwned,
+    statusMatchMode,
+    includeBase,
+    includeExpansion,
+    gameIdFilter,
+    activeGameIdsKey,
+    listMatchMode,
+    activeUsernamesKey,
+    activeThreadId,
+    activeGeekListId,
+    hiddenGameIdsKey,
+    minWeight,
+    maxWeight,
+    minTime,
+    maxTime,
+    minYear,
+    maxYear,
+    maxAge,
+    selectedCategoriesKey,
+    categoryMatchMode,
+    selectedMechanicsKey,
+    mechanicMatchMode,
+    selectedDesignersKey,
+    designerMatchMode,
+    selectedPublishersKey,
+    publisherMatchMode,
+  ];
+  const categoryFacets = useMemo(() => getDynamicMetadataFacets(rankedGames, filterOptions, 'categories'), facetDeps);
+  const mechanicFacets = useMemo(() => getDynamicMetadataFacets(rankedGames, filterOptions, 'mechanics'), facetDeps);
+  const designerFacets = useMemo(() => getDynamicMetadataFacets(rankedGames, filterOptions, 'designers'), facetDeps);
+  const publisherFacets = useMemo(() => getDynamicMetadataFacets(rankedGames, filterOptions, 'publishers'), facetDeps);
 
   const filteredGames = useMemo(
     () => {
@@ -1646,7 +1684,9 @@ function App() {
                           style={{ color: '#348CE9' }}
                         >
                           {isRefreshing && apiState.currentlyLoading ? (
-                            <CircularProgress size={18} color="inherit" />
+                            <span style={{ width: 24, height: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                              <CircularProgress size={18} color="inherit" />
+                            </span>
                           ) : (
                             <Refresh />
                           )}

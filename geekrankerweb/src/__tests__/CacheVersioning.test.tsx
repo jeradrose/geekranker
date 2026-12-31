@@ -125,8 +125,9 @@ describe('TECH-04 & TECH-10: Refresh button integration', () => {
     const refreshButton = screen.getByRole('button', { name: /refresh from bgg/i });
     fireEvent.click(refreshButton);
 
-    // Inline spinner appears inside Refresh button, full-screen LoadingOverlay stays hidden
-    expect(await within(refreshButton).findByRole('progressbar')).toBeInTheDocument();
+    // Inline spinner appears inside a fixed 24x24 wrapper in Refresh button, full-screen LoadingOverlay stays hidden
+    const spinner = await within(refreshButton).findByRole('progressbar');
+    expect(spinner.parentElement).toHaveStyle({ width: '24px', height: '24px' });
     expect(screen.queryByRole('button', { name: /cancel/i })).not.toBeInTheDocument();
 
     // If BGG replies with HTTP 202 queued, escalate to full LoadingOverlay with Cancel

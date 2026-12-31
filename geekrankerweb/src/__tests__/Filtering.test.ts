@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../models';
-import { FilterOptions, getFilteredGames, getMetadataFacetCounts, matchesGameSearch } from '../domain/filtering';
+import { FilterOptions, getDynamicMetadataFacets, getFilteredGames, getMetadataFacetCounts, matchesGameSearch } from '../domain/filtering';
 import { getSortedGames } from '../domain/sorting';
 import { getCsvFromGames } from '../domain/csv';
 import { formatRangeFilterLabel, getDefaultSortDirection, getEffectiveMinAge, parseOptionalNumber, parseStringList, sanitizeDecimalInput, sanitizeIntegerInput, serializeStringList } from '../Utilities';
@@ -382,6 +382,61 @@ describe('FEAT-08: metadata helpers, filtering, sorting, and CSV export', () => 
       { value: 'Tile Placement', count: 2 },
       { value: 'Network and Route Building', count: 1 },
       { value: 'Pattern Building', count: 1 },
+    ]);
+  });
+
+  it('computes dynamic facet counts disjunctively in ANY mode and conjunctively in ALL mode', () => {
+    // Reflects other active filters (maxAge=12 leaves Brass + Cascadia)
+    expect(getDynamicMetadataFacets(metaGames, baseFilterOptions({ maxAge: 12 }), 'mechanics')).toEqual([
+      { value: 'Hand Management', count: 1 },
+      { value: 'Network and Route Building', count: 1 },
+      { value: 'Pattern Building', count: 1 },
+      { value: 'Tile Placement', count: 1 },
+    ]);
+
+    // In ANY (OR) mode, keeps disjunctive counts within the same facet (ignoring selectedMechanics)
+    expect(
+      getDynamicMetadataFacets(
+        metaGames,
+        baseFilterOptions({
+          selectedMechanics: ['Hand Management'],
+          mechanicMatchMode: 'any',
+        }),
+        'mechanics',
+      ),
+    ).toEqual([
+      { value: 'Hand Management', count: 2 },
+      { value: 'Tile Placement', count: 2 },
+      { value: 'Network and Route Building', count: 1 },
+      { value: 'Pattern Building', count: 1 },
+    ]);
+
+    // In ALL (AND) mode, narrows counts within the same facet to co-occurring games
+    expect(
+      getDynamicMetadataFacets(
+        metaGames,
+        baseFilterOptions({
+          selectedMechanics: ['Hand Management'],
+          mechanicMatchMode: 'all',
+        }),
+        'mechanics',
+      ),
+    ).toEqual([
+      { value: 'Hand Management', count: 2 },
+      { value: 'Network and Route Building', count: 1 },
+      { value: 'Tile Placement', count: 1 },
+    ]);
+
+    // Cross-facet filtering reflects selectedCategories
+    expect(
+      getDynamicMetadataFacets(
+        metaGames,
+        baseFilterOptions({ selectedCategories: ['Economic'] }),
+        'designers',
+      ),
+    ).toEqual([
+      { value: 'Martin Wallace', count: 2 },
+      { value: 'Gavan Brown', count: 1 },
     ]);
   });
 
