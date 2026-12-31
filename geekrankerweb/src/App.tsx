@@ -17,6 +17,7 @@ import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQu
 import GameRanker from './GameRanker';
 import { RefreshOptions, getRankings } from './GrApi';
 import { FilterOptions, GameIdFilter, getDynamicMetadataFacets, getFilteredGames as filterGames, matchesGameSearch } from './domain/filtering';
+import { getTopRankedGameIds, loadStaticGameIndex } from './domain/gameIndex';
 import { PasteField, getTabDisplayLabel, resolvePasteAction } from './domain/paste';
 import { ScoringOptions, getGrIndexBreakdown, getRatedGameStats, updateAllCalculatedScores as applyCalculatedScores, updateAllRanks as applyRanks } from './domain/scoring';
 import { getSortedGames as sortGames } from './domain/sorting';
@@ -262,6 +263,7 @@ function App() {
   const [stagedGameIds, setStagedGameIds] = useState<number[]>(() => getGameIdsFromString(getQueryParam(QueryParams.GameIds)));
   const [gameSearchQuery, setGameSearchQuery] = useState<string>("");
   const [knownGameMeta, setKnownGameMeta] = useState<Record<number, KnownGameMeta>>({});
+  const [loadingTopPreset, setLoadingTopPreset] = useState<number | null>(null);
   const [threadIdInput, setThreadIdInput] = useState<string>(getQueryParam(QueryParams.ThreadId) || "");
   const [geekListIdInput, setGeekListIdInput] = useState<string>(getQueryParam(QueryParams.GeekListId) || "");
 
@@ -654,6 +656,23 @@ function App() {
     setGameIds([]);
     setGameSearchQuery("");
     setAllGames([]);
+  };
+
+  const handleLoadTopGames = async (count: number) => {
+    if (loadingTopPreset !== null || Boolean(apiState.currentlyLoading)) {
+      return;
+    }
+    setLoadingTopPreset(count);
+    const loaded = await loadStaticGameIndex(true);
+    const ids = loaded ? getTopRankedGameIds(count) : [];
+    setLoadingTopPreset(null);
+    if (ids.length === 0) {
+      showSnackbar("Unable to load BGG Top games index right now.");
+      return;
+    }
+    setGameSearchQuery("");
+    setStagedGameIds(ids);
+    setGameIds(ids);
   };
 
   const queryValues: { [key in QueryParams]: SelectedTab | string | number | string[] | boolean | undefined } = {
@@ -1675,6 +1694,39 @@ function App() {
                   isLoadingExternal={tab === 'game' && isIncrementalGameLoading}
                   inputRef={gameIdsRef}
                 />
+              )}
+              {tab === 'game' && !hasLoadedGames && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 6,
+                    marginTop: 2,
+                    marginBottom: 4,
+                  }}
+                >
+                  <span style={{ fontSize: 12, color: '#666' }}>Quick load:</span>
+                  {[25, 50, 100].map(count => (
+                    <Button
+                      key={`top-preset-${count}`}
+                      size="small"
+                      variant="outlined"
+                      disabled={loadingTopPreset !== null || Boolean(apiState.currentlyLoading)}
+                      onClick={() => void handleLoadTopGames(count)}
+                      sx={{
+                        textTransform: 'none',
+                        fontSize: 12,
+                        py: 0.25,
+                        px: 1,
+                        minWidth: 'auto',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {loadingTopPreset === count ? `Loading Top ${count}...` : `BGG Top ${count}`}
+                    </Button>
+                  ))}
+                </div>
               )}
               {input(
                 'thread',

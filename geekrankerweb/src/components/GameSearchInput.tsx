@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Clear from "@mui/icons-material/Clear";
+import Search from "@mui/icons-material/Search";
 import Star from "@mui/icons-material/Star";
 import {
   Autocomplete,
@@ -14,6 +15,13 @@ import {
 } from "@mui/material";
 import { matchesGameSearch } from "../domain/filtering";
 import {
+  getStaticIndexGameMeta,
+  getTopRankedSuggestions,
+  isStaticGameIndexLoaded,
+  loadStaticGameIndex,
+  searchStaticGameIndex,
+} from "../domain/gameIndex";
+import {
   GameSearchProvider,
   GameSearchSuggestion,
   bggGameSearchProvider,
@@ -23,6 +31,10 @@ import {
   searchLocalGameCache,
   shouldSkipRemoteSearchForNumericQuery,
 } from "../domain/gameSearch";
+
+const STATIC_INDEX_FALLBACK_THRESHOLD = 5;
+
+type StaticIndexStatus = "idle" | "loading" | "ready" | "unavailable";
 
 export interface KnownGameMeta {
   name: string;
@@ -48,12 +60,14 @@ export interface GameSearchInputProps {
 
 interface GameSearchOption extends GameSearchSuggestion {
   manualIds?: number[];
+  action?: "search-bgg";
+  searchAllBggQuery?: string;
 }
 
 const formatManualIdsLabel = (ids: number[], knownGames: Record<number, KnownGameMeta>): string => {
   if (ids.length === 1) {
     const id = ids[0];
-    const meta = knownGames[id] ?? getCachedGameMeta(id);
+    const meta = knownGames[id] ?? getCachedGameMeta(id) ?? getStaticIndexGameMeta(id);
     return meta?.name ? `Add #${id} — ${meta.name}` : `Add Game ID #${id}`;
   }
   const preview = ids.slice(0, 3).map(id => `#${id}`).join(", ");
@@ -86,22 +100,75 @@ function GameSearchInput({
   const [searchError, setSearchError] = useState<string | undefined>(undefined);
   const [hasCompletedRemoteForQuery, setHasCompletedRemoteForQuery] = useState<string | null>(null);
   const [isFocused, setIsFocused] = useState<boolean>(false);
+  const [isPopupOpen, setIsPopupOpen] = useState<boolean>(false);
+  const [indexStatus, setIndexStatus] = useState<StaticIndexStatus>(() =>
+    isStaticGameIndexLoaded() ? "ready" : "idle",
+  );
+  const [forceLiveQuery, setForceLiveQuery] = useState<string | null>(null);
 
   const highlightedOptionRef = useRef<GameSearchOption | string | null>(null);
+  const keepOpenOnSelectRef = useRef<boolean>(false);
+  const mountedRef = useRef<boolean>(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const ensureStaticIndexLoaded = useCallback(() => {
+    if (isStaticGameIndexLoaded()) {
+      setIndexStatus("ready");
+      return;
+    }
+    setIndexStatus((prev) => {
+      if (prev !== "idle") return prev;
+      void loadStaticGameIndex().then((loaded) => {
+        if (!mountedRef.current) return;
+        setIndexStatus(loaded ? "ready" : "unavailable");
+      });
+      return "loading";
+    });
+  }, []);
 
   const trimmedQuery = inputValue.trim();
 
+  useEffect(() => {
+    if (trimmedQuery.length > 0 && indexStatus === "idle") {
+      ensureStaticIndexLoaded();
+    }
+  }, [trimmedQuery, indexStatus, ensureStaticIndexLoaded]);
+
+  useEffect(() => {
+    if (forceLiveQuery && forceLiveQuery !== trimmedQuery) {
+      setForceLiveQuery(null);
+    }
+  }, [forceLiveQuery, trimmedQuery]);
+
   const localResults = useMemo(
-    () => (trimmedQuery.length >= 2 ? searchLocalGameCache(trimmedQuery) : []),
+    () => (trimmedQuery.length >= 1 ? searchLocalGameCache(trimmedQuery) : []),
     [trimmedQuery],
   );
 
+  const indexResults = useMemo(() => {
+    if (indexStatus !== "ready") return [];
+    if (trimmedQuery.length === 0) {
+      return getTopRankedSuggestions(25, selectedGameIds);
+    }
+    return searchStaticGameIndex(trimmedQuery, 50);
+  }, [indexStatus, trimmedQuery, selectedGameIds]);
+
+  const isForcedLive = forceLiveQuery !== null && forceLiveQuery === trimmedQuery;
+  const hasEnoughStaticMatches =
+    indexStatus === "ready" && indexResults.length >= STATIC_INDEX_FALLBACK_THRESHOLD;
+
   useEffect(() => {
-    const shouldSkip =
+    const shouldSkipForQuery =
       trimmedQuery.length < searchProvider.minQueryLength ||
       shouldSkipRemoteSearchForNumericQuery(trimmedQuery);
 
-    if (shouldSkip) {
+    if (shouldSkipForQuery) {
       setRemoteState({ query: "", items: [] });
       setIsSearching(false);
       setRateLimited(false);
@@ -110,11 +177,26 @@ function GameSearchInput({
       return;
     }
 
+    if (indexStatus === "idle" || indexStatus === "loading") {
+      setRateLimited(false);
+      setSearchError(undefined);
+      return;
+    }
+
+    if (hasEnoughStaticMatches && !isForcedLive) {
+      setIsSearching(false);
+      setRateLimited(false);
+      setSearchError(undefined);
+      return;
+    }
+
     const controller = new AbortController();
     let active = true;
     setIsSearching(true);
     setRateLimited(false);
     setSearchError(undefined);
+
+    const delay = isForcedLive ? 0 : searchProvider.debounceMs;
 
     const timer = setTimeout(async () => {
       try {
@@ -131,14 +213,14 @@ function GameSearchInput({
           setIsSearching(false);
         }
       }
-    }, searchProvider.debounceMs);
+    }, delay);
 
     return () => {
       active = false;
       clearTimeout(timer);
       controller.abort();
     };
-  }, [trimmedQuery, searchProvider]);
+  }, [trimmedQuery, searchProvider, indexStatus, hasEnoughStaticMatches, isForcedLive]);
 
   const effectiveRemoteResults = useMemo<GameSearchSuggestion[]>(() => {
     if (!remoteState.query || remoteState.items.length === 0) {
@@ -156,26 +238,62 @@ function GameSearchInput({
   }, [remoteState, trimmedQuery]);
 
   const options = useMemo<GameSearchOption[]>(() => {
-    const merged = rankAndMergeSearchResults(trimmedQuery, localResults, effectiveRemoteResults, {
-      excludeIds: selectedGameIds,
-      limit: 50,
-    });
+    const merged: GameSearchOption[] = rankAndMergeSearchResults(
+      trimmedQuery,
+      [...localResults, ...indexResults],
+      effectiveRemoteResults,
+      {
+        excludeIds: selectedGameIds,
+        limit: 50,
+      },
+    );
 
     const parsedIds = parseNumericIdQuery(trimmedQuery);
     const newIds = parsedIds.filter(id => !selectedGameIds.includes(id));
 
-    if (newIds.length > 0) {
-      const manualOption: GameSearchOption = {
-        gameId: newIds[0],
-        name: formatManualIdsLabel(newIds, knownGames),
+    const resultOptions: GameSearchOption[] =
+      newIds.length > 0
+        ? [
+            {
+              gameId: newIds[0],
+              name: formatManualIdsLabel(newIds, knownGames),
+              source: "manual",
+              manualIds: newIds,
+            },
+            ...merged,
+          ]
+        : merged;
+
+    const showSearchAllBggOption =
+      hasEnoughStaticMatches &&
+      trimmedQuery.length >= searchProvider.minQueryLength &&
+      !shouldSkipRemoteSearchForNumericQuery(trimmedQuery) &&
+      !isSearching &&
+      hasCompletedRemoteForQuery !== trimmedQuery;
+
+    if (showSearchAllBggOption) {
+      resultOptions.push({
+        gameId: -1,
+        name: `Search all of BGG for "${trimmedQuery}"`,
         source: "manual",
-        manualIds: newIds,
-      };
-      return [manualOption, ...merged];
+        action: "search-bgg",
+        searchAllBggQuery: trimmedQuery,
+      });
     }
 
-    return merged;
-  }, [trimmedQuery, localResults, effectiveRemoteResults, selectedGameIds, knownGames]);
+    return resultOptions;
+  }, [
+    trimmedQuery,
+    localResults,
+    indexResults,
+    effectiveRemoteResults,
+    selectedGameIds,
+    knownGames,
+    hasEnoughStaticMatches,
+    searchProvider.minQueryLength,
+    isSearching,
+    hasCompletedRemoteForQuery,
+  ]);
 
   const resetSearchState = () => {
     onInputValueChange("");
@@ -183,6 +301,8 @@ function GameSearchInput({
     setRateLimited(false);
     setSearchError(undefined);
     setHasCompletedRemoteForQuery(null);
+    setForceLiveQuery(null);
+    setIsPopupOpen(false);
   };
 
   const handleAutocompleteChange = (
@@ -198,12 +318,23 @@ function GameSearchInput({
       if (parsed.length > 0) {
         onAddGames(parsed);
         resetSearchState();
+        setIsPopupOpen(false);
       }
       return;
     }
 
+    if (newValue.action === "search-bgg") {
+      keepOpenOnSelectRef.current = true;
+      setForceLiveQuery(newValue.searchAllBggQuery ?? trimmedQuery);
+      setIsPopupOpen(true);
+      return;
+    }
+
     if (newValue.manualIds?.length) {
-      const cached = newValue.manualIds.length === 1 ? getCachedGameMeta(newValue.manualIds[0]) : null;
+      const cached =
+        newValue.manualIds.length === 1
+          ? getCachedGameMeta(newValue.manualIds[0]) ?? getStaticIndexGameMeta(newValue.manualIds[0])
+          : null;
       const remembered = cached?.name
         ? {
             gameId: newValue.manualIds[0],
@@ -213,6 +344,7 @@ function GameSearchInput({
         : undefined;
       onAddGames(newValue.manualIds, remembered);
       resetSearchState();
+      setIsPopupOpen(false);
       return;
     }
 
@@ -226,6 +358,7 @@ function GameSearchInput({
         : undefined;
     onAddGames([newValue.gameId], remembered);
     resetSearchState();
+    setIsPopupOpen(false);
   };
 
   const statusHelperText = useMemo(() => {
@@ -251,6 +384,12 @@ function GameSearchInput({
       trimmedQuery.length < searchProvider.minQueryLength &&
       parseNumericIdQuery(trimmedQuery).length === 0
     ) {
+      if (indexStatus === "loading") {
+        return null;
+      }
+      if (indexStatus === "ready") {
+        return `No ranked matches — type at least ${searchProvider.minQueryLength} letters to search all of BGG, or enter Game ID(s).`;
+      }
       return `Type at least ${searchProvider.minQueryLength} letters to search BGG, or enter Game ID(s).`;
     }
     return null;
@@ -263,6 +402,7 @@ function GameSearchInput({
     options.length,
     hasCompletedRemoteForQuery,
     searchProvider.minQueryLength,
+    indexStatus,
   ]);
 
   const showSpinner = isSearching || isLoadingExternal;
@@ -275,6 +415,18 @@ function GameSearchInput({
         freeSolo
         clearOnBlur={false}
         size="small"
+        open={isPopupOpen && (options.length > 0 || isSearching)}
+        onOpen={() => {
+          setIsPopupOpen(true);
+          ensureStaticIndexLoaded();
+        }}
+        onClose={(_, reason) => {
+          if (reason === "selectOption" && keepOpenOnSelectRef.current) {
+            keepOpenOnSelectRef.current = false;
+            return;
+          }
+          setIsPopupOpen(false);
+        }}
         value={null}
         inputValue={inputValue}
         options={options}
@@ -282,7 +434,9 @@ function GameSearchInput({
         loadingText="Searching BGG..."
         filterOptions={x => x}
         isOptionEqualToValue={(option, value) =>
-          option.gameId === value.gameId && Boolean(option.manualIds) === Boolean(value.manualIds)
+          option.gameId === value.gameId &&
+          option.action === value.action &&
+          Boolean(option.manualIds) === Boolean(value.manualIds)
         }
         getOptionLabel={option => {
           if (typeof option === "string") return option;
@@ -295,9 +449,17 @@ function GameSearchInput({
         onInputChange={(_, newInputValue, reason) => {
           if (reason === "input" || reason === "clear") {
             onInputValueChange(newInputValue);
+            if (reason === "input" && newInputValue.trim().length > 0) {
+              setIsPopupOpen(true);
+              ensureStaticIndexLoaded();
+            }
           }
         }}
-        onFocus={() => setIsFocused(true)}
+        onFocus={() => {
+          setIsFocused(true);
+          setIsPopupOpen(true);
+          ensureStaticIndexLoaded();
+        }}
         onBlur={() => setIsFocused(false)}
         ListboxProps={{ style: { maxHeight: 280 } }}
         sx={{
@@ -311,6 +473,34 @@ function GameSearchInput({
         }}
         renderOption={(props, option) => {
           const { key: _muiKey, ...liProps } = props as React.HTMLAttributes<HTMLLIElement> & { key?: React.Key };
+          if (option.action === "search-bgg") {
+            return (
+              <li
+                key={`search-bgg-${option.searchAllBggQuery}`}
+                {...liProps}
+                style={{
+                  ...(liProps.style ?? {}),
+                  borderTop: "1px solid #e5e7eb",
+                  marginTop: 4,
+                  paddingTop: 8,
+                  paddingBottom: 8,
+                }}
+              >
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, width: "100%", minWidth: 0 }}>
+                  <Search sx={{ fontSize: 16, color: "#348CE9", flexShrink: 0 }} />
+                  <Box sx={{ minWidth: 0, display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 0.75 }}>
+                    <Typography variant="body2" sx={{ fontWeight: 600, color: "#348CE9" }}>
+                      {option.name}
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: "#6b7280" }}>
+                      (includes expansions &amp; unranked games)
+                    </Typography>
+                  </Box>
+                </Box>
+              </li>
+            );
+          }
+
           if (option.source === "manual") {
             return (
               <li key={`manual-${option.manualIds?.join("-") ?? option.gameId}`} {...liProps}>
@@ -417,6 +607,10 @@ function GameSearchInput({
               label={isAdvanced ? "BGG Game(s)" : undefined}
               placeholder={placeholder}
               inputRef={handleMergedInputRef}
+              onClick={() => {
+                setIsPopupOpen(true);
+                ensureStaticIndexLoaded();
+              }}
               onPaste={onPaste}
               onKeyDown={e => {
                 if (

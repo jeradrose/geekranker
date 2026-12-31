@@ -182,7 +182,11 @@ function IntroCards({ tab, screenWidth, showTips, setShowTips, onCopyThingLinks 
             <IntroList>
               <IntroListItem>
                 <IntroEmphasis>Load any game</IntroEmphasis>, it doesn't have to be in your collection or a list.
-                {showTips && <IntroTip>Start typing a game name to search BGG and tap any result to add it straight to your list, or enter a Game ID above.</IntroTip>}
+                {showTips && <IntroTip>Start typing a game name for instant rank-sorted search (with live BGG fallback for new releases &amp; expansions), or enter a Game ID above.</IntroTip>}
+              </IntroListItem>
+              <IntroListItem>
+                <IntroEmphasis>Quick-load the BGG Top 25, 50, or 100</IntroEmphasis> ranked games in one click.
+                {showTips && <IntroTip>Use the BGG Top 25 / 50 / 100 buttons above to compare and filter BGG's highest-ranked games without building a list manually.</IntroTip>}
               </IntroListItem>
               <IntroListItem>
                 Useful if you're looking at a <IntroEmphasis>list of game IDs or BGG links</IntroEmphasis> (e.g. from a spreadsheet or forum post), and want to compare them on Geek Ranker.

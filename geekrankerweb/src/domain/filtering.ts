@@ -157,10 +157,10 @@ export const matchesGameStatusFilters = (game: Game, options: FilterOptions): bo
 const stripDiacritics = (value: string): string =>
   value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-const normalizeForSearch = (value: string): string =>
+export const normalizeForSearch = (value: string): string =>
   stripDiacritics(value).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
 
-const compactForSearch = (value: string): string =>
+export const compactForSearch = (value: string): string =>
   stripDiacritics(value).replace(/[^\p{L}\p{N}]/gu, "");
 
 export const matchesGameSearch = (gameName: string, query: string): boolean => {

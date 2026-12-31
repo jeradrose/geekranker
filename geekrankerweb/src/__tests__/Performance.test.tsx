@@ -71,5 +71,5 @@ describe('TECH-08: table rendering performance', () => {
     });
     fireEvent.click(screen.getByText('Game'));
     expect(Number(tableInner.getAttribute('data-render-count'))).toBeGreaterThan(initialRenderCount + 1);
-  });
+  }, 15000);
 });

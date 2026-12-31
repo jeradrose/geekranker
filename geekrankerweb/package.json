@@ -27,7 +27,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "update-game-index": "node scripts/update-game-index.mjs"
   },
   "browserslist": {
     "production": [

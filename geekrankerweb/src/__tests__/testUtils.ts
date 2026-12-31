@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { resetStaticGameIndexForTests } from '../domain/gameIndex';
 
 export const DEFAULT_VIEWPORT_WIDTH = 1280;
 
@@ -48,6 +49,7 @@ export const mockObjectUrl = () => {
 
 export const resetBrowserState = (): void => {
   localStorage.clear();
+  resetStaticGameIndexForTests();
   window.history.replaceState({}, '', '/');
   setViewportWidth(DEFAULT_VIEWPORT_WIDTH);
   vi.unstubAllEnvs();
