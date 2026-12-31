@@ -353,19 +353,19 @@ describe('FEAT-08: metadata helpers, filtering, sorting, and CSV export', () => 
     ).toEqual([1, 2]);
   });
 
-  it('filters metadata with ALL (default) and ANY match modes', () => {
+  it('filters metadata with ANY (default) and ALL match modes', () => {
     expect(
       getFilteredGames(metaGames, baseFilterOptions({
         selectedMechanics: ['Hand Management', 'Tile Placement'],
       })).map(g => g.gameId),
-    ).toEqual([3]);
+    ).toEqual([1, 2, 3]);
 
     expect(
       getFilteredGames(metaGames, baseFilterOptions({
         selectedMechanics: ['Hand Management', 'Tile Placement'],
-        mechanicMatchMode: 'any',
+        mechanicMatchMode: 'all',
       })).map(g => g.gameId),
-    ).toEqual([1, 2, 3]);
+    ).toEqual([3]);
 
     expect(
       getFilteredGames(metaGames, baseFilterOptions({

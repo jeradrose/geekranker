@@ -70,7 +70,7 @@ describe("domain/urlState", () => {
         [QueryParams.MaxAge]: 10,
         [QueryParams.FilterCategories]: "Animals|Economic",
         [QueryParams.FilterMechanics]: "Hand Management|Tile Placement",
-        [QueryParams.MechanicMatchMode]: "any",
+        [QueryParams.MechanicMatchMode]: "all",
         [QueryParams.FilterDesigners]: "Martin Wallace",
         [QueryParams.FilterPublishers]: "Roxley",
       }),
@@ -83,7 +83,7 @@ describe("domain/urlState", () => {
     expect(parsed.searchParams.get("cat")).toBe("Animals|Economic");
     expect(parsed.searchParams.get("catm")).toBeNull();
     expect(parsed.searchParams.get("mech")).toBe("Hand Management|Tile Placement");
-    expect(parsed.searchParams.get("mechm")).toBe("any");
+    expect(parsed.searchParams.get("mechm")).toBe("all");
     expect(parsed.searchParams.get("des")).toBe("Martin Wallace");
     expect(parsed.searchParams.get("pub")).toBe("Roxley");
   });

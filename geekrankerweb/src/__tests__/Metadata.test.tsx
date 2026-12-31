@@ -121,6 +121,13 @@ describe('FEAT-08: metadata drawer, columns, filters, and CSV integration', () =
     expect(screen.getByText('10+')).toBeInTheDocument();
     expect(screen.getByText('14+')).toBeInTheDocument();
 
+    const rankHeader = screen.getByText('BGG Rank').closest('[class]');
+    expect(rankHeader).not.toBeNull();
+    const ageCell = screen.getByText('12+').closest('div');
+    expect(ageCell).toHaveStyle({ justifyContent: 'flex-end' });
+    const rank50Cell = screen.getByText('#50').closest('div');
+    expect(rank50Cell).toHaveStyle({ justifyContent: 'flex-end' });
+
     // Verify ascending rank order
     const links = screen.getAllByRole('link').filter((el) => el.getAttribute('href')?.includes('/boardgame/'));
     expect(links.map((el) => el.textContent)).toEqual(['Brass: Birmingham', 'Cascadia', 'Hand Tile Mix']);
@@ -159,7 +166,7 @@ describe('FEAT-08: metadata drawer, columns, filters, and CSV integration', () =
     expect(await screen.findByText('Hand Tile Mix')).toBeInTheDocument();
   });
 
-  it('filters by multi-select Mechanics defaulting to ALL, reveals ANY/ALL switch at 2+ items, syncs URL, and removes via chips', async () => {
+  it('filters by multi-select Mechanics defaulting to ANY, renders chips below input, reveals ANY/ALL switch at 2+ items, syncs URL, and removes via chips', async () => {
     setupMetadataMock();
     setUrlSearch('u=alice');
     render(<App />);
@@ -174,37 +181,38 @@ describe('FEAT-08: metadata drawer, columns, filters, and CSV integration', () =
     fireEvent.click(within(drawer).getByLabelText('Show all settings'));
     expect(within(drawer).getByLabelText('Publishers')).toBeInTheDocument();
 
-    // Select 1 mechanic -> no ANY/ALL switch yet
+    // Select 1 mechanic -> chip renders outside input, no ANY/ALL switch yet
     const mechInput = within(drawer).getByLabelText('Mechanics');
     fireEvent.mouseDown(mechInput);
     fireEvent.click(await screen.findByRole('option', { name: /hand management/i }));
+    expect(within(drawer).getByText('Hand Management')).toBeInTheDocument();
     expect(within(drawer).queryByRole('radiogroup', { name: /mechanics match mode/i })).not.toBeInTheDocument();
 
-    // Select 2nd mechanic -> defaults to ALL (only Hand Tile Mix has both)
+    // Select 2nd mechanic -> defaults to ANY (all 3 match)
     fireEvent.click(await screen.findByRole('option', { name: /tile placement/i }));
     const matchGroup = within(drawer).getByRole('radiogroup', { name: /mechanics match mode/i });
-    expect(within(matchGroup).getByRole('radio', { name: /match all/i })).toBeChecked();
+    expect(within(matchGroup).getByRole('radio', { name: /match any/i })).toBeChecked();
 
     fireEvent.keyDown(drawer, { key: 'Escape' });
-    await waitFor(() => {
-      expect(screen.getByText('Hand Tile Mix')).toBeInTheDocument();
-      expect(screen.queryByText('Brass: Birmingham')).not.toBeInTheDocument();
-      expect(screen.queryByText('Cascadia')).not.toBeInTheDocument();
-    });
-
-    // Switch to ANY (OR) -> all 3 match
-    fireEvent.click(screen.getByRole('button', { name: /open settings/i }));
-    const drawer2 = screen.getByRole('presentation');
-    const matchGroup2 = within(drawer2).getByRole('radiogroup', { name: /mechanics match mode/i });
-    fireEvent.click(within(matchGroup2).getByRole('radio', { name: /match any/i }));
-    fireEvent.keyDown(drawer2, { key: 'Escape' });
-
     await waitFor(() => {
       expect(screen.getByText('Brass: Birmingham')).toBeInTheDocument();
       expect(screen.getByText('Cascadia')).toBeInTheDocument();
       expect(screen.getByText('Hand Tile Mix')).toBeInTheDocument();
     });
-    expect(window.location.search).toContain('mechm=any');
+
+    // Switch to ALL (AND) -> only Hand Tile Mix has both
+    fireEvent.click(screen.getByRole('button', { name: /open settings/i }));
+    const drawer2 = screen.getByRole('presentation');
+    const matchGroup2 = within(drawer2).getByRole('radiogroup', { name: /mechanics match mode/i });
+    fireEvent.click(within(matchGroup2).getByRole('radio', { name: /match all/i }));
+    fireEvent.keyDown(drawer2, { key: 'Escape' });
+
+    await waitFor(() => {
+      expect(screen.getByText('Hand Tile Mix')).toBeInTheDocument();
+      expect(screen.queryByText('Brass: Birmingham')).not.toBeInTheDocument();
+      expect(screen.queryByText('Cascadia')).not.toBeInTheDocument();
+    });
+    expect(window.location.search).toContain('mechm=all');
 
     // Remove one toolbar chip -> back to 1 mechanic (Hand Management) -> Brass & Hand Tile Mix
     fireEvent.click(screen.getByRole('button', { name: /remove mechanic filter tile placement/i }));

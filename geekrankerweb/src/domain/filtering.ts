@@ -52,7 +52,7 @@ export interface FilterOptions {
 const matchesMetadataList = (
   gameValues: string[] | undefined,
   selected: string[] | undefined,
-  mode: MetadataMatchMode = "all",
+  mode: MetadataMatchMode = "any",
 ): boolean => {
   if (!selected?.length) return true;
   if (!gameValues?.length) return false;

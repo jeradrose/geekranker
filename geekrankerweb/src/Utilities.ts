@@ -155,10 +155,10 @@ export const defaultQueryValues: { [key in QueryParams]: number | string | boole
   [QueryParams.FilterMechanics]: undefined,
   [QueryParams.FilterDesigners]: undefined,
   [QueryParams.FilterPublishers]: undefined,
-  [QueryParams.CategoryMatchMode]: "all",
-  [QueryParams.MechanicMatchMode]: "all",
-  [QueryParams.DesignerMatchMode]: "all",
-  [QueryParams.PublisherMatchMode]: "all",
+  [QueryParams.CategoryMatchMode]: "any",
+  [QueryParams.MechanicMatchMode]: "any",
+  [QueryParams.DesignerMatchMode]: "any",
+  [QueryParams.PublisherMatchMode]: "any",
 }
 
 export const getQueryParam = (queryParam: QueryParams) =>

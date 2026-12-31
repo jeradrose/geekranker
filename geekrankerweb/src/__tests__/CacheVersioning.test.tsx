@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import { GAME_CACHE_SCHEMA_VERSION } from '../GrApi';
-import { buildCollectionXml, buildThingXml, createFetchResponse } from './fixtures/bggXml';
+import { BGG_QUEUED_XML, buildCollectionXml, buildThingXml, createFetchResponse } from './fixtures/bggXml';
 import { resetBrowserState, setUrlSearch } from './testUtils';
 
 describe('TECH-04 & TECH-10: Refresh button integration', () => {
@@ -95,5 +95,49 @@ describe('TECH-04 & TECH-10: Refresh button integration', () => {
     expect(thingCalls).toHaveLength(2);
     expect(String(thingCalls[1][0])).toContain('id=202');
     expect(localStorage.getItem('game-999')).not.toBeNull();
+  });
+
+  it('uses an inline Refresh spinner for fast refreshes and escalates to LoadingOverlay on HTTP 202 queue', async () => {
+    let resolveRefresh!: (res: Response) => void;
+    let collectionCalls = 0;
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/collection?username=alice')) {
+        collectionCalls++;
+        if (collectionCalls === 1) {
+          return createFetchResponse(buildCollectionXml([{ objectId: 101, own: true, rating: 8 }]));
+        }
+        return new Promise<Response>((resolve) => {
+          resolveRefresh = resolve;
+        });
+      }
+      if (url.includes('/thing?id=101')) {
+        return createFetchResponse(buildThingXml([{ id: 101, name: 'Initial Game' }]));
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    setUrlSearch('u=alice');
+    render(<App />);
+    expect(await screen.findByText('Initial Game')).toBeInTheDocument();
+
+    const refreshButton = screen.getByRole('button', { name: /refresh from bgg/i });
+    fireEvent.click(refreshButton);
+
+    // Inline spinner appears inside Refresh button, full-screen LoadingOverlay stays hidden
+    expect(await within(refreshButton).findByRole('progressbar')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /cancel/i })).not.toBeInTheDocument();
+
+    // If BGG replies with HTTP 202 queued, escalate to full LoadingOverlay with Cancel
+    resolveRefresh(createFetchResponse(BGG_QUEUED_XML, 202, 'Accepted'));
+    expect(await screen.findByRole('button', { name: /cancel/i })).toBeInTheDocument();
+
+    // Cancel cleanly exits loading state
+    fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /cancel/i })).not.toBeInTheDocument();
+      expect(within(refreshButton).queryByRole('progressbar')).not.toBeInTheDocument();
+    });
   });
 });

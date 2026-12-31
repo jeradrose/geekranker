@@ -9,7 +9,7 @@ import Link from '@mui/icons-material/Link';
 import Refresh from '@mui/icons-material/Refresh';
 import Search from '@mui/icons-material/Search';
 import SettingsIcon from '@mui/icons-material/Settings';
-import { TextField, Button, IconButton, InputAdornment, Tabs, Tab, FormControl, Select, MenuItem, Tooltip, Snackbar } from '@mui/material';
+import { TextField, Button, CircularProgress, IconButton, InputAdornment, Tabs, Tab, FormControl, Select, MenuItem, Tooltip, Snackbar } from '@mui/material';
 import { createTheme, ThemeProvider } from '@mui/material';
 
 import { Game } from './models';
@@ -372,7 +372,7 @@ function App() {
     return parsed === undefined ? "" : String(parsed);
   });
   const getInitialMatchMode = (queryParam: QueryParams): MetadataMatchMode =>
-    getQueryParam(queryParam) === "any" ? "any" : "all";
+    getQueryParam(queryParam) === "all" ? "all" : "any";
   const [selectedCategories, setSelectedCategories] = useState<string[]>(() => parseStringList(getQueryParam(QueryParams.FilterCategories)));
   const [categoryMatchMode, setCategoryMatchMode] = useState<MetadataMatchMode>(() => getInitialMatchMode(QueryParams.CategoryMatchMode));
   const [selectedMechanics, setSelectedMechanics] = useState<string[]>(() => parseStringList(getQueryParam(QueryParams.FilterMechanics)));
@@ -422,10 +422,10 @@ function App() {
     setSelectedMechanics([]);
     setSelectedDesigners([]);
     setSelectedPublishers([]);
-    setCategoryMatchMode("all");
-    setMechanicMatchMode("all");
-    setDesignerMatchMode("all");
-    setPublisherMatchMode("all");
+    setCategoryMatchMode("any");
+    setMechanicMatchMode("any");
+    setDesignerMatchMode("any");
+    setPublisherMatchMode("any");
   };
 
   // Scoring options
@@ -554,6 +554,7 @@ function App() {
   const [snackbarKey, setSnackbarKey] = useState<number>(0);
   const [lastUndoAction, setLastUndoAction] = useState<{ type: 'hide' | 'remove'; gameId: number; name: string } | null>(null);
   const [isIncrementalGameLoading, setIsIncrementalGameLoading] = useState<boolean>(false);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [refreshNonce, setRefreshNonce] = useState<number>(0);
   const pendingRefreshRef = useRef<RefreshOptions>({});
 
@@ -805,7 +806,7 @@ function App() {
     + getColumnWidth(90, showPlays)
     + getColumnWidth(200, showPlayerRating)
     + getColumnWidth(200, showGeekRating)
-    + getColumnWidth(100, showBggRank)
+    + getColumnWidth(110, showBggRank)
     + getColumnWidth(85, showAge)
     + getColumnWidth(200 * playerCounts.length, showPlayerCount) // player count rating
     + getColumnWidth(200, showWeight)
@@ -960,6 +961,7 @@ function App() {
     } finally {
       if (!signal?.aborted) {
         setIsIncrementalGameLoading(false);
+        setIsRefreshing(false);
         setApiState(prev => ({
           ...prev,
           currentlyLoading: undefined,
@@ -1242,6 +1244,7 @@ function App() {
   const cancelLoading = () => {
     activeAbortControllerRef.current?.abort();
     activeAbortControllerRef.current = null;
+    setIsRefreshing(false);
     setApiState(prev => ({
       ...prev,
       currentlyLoading: undefined,
@@ -1262,6 +1265,7 @@ function App() {
           ? { forceRefreshGames: true }
           : { forceRefreshUsers: false, forceRefreshGames: false };
     pendingRefreshRef.current = options;
+    setIsRefreshing(true);
     setRefreshNonce(n => n + 1);
   };
 
@@ -1641,7 +1645,11 @@ function App() {
                           disabled={Boolean(apiState.currentlyLoading)}
                           style={{ color: '#348CE9' }}
                         >
-                          <Refresh />
+                          {isRefreshing && apiState.currentlyLoading ? (
+                            <CircularProgress size={18} color="inherit" />
+                          ) : (
+                            <Refresh />
+                          )}
                         </IconButton>
                       </span>
                     </Tooltip>
@@ -1884,7 +1892,15 @@ function App() {
           hasLoadedGames={allGames.length > 0}
           emptyContent={emptyFilterContent}
         />
-        <LoadingOverlay apiState={apiState} screenWidth={screenWidth} onCancel={cancelLoading} hideLoadingSpinner={isIncrementalGameLoading} />
+        <LoadingOverlay
+          apiState={apiState}
+          screenWidth={screenWidth}
+          onCancel={cancelLoading}
+          hideLoadingSpinner={
+            isIncrementalGameLoading ||
+            (isRefreshing && !apiState.isRequestPending && (apiState.maxItem ?? 0) <= 1)
+          }
+        />
         {allGames.length === 0 && sortedGames.length === 0 && !apiState.currentlyLoading && !apiState.isTooManyRetries && !apiState.errorMessage && (
           (tab === 'thread' && threadTitle) || (tab === 'geeklist' && geekListTitle) ? (
             <EmptyState style={{ width: '100%' }}>

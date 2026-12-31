@@ -123,8 +123,10 @@ const CellBase = styled.div`
   min-width: 200px;
 `;
 
-const HorizontalCell = styled(CellBase)<{ $width?: number }>`
-  justify-content: space-between;
+const HorizontalCell = styled(CellBase)<{ $width?: number; $align?: 'left' | 'right' }>`
+  justify-content: ${props => (props.$align === 'right' ? 'flex-end' : 'space-between')};
+  padding-right: ${props => (props.$align === 'right' ? '12px' : '0')};
+  box-sizing: border-box;
   flex-grow: ${props => (props.$width ? 0 : 1)};
   flex-shrink: ${props => (props.$width ? 0 : 1)};
   flex-basis: ${props => props.$width ?? 200}px;
@@ -250,10 +252,12 @@ const GameName = styled(RowCell)`
   white-space: nowrap;
 `;
 
-const BarHeader = styled(RowCell)<{ $width?: number }>`
+const BarHeader = styled(RowCell)<{ $width?: number; $align?: 'left' | 'right' }>`
   display: inline-flex;
   align-items: center;
-  justify-content: left;
+  justify-content: ${props => (props.$align === 'right' ? 'flex-end' : 'left')};
+  padding-right: ${props => (props.$align === 'right' ? '12px' : '0')};
+  box-sizing: border-box;
   flex-grow: ${props => (props.$width ? 0 : 1)};
   flex-shrink: ${props => (props.$width ? 0 : 1)};
   flex-basis: ${props => props.$width ?? 200}px;
@@ -635,7 +639,7 @@ function GameRanker({
       : <ArrowDownward key={`arrow-${thisSort}`} style={arrowStyle} />;
   };
 
-  const barHeader = (thisSort: SortOptions, width?: number) => barHeaderDynamic(thisSort, undefined, width);
+  const barHeader = (thisSort: SortOptions, width?: number, align?: 'left' | 'right') => barHeaderDynamic(thisSort, undefined, width, align);
 
   const meeple = (isScored: boolean, setScore?: () => void) => {
     const label = setScore ? `${isScored ? "Included in" : "Excluded from"} the GR Index` : "";
@@ -654,8 +658,8 @@ function GameRanker({
     return setScore ? <Tooltip title={label}>{img}</Tooltip> : img;
   };
 
-  const barHeaderDynamic = (thisSort: string, label?: string, width?: number) =>
-    <BarHeader key={`header-${thisSort}`} $width={width}>
+  const barHeaderDynamic = (thisSort: string, label?: string, width?: number, align?: 'left' | 'right') =>
+    <BarHeader key={`header-${thisSort}`} $width={width} $align={align}>
       <BarHeaderSort onClick={() => setSort(thisSort)}>
         {thisSort === 'gr-index' && meeple(true)}
         {(label || getSortLabel(thisSort as SortOptions))}{sortArrow(thisSort)}
@@ -840,8 +844,8 @@ function GameRanker({
       )}
       {showPlayerRating && <HorizontalCell>{bar(g.avgPlayerRating, 10, g.avgPlayerRatingRank)}</HorizontalCell>}
       {showGeekRating && <HorizontalCell>{bar(g.geekRating, 10, g.geekRatingRank)}</HorizontalCell>}
-      {showBggRank && <HorizontalCell $width={100}>{renderBggRankCell(g)}</HorizontalCell>}
-      {showAge && <HorizontalCell $width={85}>{getEffectiveMinAge(g) > 0 ? `${getEffectiveMinAge(g)}+` : "—"}</HorizontalCell>}
+      {showBggRank && <HorizontalCell $width={110} $align="right">{renderBggRankCell(g)}</HorizontalCell>}
+      {showAge && <HorizontalCell $width={85} $align="right">{getEffectiveMinAge(g) > 0 ? `${getEffectiveMinAge(g)}+` : "—"}</HorizontalCell>}
       {showPlayerCount && playerCountArray.map(pc => <HorizontalCell key={`h-pc-${pc}`}>{playerCountBar(pc, g)}</HorizontalCell>)}
       {showWeight && <HorizontalCell>{bar(g.avgWeight, 5, g.avgWeightRank, scoreIdealWeight && idealWeight)}</HorizontalCell>}
       {showTime && <HorizontalCell>{timeBar(g.minPlayTime, g.maxPlayTime)}</HorizontalCell>}
@@ -864,8 +868,8 @@ function GameRanker({
         {showPlays && barHeader("plays", 90)}
         {showPlayerRating && barHeader("player-rating")}
         {showGeekRating && barHeader("geek-rating")}
-        {showBggRank && barHeader("bgg-rank", 100)}
-        {showAge && barHeader("age", 85)}
+        {showBggRank && barHeader("bgg-rank", 110, "right")}
+        {showAge && barHeader("age", 85, "right")}
         {showPlayerCount && playerCountArray.map(pc => barHeaderDynamic(`playercount-${pc}`, `${pc}-Player`))}
         {showWeight && barHeader("weight")}
         {showTime && barHeader("time")}

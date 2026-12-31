@@ -5,6 +5,7 @@ import Close from "@mui/icons-material/Close";
 import {
   Autocomplete,
   Button,
+  Chip,
   Drawer,
   FormControl,
   FormControlLabel,
@@ -423,22 +424,22 @@ function SettingsDrawer({
   categoryFacets = [],
   selectedCategories = [],
   setSelectedCategories,
-  categoryMatchMode = "all",
+  categoryMatchMode = "any",
   setCategoryMatchMode,
   mechanicFacets = [],
   selectedMechanics = [],
   setSelectedMechanics,
-  mechanicMatchMode = "all",
+  mechanicMatchMode = "any",
   setMechanicMatchMode,
   designerFacets = [],
   selectedDesigners = [],
   setSelectedDesigners,
-  designerMatchMode = "all",
+  designerMatchMode = "any",
   setDesignerMatchMode,
   publisherFacets = [],
   selectedPublishers = [],
   setSelectedPublishers,
-  publisherMatchMode = "all",
+  publisherMatchMode = "any",
   setPublisherMatchMode,
   onClearMetadataFilters,
 }: SettingsDrawerProps) {
@@ -506,14 +507,28 @@ function SettingsDrawer({
           value={selected}
           onChange={(_, newValues) => setSelected(newValues)}
           getOptionLabel={(option) => option}
+          renderTags={() => null}
           renderOption={(props, option) => {
             const { key: _muiKey, ...restProps } = props as React.HTMLAttributes<HTMLLIElement> & { key?: React.Key };
             const count = countMap.get(option);
             return (
-              <li key={option} {...restProps} style={{ fontSize: 13 }}>
-                <span>{option}</span>
+              <li
+                key={option}
+                {...restProps}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  gap: 8,
+                  width: '100%',
+                  fontSize: 13,
+                }}
+              >
+                <span style={{ flex: '1 1 auto', minWidth: 0, lineHeight: 1.35 }}>{option}</span>
                 {count !== undefined && (
-                  <span style={{ color: '#777', marginLeft: 4 }}>({count})</span>
+                  <span style={{ color: '#777', flexShrink: 0, fontVariantNumeric: 'tabular-nums', lineHeight: 1.35 }}>
+                    ({count})
+                  </span>
                 )}
               </li>
             );
@@ -523,7 +538,7 @@ function SettingsDrawer({
               {...params}
               id={id}
               name={name}
-              placeholder={`Select ${label.toLowerCase()}...`}
+              placeholder={selected.length ? "Add another..." : `Select ${label.toLowerCase()}...`}
               sx={{ backgroundColor: '#fff' }}
               inputProps={{
                 ...params.inputProps,
@@ -533,6 +548,19 @@ function SettingsDrawer({
             />
           )}
         />
+        {selected.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+            {selected.map(item => (
+              <Chip
+                key={item}
+                label={item}
+                size="small"
+                onDelete={() => setSelected(selected.filter(x => x !== item))}
+                sx={{ maxWidth: '100%' }}
+              />
+            ))}
+          </div>
+        )}
         {selected.length >= 2 && setMatchMode && (
           <RadioGroup
             row
@@ -542,14 +570,14 @@ function SettingsDrawer({
             sx={{ mt: 0.5 }}
           >
             <FormControlLabel
-              value="all"
-              control={<Radio size="small" />}
-              label={<span style={{ fontSize: 12 }}>Match ALL (AND)</span>}
-            />
-            <FormControlLabel
               value="any"
               control={<Radio size="small" />}
               label={<span style={{ fontSize: 12 }}>Match ANY (OR)</span>}
+            />
+            <FormControlLabel
+              value="all"
+              control={<Radio size="small" />}
+              label={<span style={{ fontSize: 12 }}>Match ALL (AND)</span>}
             />
           </RadioGroup>
         )}
