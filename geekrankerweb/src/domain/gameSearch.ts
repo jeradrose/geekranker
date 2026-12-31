@@ -236,6 +236,7 @@ export const searchLocalGameCache = (query: string, limit = 25): GameSearchSugge
         yearPublished: game.yearPublished > 0 ? game.yearPublished : undefined,
         isExpansion: Boolean(game.isExpansion),
         avgPlayerRating: game.avgPlayerRating > 0 ? game.avgPlayerRating : undefined,
+        bggRank: game.bggRank && game.bggRank > 0 ? game.bggRank : undefined,
         source: "cache",
       });
     }

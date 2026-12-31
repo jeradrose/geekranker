@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import { clearBggSearchCache } from '../BggApi';
+import { setStaticGameIndexForTests } from '../domain/gameIndex';
 import { GAME_CACHE_SCHEMA_VERSION } from '../GrApi';
 import { buildThingXml, createFetchResponse } from './fixtures/bggXml';
 import { Game } from '../models';
@@ -79,7 +80,10 @@ describe('Game search & autocomplete integration', () => {
     expect(option).toHaveTextContent('2017');
     expect(option).toHaveTextContent('8.6');
     expect(option).toHaveTextContent('#174430');
-    expect(fetchSpy).not.toHaveBeenCalled();
+    const bggSearchCalls = fetchSpy.mock.calls.filter(([url]) =>
+      String(url).includes('/xmlapi2/search'),
+    );
+    expect(bggSearchCalls).toHaveLength(0);
   });
 
   it('auto-loads selected games incrementally on By Game (no chips, no Load Games button) and supports direct row remove, undo, and Clear List', async () => {
@@ -356,5 +360,118 @@ describe('Game search & autocomplete integration', () => {
       expect.stringContaining('#10848'),
     ]);
     expect(screen.queryByRole('option', { name: /lifeline/i })).not.toBeInTheDocument();
+  });
+
+  it('serves instant rank-sorted static index matches with Rank #1 and skips /xmlapi2/search when >= 5 matches exist', async () => {
+    setStaticGameIndexForTests([
+      [224517, 'Brass: Birmingham', 2018, 1, 8.56],
+      [28720, 'Brass: Lancashire', 2007, 20, 8.15],
+      [199999, 'Brass Monkey', 2020, 1500, 6.5],
+      [200001, 'Brass Rails', 2019, 1800, 6.4],
+      [200002, 'The Brass Age', 2021, 2200, 6.2],
+    ]);
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    setUrlSearch('tab=game');
+    render(<App />);
+
+    const input = screen.getByPlaceholderText(/search bgg games or enter id/i);
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'brass' } });
+
+    const options = await screen.findAllByRole('option');
+    expect(options[0]).toHaveTextContent('Brass: Birmingham');
+    expect(options[0]).toHaveTextContent('Rank #1');
+    expect(options[1]).toHaveTextContent('Brass: Lancashire');
+    expect(options[1]).toHaveTextContent('Rank #20');
+    expect(options[options.length - 1]).toHaveTextContent('Search all of BGG for "brass"');
+
+    // Wait past BGG debounce window to prove live search was skipped
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('triggers on-demand live /xmlapi2/search when clicking "Search all of BGG" and merges results without clearing input', async () => {
+    setStaticGameIndexForTests([
+      [224517, 'Brass: Birmingham', 2018, 1, 8.56],
+      [28720, 'Brass: Lancashire', 2007, 20, 8.15],
+      [199999, 'Brass Monkey', 2020, 1500, 6.5],
+      [200001, 'Brass Rails', 2019, 1800, 6.4],
+      [200002, 'The Brass Age', 2021, 2200, 6.2],
+    ]);
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = decodeURIComponent(String(input));
+      if (url.includes('/xmlapi2/search')) {
+        return createFetchResponse(`<?xml version="1.0" encoding="utf-8"?>
+          <items total="2">
+            <item type="boardgame" id="224517"><name type="primary" value="Brass: Birmingham"/><yearpublished value="2018"/></item>
+            <item type="boardgame" id="499999"><name type="primary" value="Brass: Unranked Promo"/><yearpublished value="2026"/></item>
+          </items>`);
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    setUrlSearch('tab=game');
+    render(<App />);
+
+    const input = screen.getByPlaceholderText(/search bgg games or enter id/i);
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'brass' } });
+
+    const searchAllOption = await screen.findByRole('option', {
+      name: /search all of bgg for "brass"/i,
+    });
+    fireEvent.click(searchAllOption);
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        expect.stringContaining('/xmlapi2/search?query=brass&type=boardgame'),
+        expect.anything(),
+      );
+    });
+
+    expect(input).toHaveValue('brass');
+    expect(await screen.findByRole('option', { name: /brass: unranked promo/i })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /brass: birmingham/i })).toHaveTextContent('Rank #1');
+    expect(screen.queryByRole('option', { name: /search all of bgg/i })).not.toBeInTheDocument();
+  });
+
+  it('automatically falls back to live /xmlapi2/search when static index returns fewer than 5 matches', async () => {
+    setStaticGameIndexForTests([
+      [224517, 'Brass: Birmingham', 2018, 1, 8.56],
+      [28720, 'Brass: Lancashire', 2007, 20, 8.15],
+    ]);
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = decodeURIComponent(String(input));
+      if (url.includes('/xmlapi2/search')) {
+        return createFetchResponse(`<?xml version="1.0" encoding="utf-8"?>
+          <items total="1">
+            <item type="boardgame" id="500001"><name type="primary" value="Brass: Future Edition"/><yearpublished value="2027"/></item>
+          </items>`);
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    setUrlSearch('tab=game');
+    render(<App />);
+
+    const input = screen.getByPlaceholderText(/search bgg games or enter id/i);
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'brass' } });
+
+    await waitFor(
+      () => {
+        expect(fetchSpy).toHaveBeenCalledWith(
+          expect.stringContaining('/xmlapi2/search?query=brass&type=boardgame'),
+          expect.anything(),
+        );
+      },
+      { timeout: 2000 },
+    );
+
+    expect(await screen.findByRole('option', { name: /brass: future edition/i })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /brass: birmingham/i })).toBeInTheDocument();
   });
 });
