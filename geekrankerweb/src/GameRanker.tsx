@@ -8,7 +8,7 @@ import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import { Button, ClickAwayListener, Paper, Popper, Tooltip, Switch, FormControlLabel, IconButton, Pagination, Select, MenuItem } from '@mui/material';
 
 import styled from "styled-components"
-import { getSortLabel, DisplayMode, SortOptions, SortDirection, getDefaultSortDirection, getGameUserRating, getBggGameUrl, getGamePlayerCountStats, getIsMobileView, getShowCondensedFooter } from './Utilities';
+import { getSortLabel, DisplayMode, SortOptions, SortDirection, getDefaultSortDirection, getEffectiveMinAge, getGameUserRating, getBggGameUrl, getGamePlayerCountStats, getIsMobileView, getShowCondensedFooter } from './Utilities';
 import { GrIndexFactor } from './domain/scoring';
 import { getGamePlaysByUser, getGameStatusBadges, getGameTotalPlays } from './domain/status';
 
@@ -368,6 +368,8 @@ interface GameRankerProps {
   showPlays?: boolean,
   showPlayerRating: boolean,
   showGeekRating: boolean,
+  showBggRank?: boolean,
+  showAge?: boolean,
   showPlayerCount: boolean,
   showWeight: boolean,
   showTime: boolean,
@@ -423,6 +425,8 @@ function GameRanker({
   showPlays = false,
   showPlayerRating,
   showGeekRating,
+  showBggRank = false,
+  showAge = false,
   showPlayerCount,
   showWeight,
   showTime,
@@ -822,6 +826,8 @@ function GameRanker({
       )}
       {showPlayerRating && <HorizontalCell>{bar(g.avgPlayerRating, 10, g.avgPlayerRatingRank)}</HorizontalCell>}
       {showGeekRating && <HorizontalCell>{bar(g.geekRating, 10, g.geekRatingRank)}</HorizontalCell>}
+      {showBggRank && <HorizontalCell $width={100}>{g.bggRank && g.bggRank > 0 ? `#${g.bggRank}` : "—"}</HorizontalCell>}
+      {showAge && <HorizontalCell $width={85}>{getEffectiveMinAge(g) > 0 ? `${getEffectiveMinAge(g)}+` : "—"}</HorizontalCell>}
       {showPlayerCount && playerCountArray.map(pc => <HorizontalCell key={`h-pc-${pc}`}>{playerCountBar(pc, g)}</HorizontalCell>)}
       {showWeight && <HorizontalCell>{bar(g.avgWeight, 5, g.avgWeightRank, scoreIdealWeight && idealWeight)}</HorizontalCell>}
       {showTime && <HorizontalCell>{timeBar(g.minPlayTime, g.maxPlayTime)}</HorizontalCell>}
@@ -844,6 +850,8 @@ function GameRanker({
         {showPlays && barHeader("plays", 90)}
         {showPlayerRating && barHeader("player-rating")}
         {showGeekRating && barHeader("geek-rating")}
+        {showBggRank && barHeader("bgg-rank", 100)}
+        {showAge && barHeader("age", 85)}
         {showPlayerCount && playerCountArray.map(pc => barHeaderDynamic(`playercount-${pc}`, `${pc}-Player`))}
         {showWeight && barHeader("weight")}
         {showTime && barHeader("time")}
@@ -948,6 +956,8 @@ function GameRanker({
             )}
             {showPlayerRating && verticalCell(getSortLabel("player-rating"), bar(g.avgPlayerRating, 10, g.avgPlayerRatingRank))}
             {showGeekRating && verticalCell(getSortLabel("geek-rating"), bar(g.geekRating, 10, g.geekRatingRank))}
+            {showBggRank && verticalCell(getSortLabel("bgg-rank"), g.bggRank && g.bggRank > 0 ? `#${g.bggRank}` : "—")}
+            {showAge && verticalCell(getSortLabel("age"), getEffectiveMinAge(g) > 0 ? `${getEffectiveMinAge(g)}+` : "—")}
             {showPlayerCount && playerCountArray.map(pc => verticalCell(`${pc}-Player Rating`, playerCountBar(pc, g), pc))}
             {showWeight && verticalCell(getSortLabel("weight"), bar(g.avgWeight, 5, g.avgWeightRank, scoreIdealWeight && idealWeight))}
             {showTime && verticalCell(getSortLabel("time"), timeBar(g.minPlayTime, g.maxPlayTime))}

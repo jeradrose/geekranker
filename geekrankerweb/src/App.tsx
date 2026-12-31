@@ -13,10 +13,10 @@ import { TextField, Button, IconButton, InputAdornment, Tabs, Tab, FormControl, 
 import { createTheme, ThemeProvider } from '@mui/material';
 
 import { Game } from './models';
-import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getTypedStringQueryParam, getNumberQueryParam, DisplayMode, ListMatchMode, StatusMatchMode, SortDirection, getDefaultSortDirection, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState, parsePlayerCounts, serializePlayerCounts, parseIdList, serializeIdList, parseOptionalNumber, formatRangeFilterLabel } from './Utilities';
+import { getStringQueryParam, getQueryParam, QueryParams, SelectedTab, getBoolQueryParam, getTypedStringQueryParam, getNumberQueryParam, DisplayMode, ListMatchMode, MetadataMatchMode, StatusMatchMode, SortDirection, getDefaultSortDirection, getUsernamesFromString, getGameIdsFromString, getIdFromString, getIsMobileView, ApiState, CurrentlyLoading, SetApiState, parsePlayerCounts, serializePlayerCounts, parseIdList, serializeIdList, parseStringList, serializeStringList, parseOptionalNumber, formatRangeFilterLabel } from './Utilities';
 import GameRanker from './GameRanker';
 import { RefreshOptions, getRankings } from './GrApi';
-import { FilterOptions, GameIdFilter, getFilteredGames as filterGames, matchesGameSearch } from './domain/filtering';
+import { FilterOptions, GameIdFilter, getFilteredGames as filterGames, getMetadataFacetCounts, matchesGameSearch } from './domain/filtering';
 import { PasteField, getTabDisplayLabel, resolvePasteAction } from './domain/paste';
 import { ScoringOptions, getGrIndexBreakdown, getRatedGameStats, updateAllCalculatedScores as applyCalculatedScores, updateAllRanks as applyRanks } from './domain/scoring';
 import { getSortedGames as sortGames } from './domain/sorting';
@@ -322,6 +322,8 @@ function App() {
   const [showGeekListSequence, setShowGeekListSequence] = useState<boolean>(getBoolQueryParam(QueryParams.ShowGeekListSequence));
   const [showGrIndex, setShowGrIndex] = useState<boolean>(getBoolQueryParam(QueryParams.ShowGrIndex));
   const [showGeekRating, setShowGeekRating] = useState<boolean>(getBoolQueryParam(QueryParams.ShowGeekRating));
+  const [showBggRank, setShowBggRank] = useState<boolean>(getBoolQueryParam(QueryParams.ShowBggRank));
+  const [showAge, setShowAge] = useState<boolean>(getBoolQueryParam(QueryParams.ShowAge));
   const [showPlayerRating, setShowPlayerRating] = useState<boolean>(getBoolQueryParam(QueryParams.ShowPlayerRating));
   const [showUserRating, setShowUserRating] = useState<boolean>(getBoolQueryParam(QueryParams.ShowUserRating));
   const [showTime, setShowTime] = useState<boolean>(getBoolQueryParam(QueryParams.ShowTime));
@@ -365,6 +367,20 @@ function App() {
   const [maxTimeInput, setMaxTimeInput] = useState<string>(() => getInitialRangeInput(QueryParams.MaxTime));
   const [minYearInput, setMinYearInput] = useState<string>(() => getInitialRangeInput(QueryParams.MinYear));
   const [maxYearInput, setMaxYearInput] = useState<string>(() => getInitialRangeInput(QueryParams.MaxYear));
+  const [maxAgeInput, setMaxAgeInput] = useState<string>(() => {
+    const parsed = parseOptionalNumber(getQueryParam(QueryParams.MaxAge), { min: 1, max: 99 });
+    return parsed === undefined ? "" : String(parsed);
+  });
+  const getInitialMatchMode = (queryParam: QueryParams): MetadataMatchMode =>
+    getQueryParam(queryParam) === "any" ? "any" : "all";
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(() => parseStringList(getQueryParam(QueryParams.FilterCategories)));
+  const [categoryMatchMode, setCategoryMatchMode] = useState<MetadataMatchMode>(() => getInitialMatchMode(QueryParams.CategoryMatchMode));
+  const [selectedMechanics, setSelectedMechanics] = useState<string[]>(() => parseStringList(getQueryParam(QueryParams.FilterMechanics)));
+  const [mechanicMatchMode, setMechanicMatchMode] = useState<MetadataMatchMode>(() => getInitialMatchMode(QueryParams.MechanicMatchMode));
+  const [selectedDesigners, setSelectedDesigners] = useState<string[]>(() => parseStringList(getQueryParam(QueryParams.FilterDesigners)));
+  const [designerMatchMode, setDesignerMatchMode] = useState<MetadataMatchMode>(() => getInitialMatchMode(QueryParams.DesignerMatchMode));
+  const [selectedPublishers, setSelectedPublishers] = useState<string[]>(() => parseStringList(getQueryParam(QueryParams.FilterPublishers)));
+  const [publisherMatchMode, setPublisherMatchMode] = useState<MetadataMatchMode>(() => getInitialMatchMode(QueryParams.PublisherMatchMode));
 
   const minWeight = parseOptionalNumber(minWeightInput, { min: 0 });
   const maxWeight = parseOptionalNumber(maxWeightInput, { min: 0 });
@@ -372,11 +388,24 @@ function App() {
   const maxTime = parseOptionalNumber(maxTimeInput, { min: 0 });
   const minYear = parseOptionalNumber(minYearInput, { min: 0 });
   const maxYear = parseOptionalNumber(maxYearInput, { min: 0 });
+  const maxAge = parseOptionalNumber(maxAgeInput, { min: 1, max: 99 });
+
+  const selectedCategoriesKey = serializeStringList(selectedCategories) ?? "";
+  const selectedMechanicsKey = serializeStringList(selectedMechanics) ?? "";
+  const selectedDesignersKey = serializeStringList(selectedDesigners) ?? "";
+  const selectedPublishersKey = serializeStringList(selectedPublishers) ?? "";
 
   const weightRangeLabel = formatRangeFilterLabel("Weight", minWeight, maxWeight);
   const timeRangeLabel = formatRangeFilterLabel("Time", minTime, maxTime, "m");
   const yearRangeLabel = formatRangeFilterLabel("Year", minYear, maxYear);
-  const hasActiveRangeFilters = Boolean(weightRangeLabel || timeRangeLabel || yearRangeLabel);
+  const maxAgeLabel = maxAge !== undefined ? `Age ≤${maxAge}` : null;
+  const hasActiveRangeFilters = Boolean(weightRangeLabel || timeRangeLabel || yearRangeLabel || maxAgeLabel);
+  const hasActiveMetadataFilters = Boolean(
+    selectedCategories.length ||
+    selectedMechanics.length ||
+    selectedDesigners.length ||
+    selectedPublishers.length
+  );
 
   const handleClearRangeFilters = () => {
     setMinWeightInput("");
@@ -385,6 +414,18 @@ function App() {
     setMaxTimeInput("");
     setMinYearInput("");
     setMaxYearInput("");
+    setMaxAgeInput("");
+  };
+
+  const handleClearMetadataFilters = () => {
+    setSelectedCategories([]);
+    setSelectedMechanics([]);
+    setSelectedDesigners([]);
+    setSelectedPublishers([]);
+    setCategoryMatchMode("all");
+    setMechanicMatchMode("all");
+    setDesignerMatchMode("all");
+    setPublisherMatchMode("all");
   };
 
   // Scoring options
@@ -633,17 +674,17 @@ function App() {
     [QueryParams.MaxTime]: maxTime,
     [QueryParams.MinYear]: minYear,
     [QueryParams.MaxYear]: maxYear,
-    [QueryParams.ShowBggRank]: false,
-    [QueryParams.ShowAge]: false,
-    [QueryParams.MaxAge]: undefined,
-    [QueryParams.FilterCategories]: undefined,
-    [QueryParams.FilterMechanics]: undefined,
-    [QueryParams.FilterDesigners]: undefined,
-    [QueryParams.FilterPublishers]: undefined,
-    [QueryParams.CategoryMatchMode]: "all",
-    [QueryParams.MechanicMatchMode]: "all",
-    [QueryParams.DesignerMatchMode]: "all",
-    [QueryParams.PublisherMatchMode]: "all",
+    [QueryParams.ShowBggRank]: showBggRank,
+    [QueryParams.ShowAge]: showAge,
+    [QueryParams.MaxAge]: maxAge,
+    [QueryParams.FilterCategories]: selectedCategoriesKey || undefined,
+    [QueryParams.FilterMechanics]: selectedMechanicsKey || undefined,
+    [QueryParams.FilterDesigners]: selectedDesignersKey || undefined,
+    [QueryParams.FilterPublishers]: selectedPublishersKey || undefined,
+    [QueryParams.CategoryMatchMode]: selectedCategories.length >= 2 ? categoryMatchMode : undefined,
+    [QueryParams.MechanicMatchMode]: selectedMechanics.length >= 2 ? mechanicMatchMode : undefined,
+    [QueryParams.DesignerMatchMode]: selectedDesigners.length >= 2 ? designerMatchMode : undefined,
+    [QueryParams.PublisherMatchMode]: selectedPublishers.length >= 2 ? publisherMatchMode : undefined,
   }
 
   const getShowGameId = () => showGameId;
@@ -689,6 +730,15 @@ function App() {
     maxTime,
     minYear,
     maxYear,
+    maxAge,
+    selectedCategories,
+    categoryMatchMode,
+    selectedMechanics,
+    mechanicMatchMode,
+    selectedDesigners,
+    designerMatchMode,
+    selectedPublishers,
+    publisherMatchMode,
   };
 
   const scoringOptions: ScoringOptions = {
@@ -755,6 +805,8 @@ function App() {
     + getColumnWidth(90, showPlays)
     + getColumnWidth(200, showPlayerRating)
     + getColumnWidth(200, showGeekRating)
+    + getColumnWidth(100, showBggRank)
+    + getColumnWidth(85, showAge)
     + getColumnWidth(200 * playerCounts.length, showPlayerCount) // player count rating
     + getColumnWidth(200, showWeight)
     + getColumnWidth(200, showTime)
@@ -983,6 +1035,15 @@ function App() {
     maxTime,
     minYear,
     maxYear,
+    maxAge,
+    selectedCategoriesKey,
+    categoryMatchMode,
+    selectedMechanicsKey,
+    mechanicMatchMode,
+    selectedDesignersKey,
+    designerMatchMode,
+    selectedPublishersKey,
+    publisherMatchMode,
   ]);
 
   const unsearchedGames = useMemo(
@@ -1015,8 +1076,22 @@ function App() {
       maxTime,
       minYear,
       maxYear,
+      maxAge,
+      selectedCategoriesKey,
+      categoryMatchMode,
+      selectedMechanicsKey,
+      mechanicMatchMode,
+      selectedDesignersKey,
+      designerMatchMode,
+      selectedPublishersKey,
+      publisherMatchMode,
     ]
   );
+
+  const categoryFacets = useMemo(() => getMetadataFacetCounts(allGames, 'categories'), [allGames]);
+  const mechanicFacets = useMemo(() => getMetadataFacetCounts(allGames, 'mechanics'), [allGames]);
+  const designerFacets = useMemo(() => getMetadataFacetCounts(allGames, 'designers'), [allGames]);
+  const publisherFacets = useMemo(() => getMetadataFacetCounts(allGames, 'publishers'), [allGames]);
 
   const filteredGames = useMemo(
     () => {
@@ -1062,11 +1137,16 @@ function App() {
       showPlays,
       showPlayerRating,
       showGeekRating,
+      showBggRank,
+      showAge,
       showPlayerCount,
       playerCounts: getPlayerCountArray(),
       showWeight,
       showTime,
       showYear,
+      includeMetadata: sortedGames.some(g =>
+        Boolean(g.categories?.length || g.mechanics?.length || g.designers?.length || g.publishers?.length)
+      ),
     });
     downloadCsvFile(csvContent);
   };
@@ -1421,7 +1501,7 @@ function App() {
         textAlign: 'center',
       }}>
         <div>No games match your current filters. Adjust Filters in Settings to see more games.</div>
-        {(searchQuery.trim() || hiddenGameIds.length > 0 || hasActiveRangeFilters) && (
+        {(searchQuery.trim() || hiddenGameIds.length > 0 || hasActiveRangeFilters || hasActiveMetadataFilters) && (
           <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
             {searchQuery.trim() && (
               <Button
@@ -1432,13 +1512,16 @@ function App() {
                 Clear search
               </Button>
             )}
-            {hasActiveRangeFilters && (
+            {(hasActiveRangeFilters || hasActiveMetadataFilters) && (
               <Button
                 size="small"
                 variant="outlined"
-                onClick={handleClearRangeFilters}
+                onClick={() => {
+                  handleClearRangeFilters();
+                  handleClearMetadataFilters();
+                }}
               >
-                Clear range filters
+                {hasActiveMetadataFilters ? "Clear filters" : "Clear range filters"}
               </Button>
             )}
             {hiddenGameIds.length > 0 && (
@@ -1669,6 +1752,70 @@ function App() {
                 {yearRangeLabel}
               </Button>
             )}
+            {maxAgeLabel && (
+              <Button
+                size="small"
+                variant="outlined"
+                aria-label="Clear max age filter"
+                endIcon={<Clear fontSize="small" />}
+                onClick={() => setMaxAgeInput("")}
+                sx={{ textTransform: 'none' }}
+              >
+                {maxAgeLabel}
+              </Button>
+            )}
+            {selectedCategories.map(cat => (
+              <Button
+                key={`chip-cat-${cat}`}
+                size="small"
+                variant="outlined"
+                aria-label={`Remove category filter ${cat}`}
+                endIcon={<Clear fontSize="small" />}
+                onClick={() => setSelectedCategories(prev => prev.filter(x => x !== cat))}
+                sx={{ textTransform: 'none' }}
+              >
+                Category: {cat}
+              </Button>
+            ))}
+            {selectedMechanics.map(mech => (
+              <Button
+                key={`chip-mech-${mech}`}
+                size="small"
+                variant="outlined"
+                aria-label={`Remove mechanic filter ${mech}`}
+                endIcon={<Clear fontSize="small" />}
+                onClick={() => setSelectedMechanics(prev => prev.filter(x => x !== mech))}
+                sx={{ textTransform: 'none' }}
+              >
+                Mechanic: {mech}
+              </Button>
+            ))}
+            {selectedDesigners.map(des => (
+              <Button
+                key={`chip-des-${des}`}
+                size="small"
+                variant="outlined"
+                aria-label={`Remove designer filter ${des}`}
+                endIcon={<Clear fontSize="small" />}
+                onClick={() => setSelectedDesigners(prev => prev.filter(x => x !== des))}
+                sx={{ textTransform: 'none' }}
+              >
+                Designer: {des}
+              </Button>
+            ))}
+            {selectedPublishers.map(pub => (
+              <Button
+                key={`chip-pub-${pub}`}
+                size="small"
+                variant="outlined"
+                aria-label={`Remove publisher filter ${pub}`}
+                endIcon={<Clear fontSize="small" />}
+                onClick={() => setSelectedPublishers(prev => prev.filter(x => x !== pub))}
+                sx={{ textTransform: 'none' }}
+              >
+                Publisher: {pub}
+              </Button>
+            ))}
             {hiddenGameIds.length > 0 && (
               <Button
                 size="small"
@@ -1713,6 +1860,8 @@ function App() {
           showPlays={showPlays}
           showPlayerRating={showPlayerRating}
           showGeekRating={showGeekRating}
+          showBggRank={showBggRank}
+          showAge={showAge}
           showPlayerCount={showPlayerCount}
           showWeight={showWeight}
           showTime={showTime}
@@ -1810,6 +1959,10 @@ function App() {
         setShowPlayerRating={setShowPlayerRating}
         showGeekRating={showGeekRating}
         setShowGeekRating={setShowGeekRating}
+        showBggRank={showBggRank}
+        setShowBggRank={setShowBggRank}
+        showAge={showAge}
+        setShowAge={setShowAge}
         showPlayerCount={showPlayerCount}
         setShowPlayerCount={setShowPlayerCount}
         playerCounts={playerCounts}
@@ -1895,7 +2048,30 @@ function App() {
         setMinYearInput={setMinYearInput}
         maxYearInput={maxYearInput}
         setMaxYearInput={setMaxYearInput}
+        maxAgeInput={maxAgeInput}
+        setMaxAgeInput={setMaxAgeInput}
         onClearRangeFilters={handleClearRangeFilters}
+        categoryFacets={categoryFacets}
+        selectedCategories={selectedCategories}
+        setSelectedCategories={setSelectedCategories}
+        categoryMatchMode={categoryMatchMode}
+        setCategoryMatchMode={setCategoryMatchMode}
+        mechanicFacets={mechanicFacets}
+        selectedMechanics={selectedMechanics}
+        setSelectedMechanics={setSelectedMechanics}
+        mechanicMatchMode={mechanicMatchMode}
+        setMechanicMatchMode={setMechanicMatchMode}
+        designerFacets={designerFacets}
+        selectedDesigners={selectedDesigners}
+        setSelectedDesigners={setSelectedDesigners}
+        designerMatchMode={designerMatchMode}
+        setDesignerMatchMode={setDesignerMatchMode}
+        publisherFacets={publisherFacets}
+        selectedPublishers={selectedPublishers}
+        setSelectedPublishers={setSelectedPublishers}
+        publisherMatchMode={publisherMatchMode}
+        setPublisherMatchMode={setPublisherMatchMode}
+        onClearMetadataFilters={handleClearMetadataFilters}
       />
       <GameDetailDrawer
         game={selectedGame}

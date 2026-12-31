@@ -3,6 +3,7 @@ import styled from "styled-components";
 import Cached from "@mui/icons-material/Cached";
 import Close from "@mui/icons-material/Close";
 import {
+  Autocomplete,
   Button,
   Drawer,
   FormControl,
@@ -20,6 +21,7 @@ import {
 import {
   DisplayMode,
   ListMatchMode,
+  MetadataMatchMode,
   SelectedTab,
   StatusMatchMode,
   SortOptions,
@@ -29,7 +31,7 @@ import {
   sanitizeIntegerInput,
   sortOptions,
 } from "../Utilities";
-import { GameIdFilter } from "../domain/filtering";
+import { GameIdFilter, MetadataFacetOption } from "../domain/filtering";
 import { useMobileDrawerHeight } from "./useMobileDrawerHeight";
 
 const Settings = styled.div`
@@ -188,6 +190,10 @@ export interface SettingsDrawerProps {
   setShowPlayerRating: React.Dispatch<React.SetStateAction<boolean>>;
   showGeekRating: boolean;
   setShowGeekRating: React.Dispatch<React.SetStateAction<boolean>>;
+  showBggRank?: boolean;
+  setShowBggRank?: React.Dispatch<React.SetStateAction<boolean>>;
+  showAge?: boolean;
+  setShowAge?: React.Dispatch<React.SetStateAction<boolean>>;
   showPlayerCount: boolean;
   setShowPlayerCount: React.Dispatch<React.SetStateAction<boolean>>;
   playerCounts: number[];
@@ -273,7 +279,30 @@ export interface SettingsDrawerProps {
   setMinYearInput?: (value: string) => void;
   maxYearInput?: string;
   setMaxYearInput?: (value: string) => void;
+  maxAgeInput?: string;
+  setMaxAgeInput?: (value: string) => void;
   onClearRangeFilters?: () => void;
+  categoryFacets?: MetadataFacetOption[];
+  selectedCategories?: string[];
+  setSelectedCategories?: (values: string[]) => void;
+  categoryMatchMode?: MetadataMatchMode;
+  setCategoryMatchMode?: (mode: MetadataMatchMode) => void;
+  mechanicFacets?: MetadataFacetOption[];
+  selectedMechanics?: string[];
+  setSelectedMechanics?: (values: string[]) => void;
+  mechanicMatchMode?: MetadataMatchMode;
+  setMechanicMatchMode?: (mode: MetadataMatchMode) => void;
+  designerFacets?: MetadataFacetOption[];
+  selectedDesigners?: string[];
+  setSelectedDesigners?: (values: string[]) => void;
+  designerMatchMode?: MetadataMatchMode;
+  setDesignerMatchMode?: (mode: MetadataMatchMode) => void;
+  publisherFacets?: MetadataFacetOption[];
+  selectedPublishers?: string[];
+  setSelectedPublishers?: (values: string[]) => void;
+  publisherMatchMode?: MetadataMatchMode;
+  setPublisherMatchMode?: (mode: MetadataMatchMode) => void;
+  onClearMetadataFilters?: () => void;
 }
 
 function SettingsDrawer({
@@ -299,6 +328,10 @@ function SettingsDrawer({
   setShowPlayerRating,
   showGeekRating,
   setShowGeekRating,
+  showBggRank = false,
+  setShowBggRank,
+  showAge = false,
+  setShowAge,
   showPlayerCount,
   setShowPlayerCount,
   playerCounts,
@@ -384,7 +417,30 @@ function SettingsDrawer({
   setMinYearInput,
   maxYearInput = "",
   setMaxYearInput,
+  maxAgeInput = "",
+  setMaxAgeInput,
   onClearRangeFilters,
+  categoryFacets = [],
+  selectedCategories = [],
+  setSelectedCategories,
+  categoryMatchMode = "all",
+  setCategoryMatchMode,
+  mechanicFacets = [],
+  selectedMechanics = [],
+  setSelectedMechanics,
+  mechanicMatchMode = "all",
+  setMechanicMatchMode,
+  designerFacets = [],
+  selectedDesigners = [],
+  setSelectedDesigners,
+  designerMatchMode = "all",
+  setDesignerMatchMode,
+  publisherFacets = [],
+  selectedPublishers = [],
+  setSelectedPublishers,
+  publisherMatchMode = "all",
+  setPublisherMatchMode,
+  onClearMetadataFilters,
 }: SettingsDrawerProps) {
   const isAdvancedSettings = tab === 'advanced' || Boolean(showAllSettings);
   const mobileDrawerHeight = useMobileDrawerHeight(open);
@@ -413,8 +469,93 @@ function SettingsDrawer({
     minTimeInput.trim() ||
     maxTimeInput.trim() ||
     minYearInput.trim() ||
-    maxYearInput.trim()
+    maxYearInput.trim() ||
+    maxAgeInput.trim()
   );
+  const hasAnyMetadataSelection = Boolean(
+    selectedCategories.length ||
+    selectedMechanics.length ||
+    selectedDesigners.length ||
+    selectedPublishers.length
+  );
+
+  const renderMetadataFilter = (
+    id: string,
+    name: string,
+    label: string,
+    facets: MetadataFacetOption[],
+    selected: string[],
+    setSelected: ((values: string[]) => void) | undefined,
+    matchMode: MetadataMatchMode,
+    setMatchMode: ((mode: MetadataMatchMode) => void) | undefined,
+  ) => {
+    if (!setSelected || (facets.length === 0 && selected.length === 0)) {
+      return null;
+    }
+    const countMap = new Map(facets.map(f => [f.value, f.count]));
+    const options = [...new Set([...facets.map(f => f.value), ...selected])];
+
+    return (
+      <div style={{ marginTop: 10 }}>
+        <FilterLabel style={{ marginTop: 0 }}>{label}:</FilterLabel>
+        <Autocomplete
+          multiple
+          disableCloseOnSelect
+          size="small"
+          options={options}
+          value={selected}
+          onChange={(_, newValues) => setSelected(newValues)}
+          getOptionLabel={(option) => option}
+          renderOption={(props, option) => {
+            const { key: _muiKey, ...restProps } = props as React.HTMLAttributes<HTMLLIElement> & { key?: React.Key };
+            const count = countMap.get(option);
+            return (
+              <li key={option} {...restProps} style={{ fontSize: 13 }}>
+                <span>{option}</span>
+                {count !== undefined && (
+                  <span style={{ color: '#777', marginLeft: 4 }}>({count})</span>
+                )}
+              </li>
+            );
+          }}
+          renderInput={(params) => (
+            <TextField
+              {...params}
+              id={id}
+              name={name}
+              placeholder={`Select ${label.toLowerCase()}...`}
+              sx={{ backgroundColor: '#fff' }}
+              inputProps={{
+                ...params.inputProps,
+                'aria-label': label,
+                style: { fontSize: 16 },
+              }}
+            />
+          )}
+        />
+        {selected.length >= 2 && setMatchMode && (
+          <RadioGroup
+            row
+            aria-label={`${label} match mode`}
+            value={matchMode}
+            onChange={(event) => setMatchMode(event.target.value as MetadataMatchMode)}
+            sx={{ mt: 0.5 }}
+          >
+            <FormControlLabel
+              value="all"
+              control={<Radio size="small" />}
+              label={<span style={{ fontSize: 12 }}>Match ALL (AND)</span>}
+            />
+            <FormControlLabel
+              value="any"
+              control={<Radio size="small" />}
+              label={<span style={{ fontSize: 12 }}>Match ANY (OR)</span>}
+            />
+          </RadioGroup>
+        )}
+      </div>
+    );
+  };
 
   return (
     <Drawer
@@ -532,6 +673,8 @@ function SettingsDrawer({
           {toggle(showUserRating, setShowUserRating, "User Rating")}
           {toggle(showPlayerRating, setShowPlayerRating, "Average Rating")}
           {toggle(showGeekRating, setShowGeekRating, "Geek Rating")}
+          {setShowBggRank && toggle(showBggRank, setShowBggRank, "BGG Rank")}
+          {setShowAge && toggle(showAge, setShowAge, "Age")}
           {toggle(showPlayerCount, setShowPlayerCount, `Player Count Rating(s)`)}
           <PlayerCountChipGrid role="group" aria-label="Visible player counts" $dimmed={!showPlayerCount}>
             {PLAYER_COUNT_OPTIONS.map(count => {
@@ -722,6 +865,28 @@ function SettingsDrawer({
                   }}
                 />
               </RangeRow>
+              {setMaxAgeInput && (
+                <>
+                  <FilterLabel>Max Age:</FilterLabel>
+                  <RangeRow>
+                    <TextField
+                      id="max-age"
+                      name="maxAge"
+                      size="small"
+                      variant="outlined"
+                      placeholder="Max (e.g. 10)"
+                      value={maxAgeInput}
+                      onChange={event => setMaxAgeInput(sanitizeIntegerInput(event.target.value))}
+                      sx={{ flex: 1, minWidth: 0, backgroundColor: '#fff' }}
+                      inputProps={{
+                        'aria-label': 'Max age',
+                        inputMode: 'numeric',
+                        style: { fontSize: 16, padding: '6px 8px' },
+                      }}
+                    />
+                  </RangeRow>
+                </>
+              )}
               {hasAnyRangeInput && onClearRangeFilters && (
                 <Button
                   size="small"
@@ -732,6 +897,56 @@ function SettingsDrawer({
                 </Button>
               )}
             </>
+          )}
+          {renderMetadataFilter(
+            "filter-categories",
+            "filterCategories",
+            "Categories",
+            categoryFacets,
+            selectedCategories,
+            setSelectedCategories,
+            categoryMatchMode,
+            setCategoryMatchMode,
+          )}
+          {renderMetadataFilter(
+            "filter-mechanics",
+            "filterMechanics",
+            "Mechanics",
+            mechanicFacets,
+            selectedMechanics,
+            setSelectedMechanics,
+            mechanicMatchMode,
+            setMechanicMatchMode,
+          )}
+          {renderMetadataFilter(
+            "filter-designers",
+            "filterDesigners",
+            "Designers",
+            designerFacets,
+            selectedDesigners,
+            setSelectedDesigners,
+            designerMatchMode,
+            setDesignerMatchMode,
+          )}
+          {(isAdvancedSettings || selectedPublishers.length > 0) &&
+            renderMetadataFilter(
+              "filter-publishers",
+              "filterPublishers",
+              "Publishers",
+              publisherFacets,
+              selectedPublishers,
+              setSelectedPublishers,
+              publisherMatchMode,
+              setPublisherMatchMode,
+            )}
+          {hasAnyMetadataSelection && onClearMetadataFilters && (
+            <Button
+              size="small"
+              onClick={onClearMetadataFilters}
+              sx={{ mt: 1, alignSelf: 'flex-start', textTransform: 'none' }}
+            >
+              Clear metadata filters
+            </Button>
           )}
         </SettingsContent>
         <SettingsHeader>

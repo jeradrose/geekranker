@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import styled from "styled-components";
 import Close from "@mui/icons-material/Close";
 import Clear from "@mui/icons-material/Clear";
@@ -187,6 +187,48 @@ const ActionsRow = styled.div`
   flex-wrap: wrap;
 `;
 
+const MetadataGroup = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+`;
+
+const MetadataGroupLabel = styled.span`
+  font-size: 12px;
+  font-weight: 700;
+  color: #555;
+`;
+
+const ChipList = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+`;
+
+const MetadataChip = styled.span`
+  display: inline-block;
+  font-size: 11px;
+  line-height: 1.2;
+  padding: 3px 8px;
+  border-radius: 12px;
+  background-color: #eef3f8;
+  color: #1f3b5c;
+  border: 1px solid #d7e2ee;
+`;
+
+const formatAgeLabel = (game: Game): string => {
+  const community = game.communityMinAge && game.communityMinAge > 0 ? game.communityMinAge : undefined;
+  const published = game.minAge && game.minAge > 0 ? game.minAge : undefined;
+  if (community && published) {
+    return community === published
+      ? `${community}+ (Community & Publisher)`
+      : `${community}+ (Community) / ${published}+ (Publisher)`;
+  }
+  if (community) return `${community}+ (Community)`;
+  if (published) return `${published}+ (Publisher)`;
+  return "Unknown";
+};
+
 const formatPlaytime = (min: number, max: number): string => {
   if (min <= 0 && max <= 0) return "Unknown";
   if (max <= 0 || min === max) return `${min > 0 ? min : max} min`;
@@ -221,6 +263,20 @@ function GameDetailDrawer({
     ? [...game.playerCountStats].sort((a, b) => a.playerCount - b.playerCount)
     : [];
   const mobileDrawerHeight = useMobileDrawerHeight(Boolean(game));
+  const [showAllPublishers, setShowAllPublishers] = useState(false);
+
+  useEffect(() => {
+    setShowAllPublishers(false);
+  }, [game?.gameId]);
+
+  const designers = game?.designers ?? [];
+  const categories = game?.categories ?? [];
+  const mechanics = game?.mechanics ?? [];
+  const publishers = game?.publishers ?? [];
+  const hasMetadata = Boolean(designers.length || categories.length || mechanics.length || publishers.length);
+  const PUBLISHER_COLLAPSE_LIMIT = 8;
+  const visiblePublishers = showAllPublishers ? publishers : publishers.slice(0, PUBLISHER_COLLAPSE_LIMIT);
+  const hiddenPublisherCount = Math.max(0, publishers.length - PUBLISHER_COLLAPSE_LIMIT);
 
   return (
     <Drawer
@@ -272,6 +328,10 @@ function GameDetailDrawer({
                 <span>{game.avgPlayerRating > 0 ? game.avgPlayerRating.toFixed(2) : "—"}</span>
                 <MetaLabel>Geek Rating</MetaLabel>
                 <span>{game.geekRating > 0 ? game.geekRating.toFixed(2) : "—"}</span>
+                <MetaLabel>BGG Rank</MetaLabel>
+                <span>{game.bggRank && game.bggRank > 0 ? `#${game.bggRank}` : "Unranked"}</span>
+                <MetaLabel>Age</MetaLabel>
+                <span>{formatAgeLabel(game)}</span>
                 {totalPlays > 0 && (
                   <>
                     <MetaLabel>Plays</MetaLabel>
@@ -396,6 +456,56 @@ function GameDetailDrawer({
               </>
             )}
           </SectionBody>
+
+          {hasMetadata && (
+            <>
+              <SectionHeader>Metadata</SectionHeader>
+              <SectionBody>
+                {designers.length > 0 && (
+                  <MetadataGroup>
+                    <MetadataGroupLabel>Designers</MetadataGroupLabel>
+                    <ChipList>
+                      {designers.map(d => <MetadataChip key={`des-${d}`}>{d}</MetadataChip>)}
+                    </ChipList>
+                  </MetadataGroup>
+                )}
+                {categories.length > 0 && (
+                  <MetadataGroup>
+                    <MetadataGroupLabel>Categories</MetadataGroupLabel>
+                    <ChipList>
+                      {categories.map(c => <MetadataChip key={`cat-${c}`}>{c}</MetadataChip>)}
+                    </ChipList>
+                  </MetadataGroup>
+                )}
+                {mechanics.length > 0 && (
+                  <MetadataGroup>
+                    <MetadataGroupLabel>Mechanics</MetadataGroupLabel>
+                    <ChipList>
+                      {mechanics.map(m => <MetadataChip key={`mech-${m}`}>{m}</MetadataChip>)}
+                    </ChipList>
+                  </MetadataGroup>
+                )}
+                {publishers.length > 0 && (
+                  <MetadataGroup>
+                    <MetadataGroupLabel>Publishers</MetadataGroupLabel>
+                    <ChipList>
+                      {visiblePublishers.map(p => <MetadataChip key={`pub-${p}`}>{p}</MetadataChip>)}
+                      {hiddenPublisherCount > 0 && (
+                        <Button
+                          size="small"
+                          variant="text"
+                          onClick={() => setShowAllPublishers(prev => !prev)}
+                          sx={{ fontSize: 11, minWidth: 'auto', p: '2px 6px', textTransform: 'none' }}
+                        >
+                          {showAllPublishers ? "Show less" : `+${hiddenPublisherCount} more`}
+                        </Button>
+                      )}
+                    </ChipList>
+                  </MetadataGroup>
+                )}
+              </SectionBody>
+            </>
+          )}
         </DrawerContainer>
       )}
     </Drawer>
