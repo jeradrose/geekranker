@@ -529,4 +529,67 @@ describe('Game search & autocomplete integration', () => {
     expect(warnSpy).not.toHaveBeenCalled();
     expect(errorSpy).not.toHaveBeenCalled();
   });
+
+  it('shows Top ranked suggestions on focus (excluding selected games), filters from 1+ letter, and clarifies helper text when 1-2 letters have no ranked match', async () => {
+    setStaticGameIndexForTests([
+      [224517, 'Brass: Birmingham', 2018, 1, 8.56],
+      [161936, 'Pandemic Legacy: Season 1', 2015, 2, 8.52],
+      [174430, 'Gloomhaven', 2017, 3, 8.55],
+    ]);
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = decodeURIComponent(String(input));
+      if (url.includes('/xmlapi2/thing?id=224517')) {
+        return createFetchResponse(
+          buildThingXml([{ id: 224517, name: 'Brass: Birmingham', yearPublished: 2018 }]),
+        );
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    setUrlSearch('tab=game');
+    render(<App />);
+
+    const input = screen.getByPlaceholderText(/search bgg games or enter id/i);
+    fireEvent.focus(input);
+
+    // Focusing an empty box shows top ranked suggestions immediately
+    const initialOptions = await screen.findAllByRole('option');
+    expect(initialOptions.map((o) => o.textContent)).toEqual([
+      expect.stringContaining('Brass: Birmingham'),
+      expect.stringContaining('Pandemic Legacy: Season 1'),
+      expect.stringContaining('Gloomhaven'),
+    ]);
+
+    // Typing a single letter filters immediately with no misleading "Type at least 3 letters" text
+    fireEvent.change(input, { target: { value: 'b' } });
+    const filteredOptions = await screen.findAllByRole('option');
+    expect(filteredOptions).toHaveLength(1);
+    expect(filteredOptions[0]).toHaveTextContent('Brass: Birmingham');
+    expect(screen.queryByText(/type at least 3 letters/i)).not.toBeInTheDocument();
+
+    // Selecting Brass: Birmingham excludes it when re-opening the empty dropdown
+    fireEvent.click(filteredOptions[0]);
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: /brass: birmingham/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(input);
+    const remainingOptions = await screen.findAllByRole('option');
+    expect(remainingOptions.map((o) => o.textContent)).toEqual([
+      expect.stringContaining('Pandemic Legacy: Season 1'),
+      expect.stringContaining('Gloomhaven'),
+    ]);
+
+    // Typing a 1-letter query with no ranked match shows the clarified helper text
+    fireEvent.change(input, { target: { value: 'z' } });
+    expect(
+      await screen.findByText(/no ranked matches — type at least 3 letters to search all of bgg/i),
+    ).toBeInTheDocument();
+
+    const bggSearchCalls = fetchSpy.mock.calls.filter(([url]) =>
+      String(url).includes('/xmlapi2/search'),
+    );
+    expect(bggSearchCalls).toHaveLength(0);
+  });
 });

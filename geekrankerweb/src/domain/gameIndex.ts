@@ -160,6 +160,21 @@ export const getTopRankedGameIds = (count: number): number[] => {
   return cachedEntries.slice(0, count).map((entry) => entry.gameId);
 };
 
+export const getTopRankedSuggestions = (
+  limit = 25,
+  excludeIds?: number[],
+): GameSearchSuggestion[] => {
+  if (!cachedEntries || limit <= 0) return [];
+  const excludeSet = excludeIds?.length ? new Set(excludeIds) : null;
+  const results: GameSearchSuggestion[] = [];
+  for (let i = 0; i < cachedEntries.length && results.length < limit; i++) {
+    const entry = cachedEntries[i];
+    if (excludeSet?.has(entry.gameId)) continue;
+    results.push(toSuggestion(entry));
+  }
+  return results;
+};
+
 const toSuggestion = (entry: IndexedGameEntry): GameSearchSuggestion => ({
   gameId: entry.gameId,
   name: entry.name,

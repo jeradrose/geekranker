@@ -3,6 +3,7 @@ import {
   getStaticGameIndexGeneratedAt,
   getStaticIndexGameMeta,
   getTopRankedGameIds,
+  getTopRankedSuggestions,
   isStaticGameIndexLoaded,
   loadStaticGameIndex,
   resetStaticGameIndexForTests,
@@ -54,6 +55,17 @@ describe('gameIndex', () => {
     expect(isStaticGameIndexLoaded()).toBe(true);
     expect(getStaticGameIndexGeneratedAt()).toBe('2026-12-31');
     expect(getTopRankedGameIds(3)).toEqual([224517, 161936, 174430]);
+    expect(getTopRankedSuggestions(2).map((g) => g.gameId)).toEqual([224517, 161936]);
+    expect(getTopRankedSuggestions(2, [224517]).map((g) => g.gameId)).toEqual([161936, 174430]);
+    expect(getTopRankedSuggestions(2)[0]).toEqual({
+      gameId: 224517,
+      name: 'Brass: Birmingham',
+      yearPublished: 2018,
+      isExpansion: false,
+      avgPlayerRating: 8.56,
+      bggRank: 1,
+      source: 'index',
+    });
     expect(getStaticIndexGameMeta(224517)).toEqual({
       name: 'Brass: Birmingham',
       yearPublished: 2018,

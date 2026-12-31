@@ -16,6 +16,7 @@ import {
 import { matchesGameSearch } from "../domain/filtering";
 import {
   getStaticIndexGameMeta,
+  getTopRankedSuggestions,
   isStaticGameIndexLoaded,
   loadStaticGameIndex,
   searchStaticGameIndex,
@@ -146,14 +147,17 @@ function GameSearchInput({
   }, [forceLiveQuery, trimmedQuery]);
 
   const localResults = useMemo(
-    () => (trimmedQuery.length >= 2 ? searchLocalGameCache(trimmedQuery) : []),
+    () => (trimmedQuery.length >= 1 ? searchLocalGameCache(trimmedQuery) : []),
     [trimmedQuery],
   );
 
-  const indexResults = useMemo(
-    () => (indexStatus === "ready" && trimmedQuery.length >= 2 ? searchStaticGameIndex(trimmedQuery, 50) : []),
-    [indexStatus, trimmedQuery],
-  );
+  const indexResults = useMemo(() => {
+    if (indexStatus !== "ready") return [];
+    if (trimmedQuery.length === 0) {
+      return getTopRankedSuggestions(25, selectedGameIds);
+    }
+    return searchStaticGameIndex(trimmedQuery, 50);
+  }, [indexStatus, trimmedQuery, selectedGameIds]);
 
   const isForcedLive = forceLiveQuery !== null && forceLiveQuery === trimmedQuery;
   const hasEnoughStaticMatches =
@@ -298,6 +302,7 @@ function GameSearchInput({
     setSearchError(undefined);
     setHasCompletedRemoteForQuery(null);
     setForceLiveQuery(null);
+    setIsPopupOpen(false);
   };
 
   const handleAutocompleteChange = (
@@ -379,6 +384,12 @@ function GameSearchInput({
       trimmedQuery.length < searchProvider.minQueryLength &&
       parseNumericIdQuery(trimmedQuery).length === 0
     ) {
+      if (indexStatus === "loading") {
+        return null;
+      }
+      if (indexStatus === "ready") {
+        return `No ranked matches — type at least ${searchProvider.minQueryLength} letters to search all of BGG, or enter Game ID(s).`;
+      }
       return `Type at least ${searchProvider.minQueryLength} letters to search BGG, or enter Game ID(s).`;
     }
     return null;
@@ -391,6 +402,7 @@ function GameSearchInput({
     options.length,
     hasCompletedRemoteForQuery,
     searchProvider.minQueryLength,
+    indexStatus,
   ]);
 
   const showSpinner = isSearching || isLoadingExternal;
@@ -403,7 +415,7 @@ function GameSearchInput({
         freeSolo
         clearOnBlur={false}
         size="small"
-        open={isPopupOpen}
+        open={isPopupOpen && (options.length > 0 || isSearching)}
         onOpen={() => {
           setIsPopupOpen(true);
           ensureStaticIndexLoaded();
@@ -445,6 +457,7 @@ function GameSearchInput({
         }}
         onFocus={() => {
           setIsFocused(true);
+          setIsPopupOpen(true);
           ensureStaticIndexLoaded();
         }}
         onBlur={() => setIsFocused(false)}
@@ -594,6 +607,10 @@ function GameSearchInput({
               label={isAdvanced ? "BGG Game(s)" : undefined}
               placeholder={placeholder}
               inputRef={handleMergedInputRef}
+              onClick={() => {
+                setIsPopupOpen(true);
+                ensureStaticIndexLoaded();
+              }}
               onPaste={onPaste}
               onKeyDown={e => {
                 if (
