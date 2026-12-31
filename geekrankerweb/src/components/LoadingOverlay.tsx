@@ -149,7 +149,7 @@ function LoadingOverlay({ apiState, screenWidth, onCancel, hideLoadingSpinner }:
               <GameProgressLoaderContainer>
                 <GameProgressLoader />
                 <GameProgressMeeple>
-                  <img src={grMeeple} style={{ height: 16 }} />
+                  <img src={grMeeple} alt="" style={{ height: 16 }} />
                 </GameProgressMeeple>
               </GameProgressLoaderContainer>
               {hasProgress &&

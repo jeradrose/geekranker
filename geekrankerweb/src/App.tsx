@@ -237,6 +237,19 @@ const TableToolbar = styled.div<{ $compact?: boolean; $stickyHorizontal?: boolea
   `}
 `;
 
+const VALID_TABS: readonly SelectedTab[] = ['user', 'game', 'thread', 'geeklist', 'advanced'];
+const VALID_GAMES_PER_PAGE = [25, 50, 100, 200, 500, 1000];
+
+const getInitialTab = (): SelectedTab => {
+  const raw = getStringQueryParam(QueryParams.SelectedTab);
+  return (VALID_TABS as readonly string[]).includes(raw) ? (raw as SelectedTab) : 'user';
+};
+
+const getInitialGamesPerPage = (): number => {
+  const parsed = parseInt(localStorage.getItem("gamesPerPage") || "100", 10);
+  return VALID_GAMES_PER_PAGE.includes(parsed) ? parsed : 100;
+};
+
 const SAVED_USERNAMES_KEY = "savedUsernames";
 
 function App() {
@@ -261,7 +274,7 @@ function App() {
   const idealWeightDefault = 3;
   const idealYearDefault = new Date().getFullYear();
 
-  const [tab, setTab] = useState<SelectedTab>(getStringQueryParam(QueryParams.SelectedTab) as SelectedTab);
+  const [tab, setTab] = useState<SelectedTab>(getInitialTab);
   const [screenWidth, setScreenWidth] = useState(window.innerWidth);
   const [allGames, setAllGames] = useState<Game[]>([]);
 
@@ -386,7 +399,7 @@ function App() {
 
   // UI options
   const [singleColumnView, setSingleColumnView] = useState<boolean>(localStorage.getItem("singleColumnView") === "true");
-  const [gamesPerPage, setGamesPerPage] = useState<number>(parseInt(localStorage.getItem("gamesPerPage") || "100"));
+  const [gamesPerPage, setGamesPerPage] = useState<number>(getInitialGamesPerPage);
   const [page, setPage] = useState<number>(1);
   const [showTips, setShowTips] = useState<boolean>(false);
 

@@ -83,7 +83,7 @@ function IntroCards({ tab, screenWidth, showTips, setShowTips, onCopyThingLinks 
     marginBottom: -6,
   };
 
-  const inlineMeeple = <img src={grMeeple} height="15px" style={{ marginBottom: -1, marginRight: 2, marginLeft: 2 }} />;
+  const inlineMeeple = <img src={grMeeple} alt="" height="15px" style={{ marginBottom: -1, marginRight: 2, marginLeft: 2 }} />;
 
   return (
     <EmptyState style={{ width: screenWidth }}>

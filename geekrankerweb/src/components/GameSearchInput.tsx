@@ -345,14 +345,20 @@ function GameSearchInput({
                     {option.name}
                   </Typography>
                   {option.yearPublished && (
-                    <Typography variant="caption" component="span" sx={{ color: "#666", ml: 0.75 }}>
-                      ({option.yearPublished})
-                    </Typography>
+                    <>
+                      {" "}
+                      <Typography variant="caption" component="span" sx={{ color: "#666", ml: 0.75 }}>
+                        ({option.yearPublished})
+                      </Typography>
+                    </>
                   )}
                   {option.isExpansion && (
-                    <Typography variant="caption" component="span" sx={{ color: "#888", ml: 0.75 }}>
-                      Exp
-                    </Typography>
+                    <>
+                      {" "}
+                      <Typography variant="caption" component="span" sx={{ color: "#888", ml: 0.75 }}>
+                        Exp
+                      </Typography>
+                    </>
                   )}
                 </Box>
                 <Box

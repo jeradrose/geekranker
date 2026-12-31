@@ -492,6 +492,7 @@ function SettingsDrawer({
                   value={sort}
                   onChange={event => setSort(event.target.value)}
                   size="small"
+                  MenuProps={{ disableScrollLock: true }}
                 >
                   {sortOptions.map((sortOption: SortOptions) => (
                     <MenuItem key={`sort-select-${sortOption}`} value={sortOption}>

@@ -633,10 +633,12 @@ function GameRanker({
 
   const barHeader = (thisSort: SortOptions, width?: number) => barHeaderDynamic(thisSort, undefined, width);
 
-  const meeple = (isScored: boolean, setScore?: () => void) =>
-    <Tooltip title={setScore && `${isScored ? "Included in" : "Excluded from"} the GR Index`}>
+  const meeple = (isScored: boolean, setScore?: () => void) => {
+    const label = setScore ? `${isScored ? "Included in" : "Excluded from"} the GR Index` : "";
+    const img = (
       <img
         src={isScored ? grMeeple : grMeepleInactive}
+        alt={label}
         style={{
           height: 16,
           paddingRight: 5,
@@ -644,7 +646,9 @@ function GameRanker({
         }}
         onClick={setScore && (() => setScore())}
       />
-    </Tooltip>
+    );
+    return setScore ? <Tooltip title={label}>{img}</Tooltip> : img;
+  };
 
   const barHeaderDynamic = (thisSort: string, label?: string, width?: number) =>
     <BarHeader key={`header-${thisSort}`} $width={width}>
@@ -761,7 +765,7 @@ function GameRanker({
           } : undefined}
         >
           <ThumbnailContainer>
-            <Thumbnail src={g.imageUrl} />
+            <Thumbnail src={g.imageUrl} alt="" />
           </ThumbnailContainer>
           <GameName title={g.name}>{g.name}</GameName>
         </ImageAndNameHorizontal>
@@ -890,7 +894,7 @@ function GameRanker({
                 } : undefined}
               >
                 <ThumbnailContainer>
-                  <Thumbnail src={g.imageUrl} />
+                  <Thumbnail src={g.imageUrl} alt="" />
                 </ThumbnailContainer>
                 <GameName title={g.name}>{g.name}</GameName>
               </ImageAndNameVertical>
@@ -1085,6 +1089,8 @@ function GameRanker({
             {["25", "50", "100", "200", "500", "1000"].map(x => <MenuItem key={`games-per-page-select-${x}`} value={x}>{x}</MenuItem>)}
           </Select>
         );
+        const pageCount = Math.max(1, Math.ceil(games.length / gamesPerPage));
+        const clampedPage = Math.min(Math.max(1, page), pageCount);
         return (
           <FooterRow style={{ fontSize: 13 }}>
             {!isCondensedFooter ? (
@@ -1093,9 +1099,9 @@ function GameRanker({
                   {startGame} - {endGame} (of {games.length})
                 </div>
                 <Pagination
-                  count={Math.max(1, Math.ceil(games.length / gamesPerPage))}
+                  count={pageCount}
                   color="primary"
-                  page={page}
+                  page={clampedPage}
                   onChange={(_, value) => setPage(value)}
                   size="small"
                 />
@@ -1111,9 +1117,9 @@ function GameRanker({
                   / page
                 </div>
                 <Pagination
-                  count={Math.max(1, Math.ceil(games.length / gamesPerPage))}
+                  count={pageCount}
                   color="primary"
-                  page={page}
+                  page={clampedPage}
                   onChange={(_, value) => setPage(value)}
                   size="small"
                   siblingCount={0}
