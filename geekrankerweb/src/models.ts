@@ -26,6 +26,13 @@ export interface Game {
   threadSequence: number;
   geekListSequence: number;
   yearPublished: number;
+  bggRank?: number;
+  minAge?: number;
+  communityMinAge?: number;
+  categories?: string[];
+  mechanics?: string[];
+  designers?: string[];
+  publishers?: string[];
   schemaVersion?: number;
   cacheDate?: string | Date;
 }

@@ -329,6 +329,72 @@ describe('GrApi', () => {
       expect(String(fetchSpy.mock.calls[2][0])).toContain('/thing?id=10,20');
       expect(refreshedGames.map((g) => g.name)).toEqual(['Refreshed Game 10', 'Refreshed Game 20']);
     });
+
+    it('parses BGG rank, community & published age, categories, mechanics, designers, and publishers', async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        createFetchResponse(
+          buildThingXml([
+            {
+              id: 224517,
+              name: 'Brass: Birmingham',
+              bggRank: 1,
+              minAge: 14,
+              suggestedPlayerAgeVotes: [
+                { value: '12', numVotes: 5 },
+                { value: '14', numVotes: 12 },
+                { value: '16', numVotes: 12 },
+              ],
+              categories: ['Economic', 'Industry / Manufacturing', 'Economic'],
+              mechanics: ['Hand Management', 'Network and Route Building'],
+              designers: ['Gavan Brown', 'Matt Tolman', 'Martin Wallace'],
+              publishers: ['Roxley', '  ', 'Roxley'],
+            },
+            {
+              id: 99999,
+              name: 'Unranked Promo',
+              bggRank: 'Not Ranked',
+              minAge: 10,
+              suggestedPlayerAgeVotes: [
+                { value: '8', numVotes: 0 },
+                { value: '21 and up', numVotes: 0 },
+              ],
+            },
+            {
+              id: 88888,
+              name: 'Adult Poll Game',
+              suggestedPlayerAgeVotes: [
+                { value: '18', numVotes: 2 },
+                { value: '21 and up', numVotes: 5 },
+              ],
+            },
+          ]),
+        ),
+      );
+
+      const games = await getGames([224517, 99999, 88888], {}, vi.fn());
+      const brass = games.find((g) => g.gameId === 224517)!;
+      expect(brass.bggRank).toBe(1);
+      expect(brass.minAge).toBe(14);
+      // Tie between 14 and 16 picks higher age (16)
+      expect(brass.communityMinAge).toBe(16);
+      expect(brass.categories).toEqual(['Economic', 'Industry / Manufacturing']);
+      expect(brass.mechanics).toEqual(['Hand Management', 'Network and Route Building']);
+      expect(brass.designers).toEqual(['Gavan Brown', 'Matt Tolman', 'Martin Wallace']);
+      expect(brass.publishers).toEqual(['Roxley']);
+
+      const unranked = games.find((g) => g.gameId === 99999)!;
+      expect(unranked.bggRank).toBeUndefined();
+      expect(unranked.minAge).toBe(10);
+      expect(unranked.communityMinAge).toBeUndefined();
+      expect(unranked.categories).toEqual([]);
+      expect(unranked.mechanics).toEqual([]);
+      expect(unranked.designers).toEqual([]);
+      expect(unranked.publishers).toEqual([]);
+
+      const adult = games.find((g) => g.gameId === 88888)!;
+      expect(adult.communityMinAge).toBe(21);
+      expect(adult.minAge).toBeUndefined();
+    });
   });
 
   describe('getRankings', () => {

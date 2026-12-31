@@ -1,5 +1,5 @@
 import { getBggGames, getBggCollection, getBggThread, getBggGeekList } from "./BggApi";
-import { BggGame } from "./BggApiGames";
+import { BggGame, BggGameLink, BggGamePoll, BggGameRank } from "./BggApiGames";
 import { BggCollection } from "./BggApiCollection";
 import { Game, GameExpiration, GetRankingsResponse, PlayerCountStats, UserStats } from "./models";
 import { ApiState, SetApiState, StatusMatchMode } from "./Utilities";
@@ -395,9 +395,59 @@ export const getUsers = async (
   return userStats;
 }
 
+const extractLinks = (links: BggGameLink[] | undefined, type: string): string[] => {
+  if (!links?.length) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const link of links) {
+    if (link.$?.type !== type) continue;
+    const value = link.$?.value?.trim();
+    if (!value || seen.has(value)) continue;
+    seen.add(value);
+    result.push(value);
+  }
+  return result;
+};
+
+const parseBggRank = (ranks: BggGameRank[] | undefined): number | undefined => {
+  if (!ranks?.length) return undefined;
+  const boardgameRank =
+    ranks.find(r => r.$?.type === "subtype" && r.$?.name === "boardgame") ??
+    ranks.find(r => r.$?.name === "boardgame");
+  const raw = boardgameRank?.$?.value;
+  if (!raw || raw === "Not Ranked") return undefined;
+  const parsed = parseInt(raw, 10);
+  return !isNaN(parsed) && parsed > 0 ? parsed : undefined;
+};
+
+const parseCommunityMinAge = (polls: BggGamePoll[] | undefined): number | undefined => {
+  const agePoll = polls?.find(p => p.$?.name === "suggested_playerage");
+  const results = agePoll?.results?.[0]?.result ?? [];
+  let bestVotes = 0;
+  let bestAge: number | undefined;
+
+  for (const r of results) {
+    const votes = parseInt(r.$?.numvotes ?? "0", 10);
+    if (isNaN(votes) || votes <= 0) continue;
+    const age = parseInt(r.$?.value ?? "", 10);
+    if (isNaN(age) || age <= 0) continue;
+    if (votes > bestVotes || (votes === bestVotes && (bestAge === undefined || age > bestAge))) {
+      bestVotes = votes;
+      bestAge = age;
+    }
+  }
+
+  return bestAge;
+};
+
 const bggGameToGrGame = (bggGame: BggGame): Game => {
   const ratings = bggGame.statistics?.[0]?.ratings?.[0];
   const pollResults = bggGame.poll?.find(p => p.$?.name === "suggested_numplayers")?.results ?? [];
+  const rawMinAge = parseInt(bggGame.minage?.[0]?.$?.value ?? "0", 10);
+  const categories = extractLinks(bggGame.link, "boardgamecategory");
+  const mechanics = extractLinks(bggGame.link, "boardgamemechanic");
+  const designers = extractLinks(bggGame.link, "boardgamedesigner");
+  const publishers = extractLinks(bggGame.link, "boardgamepublisher");
 
   const game: Game = {
     gameId: parseInt(bggGame.$.id.toString()),
@@ -426,7 +476,7 @@ const bggGameToGrGame = (bggGame: BggGame): Game => {
         const totalVotes = bestVotes + recommendedVotes + notRecommendedVotes;
 
         const stats: PlayerCountStats = {
-          playerCount: parseInt(r.$.numplayers),
+          playerCount: parseInt(r.$?.numplayers ?? "0"),
           bestVotes: bestVotes,
           recommendedVotes: recommendedVotes,
           notRecommendedVotes: notRecommendedVotes,
@@ -447,6 +497,13 @@ const bggGameToGrGame = (bggGame: BggGame): Game => {
     threadSequence: 0,
     geekListSequence: 0,
     yearPublished: parseInt(bggGame.yearpublished?.[0]?.$?.value ?? "0") || 0,
+    bggRank: parseBggRank(ratings?.ranks?.[0]?.rank),
+    minAge: !isNaN(rawMinAge) && rawMinAge > 0 ? rawMinAge : undefined,
+    communityMinAge: parseCommunityMinAge(bggGame.poll),
+    categories,
+    mechanics,
+    designers,
+    publishers,
     schemaVersion: GAME_CACHE_SCHEMA_VERSION,
     cacheDate: new Date().toISOString(),
   };

@@ -25,6 +25,13 @@ export interface ThingGameFixture {
   bayesAverage?: number;
   averageWeight?: number;
   playerCountPolls?: PlayerCountPollFixture[];
+  bggRank?: number | 'Not Ranked';
+  minAge?: number;
+  suggestedPlayerAgeVotes?: Array<{ value: string; numVotes: number }>;
+  categories?: string[];
+  mechanics?: string[];
+  designers?: string[];
+  publishers?: string[];
   omitPoll?: boolean;
   omitStatistics?: boolean;
   omitYearPublished?: boolean;
@@ -85,6 +92,20 @@ export const buildThingXml = (games: ThingGameFixture[]): string => {
               .join('')}
           </poll>`;
 
+      const agePollXml = game.suggestedPlayerAgeVotes?.length
+        ? `<poll name="suggested_playerage" title="User Suggested Player Age" totalvotes="${game.suggestedPlayerAgeVotes.reduce((sum, v) => sum + v.numVotes, 0)}">
+            <results>
+              ${game.suggestedPlayerAgeVotes
+                .map(v => `<result value="${escapeXml(v.value)}" numvotes="${v.numVotes}" />`)
+                .join('')}
+            </results>
+          </poll>`
+        : '';
+
+      const ranksXml = game.bggRank !== undefined
+        ? `<ranks><rank type="subtype" id="1" name="boardgame" friendlyname="Board Game Rank" value="${game.bggRank}" /></ranks>`
+        : '';
+
       const statsXml = game.omitStatistics
         ? ''
         : `<statistics page="1">
@@ -92,8 +113,22 @@ export const buildThingXml = (games: ThingGameFixture[]): string => {
               <average value="${game.average ?? 7.5}" />
               <bayesaverage value="${game.bayesAverage ?? 7.0}" />
               <averageweight value="${game.averageWeight ?? 2.5}" />
+              ${ranksXml}
             </ratings>
           </statistics>`;
+
+      const minAgeXml = game.minAge !== undefined ? `<minage value="${game.minAge}" />` : '';
+      let linkId = 1000;
+      const buildLinks = (type: string, values?: string[]) =>
+        (values ?? [])
+          .map(value => `<link type="${type}" id="${linkId++}" value="${escapeXml(value)}" />`)
+          .join('');
+      const linksXml = [
+        buildLinks('boardgamecategory', game.categories),
+        buildLinks('boardgamemechanic', game.mechanics),
+        buildLinks('boardgamedesigner', game.designers),
+        buildLinks('boardgamepublisher', game.publishers),
+      ].join('');
 
       return `<item type="${type}" id="${game.id}">
         <thumbnail>${escapeXml(thumbnail)}</thumbnail>
@@ -101,7 +136,10 @@ export const buildThingXml = (games: ThingGameFixture[]): string => {
         ${yearPublishedXml}
         <minplaytime value="${minPlayTime}" />
         <maxplaytime value="${maxPlayTime}" />
+        ${minAgeXml}
+        ${linksXml}
         ${pollXml}
+        ${agePollXml}
         ${statsXml}
       </item>`;
     })

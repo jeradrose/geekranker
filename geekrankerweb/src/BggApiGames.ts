@@ -12,9 +12,21 @@ export interface BggGame {
   name: BggGameName[],
   minplaytime: StringValue[],
   maxplaytime: StringValue[],
+  minage?: StringValue[],
+  link?: BggGameLink[],
   poll: BggGamePoll[],
   statistics: BggGameStatistics[],
   yearpublished: StringValue[],
+}
+
+export interface BggGameLink {
+  $: BggGameLinkAttributes,
+}
+
+export interface BggGameLinkAttributes {
+  type: string,
+  id: string,
+  value: string,
 }
 
 export interface BggGameAttributes {
@@ -49,12 +61,12 @@ export interface BggGamePollAttributes {
 }
 
 export interface BggGamePollResults {
-  $: BggGameNumPlayersAttributes,
+  $?: BggGameNumPlayersAttributes,
   result: BggGamePollResult[],
 }
 
 export interface BggGameNumPlayersAttributes {
-  numplayers: string,
+  numplayers?: string,
 }
 
 export interface BggGamePollResult {
@@ -63,15 +75,25 @@ export interface BggGamePollResult {
 
 export interface BggGamePollResultAttributes {
   numvotes: string,
-  value: "Best" | "Recommended" | "Not Recommended",
+  value: string,
 }
 
 export interface BggGameStatistics {
   ratings: BggGameRatings[],
 }
 
+export interface BggGameRank {
+  $: {
+    type?: string,
+    id?: string,
+    name?: string,
+    value?: string,
+  },
+}
+
 export interface BggGameRatings {
   average: StringValue[],
   bayesaverage: StringValue[],
   averageweight: StringValue[],
+  ranks?: Array<{ rank?: BggGameRank[] }>,
 }
