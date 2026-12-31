@@ -119,9 +119,10 @@ interface LoadingOverlayProps {
   apiState: ApiState;
   screenWidth: number;
   onCancel?: () => void;
+  hideLoadingSpinner?: boolean;
 }
 
-function LoadingOverlay({ apiState, screenWidth, onCancel }: LoadingOverlayProps) {
+function LoadingOverlay({ apiState, screenWidth, onCancel, hideLoadingSpinner }: LoadingOverlayProps) {
   const hasProgress = (apiState.maxItem || 0) > 1;
 
   return (
@@ -140,7 +141,7 @@ function LoadingOverlay({ apiState, screenWidth, onCancel }: LoadingOverlayProps
           </ErrorState>
         </EmptyState>
       }
-      {apiState.currentlyLoading &&
+      {apiState.currentlyLoading && !hideLoadingSpinner &&
         <EmptyState style={{ width: screenWidth }}>
           <LoadingState>
             Loading {apiState.currentlyLoading === "geeklist" ? "GeekList" : apiState.currentlyLoading}...

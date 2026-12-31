@@ -178,15 +178,15 @@ function IntroCards({ tab, screenWidth, showTips, setShowTips, onCopyThingLinks 
       {tab === 'game' &&
         <Intro>
           <IntroContentOnly>
-            <IntroParagraph>This is the <IntroEmphasis>Game ID tab</IntroEmphasis>, where you can load any BGG game simply by entering its ID.</IntroParagraph>
+            <IntroParagraph>This is the <IntroEmphasis>Game tab</IntroEmphasis>, where you can search for any BGG game by name or enter its ID.</IntroParagraph>
             <IntroList>
               <IntroListItem>
                 <IntroEmphasis>Load any game</IntroEmphasis>, it doesn't have to be in your collection or a list.
-                {showTips && <IntroTip>Grab any number of Game IDs from BGG, and enter them above and click "Load Games".</IntroTip>}
+                {showTips && <IntroTip>Start typing a game name to search BGG and tap any result to add it straight to your list, or enter a Game ID above.</IntroTip>}
               </IntroListItem>
               <IntroListItem>
-                Useful if you're looking at a <IntroEmphasis>list of game IDs that someone has shared</IntroEmphasis> (e.g. in a spreadsheet), and want to compare them on Geek Ranker.
-                {showTips && <IntroTip>Just copy the list of IDs, and paste them above -- Geek Ranker will parse the list for you, and enter them separated by spaces (other characters work, too).</IntroTip>}
+                Useful if you're looking at a <IntroEmphasis>list of game IDs or BGG links</IntroEmphasis> (e.g. from a spreadsheet or forum post), and want to compare them on Geek Ranker.
+                {showTips && <IntroTip>Paste BGG game URLs, [thing] tags, or a list of IDs into the box above -- Geek Ranker will load them into your list automatically.</IntroTip>}
               </IntroListItem>
               <IntroListItem>
                 <IntroEmphasis>Rank games using the {inlineMeeple}GR Index</IntroEmphasis>, just like you can with any other list.

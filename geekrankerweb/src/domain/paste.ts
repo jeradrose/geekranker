@@ -54,7 +54,7 @@ export const getTabDisplayLabel = (tab: PasteField): string => {
     case "user":
       return "By Username";
     case "game":
-      return "By Game ID";
+      return "By Game";
     case "thread":
       return "By Thread";
     case "geeklist":

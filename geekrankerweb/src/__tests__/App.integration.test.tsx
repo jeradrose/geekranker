@@ -108,8 +108,8 @@ describe('App integration', () => {
     fireEvent.click(screen.getByRole('tab', { name: /by geeklist/i }));
     expect(screen.getByText(/view all games in a geeklist/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('tab', { name: /by game id/i }));
-    expect(screen.getByText(/load any bgg game simply by entering its id/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /by game/i }));
+    expect(screen.getByText(/search for any bgg game by name or enter its id/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /advanced/i }));
     expect(screen.getByText(/basically everything you can do on geek ranker/i)).toBeInTheDocument();
@@ -123,8 +123,8 @@ describe('App integration', () => {
     fireEvent.click(screen.getByRole('button', { name: /load games/i }));
 
     await waitFor(() => {
-      expect(screen.getByText('Gloomhaven')).toBeInTheDocument();
-      expect(screen.getByText('Azul')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /gloomhaven/i })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /azul/i })).toBeInTheDocument();
     });
     expect(window.location.search).toContain('u=alice');
     expect(screen.queryByText('Forgotten Circles')).not.toBeInTheDocument();
@@ -163,8 +163,8 @@ describe('App integration', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText('Gloomhaven')).toBeInTheDocument();
-      expect(screen.getByText('Azul')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /gloomhaven/i })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /azul/i })).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByTestId('SettingsIcon'));
@@ -197,8 +197,8 @@ describe('App integration', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText('Gloomhaven')).toBeInTheDocument();
-      expect(screen.getByText('Azul')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /gloomhaven/i })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /azul/i })).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByText('Game'));

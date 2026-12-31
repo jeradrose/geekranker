@@ -2,8 +2,130 @@ import { parseXmlToJson } from "./xmlParser";
 import { BggCollection, BggCollectionResult } from "./BggApiCollection";
 import { BggGame, BggGamesResult } from "./BggApiGames";
 import { BggGeekList, BggGeekListResult } from "./BggApiGeekList";
+import { BggSearchResult } from "./BggApiSearch";
 import { BggThread, BggThreadResult } from "./BggApiThread";
 import { ApiState, SetApiState } from "./Utilities";
+
+export interface BggSearchItemSummary {
+  gameId: number;
+  name: string;
+  yearPublished?: number;
+  isExpansion: boolean;
+}
+
+export interface BggSearchApiResponse {
+  items: BggSearchItemSummary[];
+  rateLimited?: boolean;
+  error?: string;
+}
+
+const BGG_SEARCH_CACHE_TTL_MS = 300_000;
+const BGG_SEARCH_CACHE_MAX_ENTRIES = 100;
+const bggSearchCache = new Map<string, { items: BggSearchItemSummary[]; fetchedAt: number }>();
+
+export const clearBggSearchCache = (): void => {
+  bggSearchCache.clear();
+};
+
+const normalizeSearchCacheKey = (query: string): string =>
+  query.trim().toLowerCase().replace(/\s+/g, " ");
+
+export const searchBggGames = async (query: string, signal?: AbortSignal): Promise<BggSearchApiResponse> => {
+  const trimmed = query.trim();
+  if (!trimmed) {
+    return { items: [] };
+  }
+
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
+
+  const cacheKey = normalizeSearchCacheKey(trimmed);
+  const cached = bggSearchCache.get(cacheKey);
+  if (cached && Date.now() - cached.fetchedAt < BGG_SEARCH_CACHE_TTL_MS) {
+    return { items: cached.items };
+  }
+
+  const url = `https://boardgamegeek.com/xmlapi2/search?query=${encodeURIComponent(trimmed)}&type=boardgame`;
+
+  try {
+    const { url: finalUrl, useProxy } = rewriteUrlForProxy(url);
+    const headers = useProxy ? undefined : getAuthHeaders();
+    const fetchInit: RequestInit | undefined = (headers || signal)
+      ? { ...(headers ? { headers } : {}), ...(signal ? { signal } : {}) }
+      : undefined;
+    const response = await fetch(finalUrl, fetchInit);
+
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
+
+    if (response.status === 429) {
+      return { items: [], rateLimited: true };
+    }
+
+    if (response.status === 202) {
+      return { items: [], error: "BGG search is temporarily busy. Please try again." };
+    }
+
+    if (!response.ok) {
+      return { items: [], error: `BGG search failed (${response.status}).` };
+    }
+
+    const responseText = await response.text();
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
+
+    if (responseText.includes("Please try again later for access.")) {
+      return { items: [], error: "BGG search is temporarily busy. Please try again." };
+    }
+
+    const parsed = parseXmlToJson<BggSearchResult>(responseText);
+    const rawItems = parsed?.items?.item ?? [];
+    const seen = new Set<number>();
+    const items: BggSearchItemSummary[] = [];
+
+    for (const item of rawItems) {
+      const gameId = parseInt(item.$?.id ?? "", 10);
+      if (isNaN(gameId) || gameId <= 0 || seen.has(gameId)) {
+        continue;
+      }
+
+      const nameNode = item.name?.find(n => n.$?.type === "primary") ?? item.name?.[0];
+      const name = nameNode?.$?.value?.trim() ?? "";
+      if (!name) {
+        continue;
+      }
+
+      const rawYear = parseInt(item.yearpublished?.[0]?.$?.value ?? "", 10);
+      const yearPublished = !isNaN(rawYear) && rawYear > 0 ? rawYear : undefined;
+
+      seen.add(gameId);
+      items.push({
+        gameId,
+        name,
+        yearPublished,
+        isExpansion: item.$?.type === "boardgameexpansion",
+      });
+    }
+
+    if (bggSearchCache.size >= BGG_SEARCH_CACHE_MAX_ENTRIES) {
+      const oldestKey = bggSearchCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        bggSearchCache.delete(oldestKey);
+      }
+    }
+    bggSearchCache.set(cacheKey, { items, fetchedAt: Date.now() });
+
+    return { items };
+  } catch (ex) {
+    if (isAbortError(ex, signal)) {
+      throw ex;
+    }
+    return { items: [], error: "Failed to search BGG." };
+  }
+};
 
 export const getBggGames = async (gameIds: number[], apiState: ApiState, setApiState: SetApiState, signal?: AbortSignal): Promise<BggGame[]> => {
   const url = `https://boardgamegeek.com/xmlapi2/thing?id=${gameIds.join(',')}&stats=1`;

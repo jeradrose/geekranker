@@ -22,6 +22,7 @@ import { getSortedGames as sortGames } from './domain/sorting';
 import { downloadCsvFile, getCsvFromGames } from './domain/csv';
 import LoadingOverlay, { EmptyState } from './components/LoadingOverlay';
 import IntroCards from './components/IntroCards';
+import GameSearchInput, { KnownGameMeta } from './components/GameSearchInput';
 import SettingsDrawer from './components/SettingsDrawer';
 import GameDetailDrawer from './components/GameDetailDrawer';
 import logo from './images/logo.png';
@@ -241,7 +242,9 @@ const SAVED_USERNAMES_KEY = "savedUsernames";
 function App() {
   const urlUsernames = getQueryParam(QueryParams.Usernames);
   const [usernamesInput, setUsernamesInput] = useState<string>(() => urlUsernames || localStorage.getItem(SAVED_USERNAMES_KEY) || "");
-  const [gameIdsInput, setGameIdsInput] = useState<string>(getQueryParam(QueryParams.GameIds) || "");
+  const [stagedGameIds, setStagedGameIds] = useState<number[]>(() => getGameIdsFromString(getQueryParam(QueryParams.GameIds)));
+  const [gameSearchQuery, setGameSearchQuery] = useState<string>("");
+  const [knownGameMeta, setKnownGameMeta] = useState<Record<number, KnownGameMeta>>({});
   const [threadIdInput, setThreadIdInput] = useState<string>(getQueryParam(QueryParams.ThreadId) || "");
   const [geekListIdInput, setGeekListIdInput] = useState<string>(getQueryParam(QueryParams.GeekListId) || "");
 
@@ -492,11 +495,14 @@ function App() {
   // Snackbar states
   const [openSnackbar, setOpenSnackbar] = useState<boolean>(false);
   const [snackbarMessage, setSnackbarMessage] = useState<string>("");
-  const [lastHiddenGame, setLastHiddenGame] = useState<{ gameId: number; name: string } | null>(null);
+  const [snackbarKey, setSnackbarKey] = useState<number>(0);
+  const [lastUndoAction, setLastUndoAction] = useState<{ type: 'hide' | 'remove'; gameId: number; name: string } | null>(null);
+  const [isIncrementalGameLoading, setIsIncrementalGameLoading] = useState<boolean>(false);
 
-  const showSnackbar = (message: string, undoGame?: { gameId: number; name: string }) => {
+  const showSnackbar = (message: string, undoAction?: { type: 'hide' | 'remove'; gameId: number; name: string }) => {
     setSnackbarMessage(message);
-    setLastHiddenGame(undoGame ?? null);
+    setLastUndoAction(undoAction ?? null);
+    setSnackbarKey(prev => prev + 1);
     setOpenSnackbar(true);
   };
 
@@ -504,15 +510,56 @@ function App() {
     const game = allGames.find(g => g.gameId === gameId);
     const name = game?.name ?? 'game';
     setHiddenGameIds(prev => prev.includes(gameId) ? prev : [...prev, gameId].sort((a, b) => a - b));
-    showSnackbar(`Hid "${name}"`, { gameId, name });
+    showSnackbar(`Hid "${name}"`, { type: 'hide', gameId, name });
   };
 
-  const handleUndoHideGame = () => {
-    if (!lastHiddenGame) return;
-    const undoId = lastHiddenGame.gameId;
-    setHiddenGameIds(prev => prev.filter(id => id !== undoId));
-    setLastHiddenGame(null);
+  const handleRemoveGame = (gameId: number) => {
+    const game = allGames.find(g => g.gameId === gameId);
+    const name = game?.name ?? mergedKnownGameMeta[gameId]?.name ?? `#${gameId}`;
+    setGameIds(prev => prev.filter(id => id !== gameId));
+    setStagedGameIds(prev => prev.filter(id => id !== gameId));
+    setAllGames(prev => prev.filter(g => g.gameId !== gameId));
+    showSnackbar(`Removed "${name}"`, { type: 'remove', gameId, name });
+  };
+
+  const handleUndoAction = () => {
+    if (!lastUndoAction) return;
+    const { type, gameId } = lastUndoAction;
+    if (type === 'hide') {
+      setHiddenGameIds(prev => prev.filter(id => id !== gameId));
+    } else {
+      setGameIds(prev => prev.includes(gameId) ? prev : [...prev, gameId]);
+      setStagedGameIds(prev => prev.includes(gameId) ? prev : [...prev, gameId]);
+    }
+    setLastUndoAction(null);
     setOpenSnackbar(false);
+  };
+
+  const handleAddGames = (ids: number[], remembered?: { gameId: number; name: string; yearPublished?: number }) => {
+    if (remembered) {
+      handleRememberGame(remembered);
+    }
+    const validIds = ids.filter(id => id > 0);
+    if (validIds.length === 0) return;
+
+    if (tab === 'game') {
+      const nextIds = [...new Set([...gameIds, ...validIds])];
+      if (nextIds.length === gameIds.length) {
+        showSnackbar("Game is already in your list");
+        return;
+      }
+      setStagedGameIds(nextIds);
+      setGameIds(nextIds);
+    } else {
+      setStagedGameIds(prev => [...new Set([...prev, ...validIds])]);
+    }
+  };
+
+  const handleClearGameList = () => {
+    setStagedGameIds([]);
+    setGameIds([]);
+    setGameSearchQuery("");
+    setAllGames([]);
   };
 
   const queryValues: { [key in QueryParams]: SelectedTab | string | number | string[] | boolean | undefined } = {
@@ -774,6 +821,7 @@ function App() {
     const hasAnySource = Boolean(activeUsernames.length || activeGameIds.length || activeThreadId || activeGeekListId);
     const sourceKey = `${tab}|${activeUsernamesKey}|${activeGameIdsKey}|${activeThreadId ?? ""}|${activeGeekListId ?? ""}`;
     const baseSourceKey = `${tab}|${activeUsernamesKey}|${activeThreadId ?? ""}|${activeGeekListId ?? ""}`;
+    const isIncrementalGameUpdate = tab === 'game' && hasAnySource && lastSourceKeyRef.current.startsWith('game|') && allGames.length > 0;
     const isSameSource = hasAnySource && (
       sourceKey === lastSourceKeyRef.current ||
       (tab === 'advanced' && baseSourceKey === lastBaseSourceKeyRef.current && allGames.length > 0)
@@ -781,7 +829,7 @@ function App() {
     lastSourceKeyRef.current = sourceKey;
     lastBaseSourceKeyRef.current = baseSourceKey;
 
-    if (!isSameSource) {
+    if (!isSameSource && !isIncrementalGameUpdate) {
       setAllGames([]);
       setGeekListTitle("");
       setThreadTitle("");
@@ -789,6 +837,7 @@ function App() {
     }
 
     if (!hasAnySource) {
+      setIsIncrementalGameLoading(false);
       guardedSetApiState(prev =>
         prev.currentlyLoading
           ? {
@@ -803,6 +852,10 @@ function App() {
           : prev
       );
       return;
+    }
+
+    if (isIncrementalGameUpdate) {
+      setIsIncrementalGameLoading(true);
     }
 
     guardedSetApiState(prev => ({
@@ -896,6 +949,7 @@ function App() {
       });
     } finally {
       if (!signal?.aborted) {
+        setIsIncrementalGameLoading(false);
         setApiState(prev => ({
           ...prev,
           currentlyLoading: undefined,
@@ -1059,9 +1113,43 @@ function App() {
     }
   }, [usernames]);
 
+  const prevGameIdsRef = useRef<number[]>(gameIds);
   useEffect(() => {
-    setGameIdsInput(gameIds.join(' '));
+    if (prevGameIdsRef.current !== gameIds) {
+      prevGameIdsRef.current = gameIds;
+      setStagedGameIds(gameIds);
+    }
   }, [gameIds]);
+
+  const mergedKnownGameMeta = useMemo<Record<number, KnownGameMeta>>(() => {
+    if (allGames.length === 0) return knownGameMeta;
+    const next = { ...knownGameMeta };
+    for (const g of allGames) {
+      if (g.name) {
+        next[g.gameId] = {
+          name: g.name,
+          yearPublished: g.yearPublished > 0 ? g.yearPublished : next[g.gameId]?.yearPublished,
+        };
+      }
+    }
+    return next;
+  }, [knownGameMeta, allGames]);
+
+  const handleRememberGame = (game: { gameId: number; name: string; yearPublished?: number }) => {
+    setKnownGameMeta(prev => {
+      const existing = prev[game.gameId];
+      if (existing && existing.name === game.name && existing.yearPublished === game.yearPublished) {
+        return prev;
+      }
+      return {
+        ...prev,
+        [game.gameId]: {
+          name: game.name,
+          yearPublished: game.yearPublished,
+        },
+      };
+    });
+  };
 
   useEffect(() => {
     setThreadIdInput(threadId?.toString() || "");
@@ -1133,10 +1221,10 @@ function App() {
     }
     prevUsernamesInputRef.current = usernamesInput;
     if (!usernamesInput && usernames.length) setUsernames([]);
-    if (!gameIdsInput && gameIds.length) setGameIds([]);
+    if (tab === 'advanced' && stagedGameIds.length === 0 && !gameSearchQuery.trim() && gameIds.length) setGameIds([]);
     if (!threadIdInput && threadId) setThreadId(undefined);
     if (!geekListIdInput && geekListId) setGeekListId(undefined);
-  }, [usernamesInput, gameIdsInput, threadIdInput, geekListIdInput])
+  }, [tab, usernamesInput, stagedGameIds, gameSearchQuery, threadIdInput, geekListIdInput])
 
   useEffect(() => {
     if (apiState.usernamesNotFound) {
@@ -1146,8 +1234,14 @@ function App() {
   }, [apiState])
 
   const setTextFieldStateValues = () => {
+    const pendingGameIds = getGameIdsFromString(gameSearchQuery);
+    const nextGameIds = [...new Set([...stagedGameIds, ...pendingGameIds])];
     setUsernames(getUsernamesFromString(usernamesInput));
-    setGameIds(getGameIdsFromString(gameIdsInput));
+    setStagedGameIds(nextGameIds);
+    if (pendingGameIds.length > 0) {
+      setGameSearchQuery("");
+    }
+    setGameIds(nextGameIds);
     setThreadId(getIdFromString(threadIdInput));
     setGeekListId(getIdFromString(geekListIdInput));
   };
@@ -1155,7 +1249,8 @@ function App() {
   const resetInputs = () => {
     setTab('user');
     setUsernamesInput("");
-    setGameIdsInput("");
+    setStagedGameIds([]);
+    setGameSearchQuery("");
     setThreadIdInput("");
     setGeekListIdInput("");
     localStorage.removeItem(SAVED_USERNAMES_KEY);
@@ -1188,7 +1283,7 @@ function App() {
       targetField,
       currentValues: {
         user: usernamesInput,
-        game: gameIdsInput,
+        game: stagedGameIds.join(' '),
         thread: threadIdInput,
         geeklist: geekListIdInput,
       },
@@ -1202,9 +1297,33 @@ function App() {
 
     e.preventDefault();
 
-    const setters: Record<PasteField, React.Dispatch<React.SetStateAction<string>>> = {
+    if (result.targetField === 'game') {
+      const pastedIds = getGameIdsFromString(result.nextValue);
+      if (result.switchedTab === 'game') {
+        const deduped = [...new Set(pastedIds)];
+        setStagedGameIds(deduped);
+        setGameIds(deduped);
+        setGameSearchQuery("");
+        setTab('game');
+        showSnackbar(`Switched to ${getTabDisplayLabel('game')} for pasted link`);
+      } else if (result.redirectedOnAdvanced) {
+        setStagedGameIds(prev => [...new Set([...prev, ...pastedIds])]);
+        showSnackbar(`Pasted link into ${getTabDisplayLabel('game').replace(/^By /, '')} field`);
+      } else {
+        const baseIds = tab === 'game' ? gameIds : stagedGameIds;
+        const pendingIds = getGameIdsFromString(gameSearchQuery);
+        const merged = [...new Set([...baseIds, ...pendingIds, ...pastedIds])];
+        setStagedGameIds(merged);
+        if (tab === 'game') {
+          setGameIds(merged);
+        }
+        setGameSearchQuery("");
+      }
+      return;
+    }
+
+    const setters: Record<Exclude<PasteField, 'game'>, React.Dispatch<React.SetStateAction<string>>> = {
       user: setUsernamesInput,
-      game: setGameIdsInput,
       thread: setThreadIdInput,
       geeklist: setGeekListIdInput,
     };
@@ -1338,7 +1457,7 @@ function App() {
                     <MenuItem value="user">By Username</MenuItem>
                     <MenuItem value="thread">By Thread</MenuItem>
                     <MenuItem value="geeklist">By GeekList</MenuItem>
-                    <MenuItem value="game">By Game ID</MenuItem>
+                    <MenuItem value="game">By Game</MenuItem>
                     <MenuItem value="advanced">Advanced</MenuItem>
                   </Select>
                 </FormControl>
@@ -1347,12 +1466,28 @@ function App() {
                   <Tab value="user" label="By Username" />
                   <Tab value="thread" label="By Thread" />
                   <Tab value="geeklist" label="By GeekList" />
-                  <Tab value="game" label="By Game ID" />
+                  <Tab value="game" label="By Game" />
                   <Tab value="advanced" label="Advanced" />
                 </Tabs>
               }
               {input('user', "BGG Username(s)", usernamesInput, setUsernamesInput, usernamesRef)}
-              {input('game', "BGG Game ID(s)", gameIdsInput, setGameIdsInput, gameIdsRef)}
+              {(tab === 'game' || tab === 'advanced') && (
+                <GameSearchInput
+                  selectedGameIds={tab === 'game' ? gameIds : stagedGameIds}
+                  onAddGames={handleAddGames}
+                  onRemoveGame={(id) => setStagedGameIds(prev => prev.filter(x => x !== id))}
+                  onClearSelectedGames={() => setStagedGameIds([])}
+                  inputValue={gameSearchQuery}
+                  onInputValueChange={setGameSearchQuery}
+                  knownGames={mergedKnownGameMeta}
+                  onSubmit={tab === 'advanced' ? setTextFieldStateValues : undefined}
+                  onPaste={e => filterPaste(e, gameIdsRef)}
+                  isAdvanced={tab === 'advanced'}
+                  showChipsBelow={tab === 'advanced'}
+                  isLoadingExternal={tab === 'game' && isIncrementalGameLoading}
+                  inputRef={gameIdsRef}
+                />
+              )}
               {input(
                 'thread',
                 "BGG Thread - Enter the ID, or paste a link!",
@@ -1375,15 +1510,26 @@ function App() {
               )}
               <Buttons $compact={hasLoadedGames}>
                 <ButtonsList>
-                  <Button
-                    size='small'
-                    variant='contained'
-                    onClick={() => setTextFieldStateValues()}
-                    disabled={!!apiState.currentlyLoading}
-                    sx={{ minWidth: 136, whiteSpace: 'nowrap' }}
-                  >
-                    {apiState.currentlyLoading ? "Loading Games..." : "Load Games"}
-                  </Button>
+                  {tab !== 'game' ? (
+                    <Button
+                      size='small'
+                      variant='contained'
+                      onClick={() => setTextFieldStateValues()}
+                      disabled={!!apiState.currentlyLoading}
+                      sx={{ minWidth: 136, whiteSpace: 'nowrap' }}
+                    >
+                      {apiState.currentlyLoading ? "Loading Games..." : "Load Games"}
+                    </Button>
+                  ) : gameIds.length > 0 ? (
+                    <Button
+                      size='small'
+                      variant='outlined'
+                      onClick={handleClearGameList}
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
+                      Clear List
+                    </Button>
+                  ) : null}
                   <Tooltip title="Change column visibility, game filters, scoring options, and other settings">
                     <IconButton aria-label="Open settings" size="small" onClick={() => setShowDrawer(true)} style={{ color: '#348CE9' }}>
                       <SettingsIcon />
@@ -1549,13 +1695,14 @@ function App() {
           setGamesPerPage={setGamesPerPage}
           page={page}
           setPage={setPage}
-          onHideGame={handleHideGame}
+          onHideGame={tab === 'game' ? handleRemoveGame : handleHideGame}
+          gameActionMode={tab === 'game' ? 'remove' : 'hide'}
           onSelectGame={(game) => setSelectedGameId(game.gameId)}
           getGrIndexBreakdown={(game) => getGrIndexBreakdown(game, scoringOptions)}
           hasLoadedGames={allGames.length > 0}
           emptyContent={emptyFilterContent}
         />
-        <LoadingOverlay apiState={apiState} screenWidth={screenWidth} onCancel={cancelLoading} />
+        <LoadingOverlay apiState={apiState} screenWidth={screenWidth} onCancel={cancelLoading} hideLoadingSpinner={isIncrementalGameLoading} />
         {allGames.length === 0 && sortedGames.length === 0 && !apiState.currentlyLoading && !apiState.isTooManyRetries && !apiState.errorMessage && (
           (tab === 'thread' && threadTitle) || (tab === 'geeklist' && geekListTitle) ? (
             <EmptyState style={{ width: '100%' }}>
@@ -1586,16 +1733,20 @@ function App() {
         </AppShell>
       </ThemeProvider>
       <Snackbar
+        key={snackbarKey}
         message={snackbarMessage}
         anchorOrigin={{ vertical: "top", horizontal: "center" }}
-        autoHideDuration={lastHiddenGame ? 5000 : 3000}
-        onClose={() => {
+        autoHideDuration={lastUndoAction ? 5000 : 3000}
+        onClose={(_, reason) => {
+          if (reason === 'clickaway') {
+            return;
+          }
           setOpenSnackbar(false);
-          setLastHiddenGame(null);
+          setLastUndoAction(null);
         }}
         open={openSnackbar}
-        action={lastHiddenGame ? (
-          <Button color="inherit" size="small" onClick={handleUndoHideGame}>
+        action={lastUndoAction ? (
+          <Button color="inherit" size="small" onClick={handleUndoAction}>
             UNDO
           </Button>
         ) : undefined}
@@ -1719,9 +1870,14 @@ function App() {
         activeUsernames={activeUsernames}
         scoringOptions={scoringOptions}
         onHideGame={(id) => {
-          handleHideGame(id);
+          if (tab === 'game') {
+            handleRemoveGame(id);
+          } else {
+            handleHideGame(id);
+          }
           setSelectedGameId(null);
         }}
+        gameActionMode={tab === 'game' ? 'remove' : 'hide'}
       />
     </>
   );

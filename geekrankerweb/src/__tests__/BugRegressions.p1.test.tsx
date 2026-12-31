@@ -275,7 +275,7 @@ describe('P1 bug regressions (BUG-07..BUG-15)', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText('Gloomhaven')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /gloomhaven/i })).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole('button', { name: /open settings/i }));
@@ -387,7 +387,7 @@ describe('P1 bug regressions (BUG-07..BUG-15)', () => {
 
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenCalled();
-      expect(screen.getByRole('button', { name: /^load games$/i })).toBeEnabled();
+      expect(screen.getByRole('button', { name: /clear list/i })).toBeEnabled();
       expect(screen.getByText(/too many requests|unauthorized|failed|error/i)).toBeInTheDocument();
     });
 
@@ -431,15 +431,15 @@ describe('P1 bug regressions (BUG-07..BUG-15)', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText('Gloomhaven')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /gloomhaven/i })).toBeInTheDocument();
     });
 
-    const gameIdsInput = screen.getByLabelText('BGG Game ID(s)');
-    expect(gameIdsInput).toHaveValue('174430');
+    expect(screen.getByLabelText('BGG Game(s)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gloomhaven' })).toBeInTheDocument();
 
     const usernamesInput = screen.getByLabelText('BGG Username(s)');
     fireEvent.change(usernamesInput, { target: { value: '' } });
 
-    expect(gameIdsInput).toHaveValue('174430');
+    expect(screen.getByRole('button', { name: 'Gloomhaven' })).toBeInTheDocument();
   });
 });

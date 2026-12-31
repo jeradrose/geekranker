@@ -192,12 +192,13 @@ describe('P0 bug regressions (BUG-01..BUG-06)', () => {
     });
     expect(collectionCalls).toBe(1);
 
-    fireEvent.click(screen.getByRole('tab', { name: /by game id/i }));
-    fireEvent.change(screen.getByPlaceholderText('BGG Game ID(s)'), { target: { value: '174430' } });
-    fireEvent.click(screen.getByRole('button', { name: /load games/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /by game/i }));
+    const gameInput = screen.getByPlaceholderText(/search bgg games or enter id/i);
+    fireEvent.change(gameInput, { target: { value: '174430' } });
+    fireEvent.keyDown(gameInput, { key: 'Enter' });
 
     await waitFor(() => {
-      expect(screen.getByText('Gloomhaven')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /gloomhaven/i })).toBeInTheDocument();
     });
 
     expect(screen.queryByText('ALICE')).not.toBeInTheDocument();

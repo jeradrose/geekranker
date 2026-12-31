@@ -3,6 +3,7 @@ import { Game } from './models';
 import "typeface-open-sans";
 import ArrowDownward from '@mui/icons-material/ArrowDownward';
 import ArrowUpward from '@mui/icons-material/ArrowUpward';
+import Clear from '@mui/icons-material/Clear';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import { Button, ClickAwayListener, Paper, Popper, Tooltip, Switch, FormControlLabel, IconButton, Pagination, Select, MenuItem } from '@mui/material';
 
@@ -379,6 +380,7 @@ interface GameRankerProps {
   page: number,
   setPage: (value: number) => void,
   onHideGame?: (gameId: number) => void,
+  gameActionMode?: 'hide' | 'remove',
   onSelectGame?: (game: Game) => void,
   getGrIndexBreakdown?: (game: Game) => GrIndexFactor[],
   hasLoadedGames?: boolean,
@@ -433,6 +435,7 @@ function GameRanker({
   page,
   setPage,
   onHideGame,
+  gameActionMode = 'hide',
   onSelectGame,
   getGrIndexBreakdown,
   hasLoadedGames = false,
@@ -766,12 +769,12 @@ function GameRanker({
           <RowActions>
             <IconButton
               size="small"
-              aria-label={`Hide ${g.name}`}
-              title="Hide from list"
+              aria-label={gameActionMode === 'remove' ? `Remove ${g.name}` : `Hide ${g.name}`}
+              title={gameActionMode === 'remove' ? "Remove from list" : "Hide from list"}
               onClick={() => onHideGame(g.gameId)}
               sx={{ p: '3px', color: '#888', '&:hover': { color: '#333' } }}
             >
-              <VisibilityOff fontSize="inherit" />
+              {gameActionMode === 'remove' ? <Clear fontSize="inherit" /> : <VisibilityOff fontSize="inherit" />}
             </IconButton>
           </RowActions>
         )}
@@ -895,12 +898,12 @@ function GameRanker({
                 <RowActions>
                   <IconButton
                     size="small"
-                    aria-label={`Hide ${g.name}`}
-                    title="Hide from list"
+                    aria-label={gameActionMode === 'remove' ? `Remove ${g.name}` : `Hide ${g.name}`}
+                    title={gameActionMode === 'remove' ? "Remove from list" : "Hide from list"}
                     onClick={() => onHideGame(g.gameId)}
                     sx={{ p: '4px', color: '#fff' }}
                   >
-                    <VisibilityOff fontSize="inherit" />
+                    {gameActionMode === 'remove' ? <Clear fontSize="inherit" /> : <VisibilityOff fontSize="inherit" />}
                   </IconButton>
                 </RowActions>
               )}

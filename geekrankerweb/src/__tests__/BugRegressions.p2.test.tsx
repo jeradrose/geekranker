@@ -160,6 +160,18 @@ describe('P2 bug regressions (BUG-17..BUG-20, BUG-22..BUG-23)', () => {
   });
 
   it('BUG-18: pastes www. and slash-less BGG URLs and ignores non-numeric paste in Game IDs', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = decodeURIComponent(String(input));
+      if (url.includes('/xmlapi2/thing')) {
+        return createFetchResponse(
+          buildThingXml([
+            { id: 174430, name: 'Gloomhaven' },
+            { id: 224517, name: 'Brass: Birmingham' },
+          ]),
+        );
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
     setUrlSearch('tab=thread');
     render(<App />);
 
@@ -176,8 +188,8 @@ describe('P2 bug regressions (BUG-17..BUG-20, BUG-22..BUG-23)', () => {
     });
     expect(glInput).toHaveValue('292379');
 
-    fireEvent.click(screen.getByRole('tab', { name: /by game id/i }));
-    const gameInput = screen.getByPlaceholderText(/bgg game id/i);
+    fireEvent.click(screen.getByRole('tab', { name: /by game/i }));
+    const gameInput = screen.getByPlaceholderText(/search bgg games or enter id/i);
     const nonNumericPaste = fireEvent.paste(gameInput, {
       clipboardData: { getData: () => 'hello world' },
     });
@@ -187,7 +199,9 @@ describe('P2 bug regressions (BUG-17..BUG-20, BUG-22..BUG-23)', () => {
     fireEvent.paste(gameInput, {
       clipboardData: { getData: () => '174430, 224517' },
     });
-    expect(gameInput).toHaveValue('174430 224517');
+    await waitFor(() => {
+      expect(window.location.search).toContain('g=174430+224517');
+    });
   });
 
   it('BUG-19: avoids 30 - 0 playtime display and scores unweighted/zero-time games as 0', () => {
@@ -297,7 +311,7 @@ describe('P2 bug regressions (BUG-17..BUG-20, BUG-22..BUG-23)', () => {
 
     expect(screen.queryByText(/welcome to geek ranker/i)).not.toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getByText('List Game')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /list game/i })).toBeInTheDocument();
     });
   });
 

@@ -1,6 +1,7 @@
 import React from "react";
 import styled from "styled-components";
 import Close from "@mui/icons-material/Close";
+import Clear from "@mui/icons-material/Clear";
 import OpenInNew from "@mui/icons-material/OpenInNew";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import { Button, Drawer, IconButton } from "@mui/material";
@@ -198,6 +199,7 @@ export interface GameDetailDrawerProps {
   activeUsernames: string[];
   scoringOptions: ScoringOptions;
   onHideGame: (gameId: number) => void;
+  gameActionMode?: 'hide' | 'remove';
 }
 
 function GameDetailDrawer({
@@ -206,6 +208,7 @@ function GameDetailDrawer({
   activeUsernames,
   scoringOptions,
   onHideGame,
+  gameActionMode = 'hide',
 }: GameDetailDrawerProps) {
   const factors = game ? getGrIndexBreakdown(game, scoringOptions) : [];
   const overallScore = factors.length
@@ -317,10 +320,10 @@ function GameDetailDrawer({
               <Button
                 variant="outlined"
                 size="small"
-                startIcon={<VisibilityOff fontSize="small" />}
+                startIcon={gameActionMode === 'remove' ? <Clear fontSize="small" /> : <VisibilityOff fontSize="small" />}
                 onClick={() => onHideGame(game.gameId)}
               >
-                Hide from list
+                {gameActionMode === 'remove' ? "Remove from list" : "Hide from list"}
               </Button>
             </ActionsRow>
           </SectionBody>
