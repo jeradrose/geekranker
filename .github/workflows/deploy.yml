@@ -1,0 +1,79 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: Optional git ref or SHA to build and deploy
+        required: false
+        type: string
+        default: ""
+
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Validate required repository variables
+        env:
+          PROXY_URL: ${{ vars.REACT_APP_BGG_PROXY_URL }}
+        run: |
+          if [ -z "$PROXY_URL" ]; then
+            echo "::error::REACT_APP_BGG_PROXY_URL is not configured. Add it under Settings -> Secrets and variables -> Actions -> Variables before deploying."
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: geekrankerweb/package-lock.json
+
+      - name: Install dependencies
+        working-directory: geekrankerweb
+        run: npm ci
+
+      - name: Typecheck
+        working-directory: geekrankerweb
+        run: npm run typecheck
+
+      - name: Run tests
+        working-directory: geekrankerweb
+        run: npm test -- --run
+
+      - name: Build production bundle
+        working-directory: geekrankerweb
+        env:
+          REACT_APP_BGG_PROXY_URL: ${{ vars.REACT_APP_BGG_PROXY_URL }}
+          REACT_APP_CF_ANALYTICS_TOKEN: ${{ vars.REACT_APP_CF_ANALYTICS_TOKEN }}
+        run: npm run build
+
+      - name: Verify required build artifacts
+        run: |
+          test -s geekrankerweb/build/bgg-game-index.json
+          test -s geekrankerweb/build/CNAME
+
+      - name: Publish to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./geekrankerweb/build
+          publish_branch: gh-pages
+          cname: www.geekranker.com
