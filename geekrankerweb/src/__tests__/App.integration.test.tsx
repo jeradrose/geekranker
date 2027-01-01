@@ -8,7 +8,7 @@ import {
   buildThreadXml,
   createFetchResponse,
 } from './fixtures/bggXml';
-import { mockClipboard, mockObjectUrl, setUrlSearch } from './testUtils';
+import { mockClipboard, mockObjectUrl, setUrlSearch, setViewportWidth } from './testUtils';
 
 const sampleGamesXml = buildThingXml([
   {
@@ -102,17 +102,35 @@ describe('App integration', () => {
     fireEvent.click(screen.getByText(/click here to toggle tips/i));
     expect(screen.getByText(/just type your bgg username above/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('tab', { name: /by thread/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^thread$/i }));
     expect(screen.getByText(/compare games mentioned in a bgg thread/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('tab', { name: /by geeklist/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^geeklist$/i }));
     expect(screen.getByText(/view all games in a geeklist/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('tab', { name: /by game/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^games$/i }));
     expect(screen.getByText(/search for any bgg game by name or enter its id/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('tab', { name: /advanced/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^multi$/i }));
     expect(screen.getByText(/basically everything you can do on geek ranker/i)).toBeInTheDocument();
+  });
+
+  it('renders all 5 compact mode tabs directly on 375px mobile without a dropdown and switches in 1 tap', () => {
+    setViewportWidth(375);
+    render(<App />);
+
+    expect(screen.queryByLabelText('Select mode')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('tab').map((el) => el.textContent)).toEqual([
+      'Users',
+      'Games',
+      'GeekList',
+      'Thread',
+      'Multi',
+    ]);
+
+    fireEvent.click(screen.getByRole('tab', { name: /^games$/i }));
+    expect(screen.getByRole('tab', { name: /^games$/i })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText(/search for any bgg game by name or enter its id/i)).toBeInTheDocument();
   });
 
   it('loads a user collection via input and Load Games button', async () => {
@@ -252,7 +270,7 @@ describe('App integration', () => {
 
   it('extracts thread ID when pasting a BGG thread URL without www', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('tab', { name: /by thread/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^thread$/i }));
 
     const threadInput = screen.getByPlaceholderText('BGG Thread - Enter the ID, or paste a link!');
     fireEvent.paste(threadInput, {

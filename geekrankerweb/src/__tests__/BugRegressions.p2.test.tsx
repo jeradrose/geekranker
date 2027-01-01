@@ -181,14 +181,14 @@ describe('P2 bug regressions (BUG-17..BUG-20, BUG-22..BUG-23)', () => {
     });
     expect(threadInput).toHaveValue('3029809');
 
-    fireEvent.click(screen.getByRole('tab', { name: /by geeklist/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^geeklist$/i }));
     const glInput = screen.getByPlaceholderText(/bgg geeklist/i);
     fireEvent.paste(glInput, {
       clipboardData: { getData: () => 'https://www.boardgamegeek.com/geeklist/292379?page=2' },
     });
     expect(glInput).toHaveValue('292379');
 
-    fireEvent.click(screen.getByRole('tab', { name: /by game/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^games$/i }));
     const gameInput = screen.getByPlaceholderText(/search bgg games or enter id/i);
     const nonNumericPaste = fireEvent.paste(gameInput, {
       clipboardData: { getData: () => 'hello world' },

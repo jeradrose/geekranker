@@ -52,13 +52,13 @@ export const formatUsernameToken = (name: string): string =>
 export const getTabDisplayLabel = (tab: PasteField): string => {
   switch (tab) {
     case "user":
-      return "By Username";
+      return "Users";
     case "game":
-      return "By Game";
+      return "Games";
     case "thread":
-      return "By Thread";
+      return "Thread";
     case "geeklist":
-      return "By GeekList";
+      return "GeekList";
   }
 };
 

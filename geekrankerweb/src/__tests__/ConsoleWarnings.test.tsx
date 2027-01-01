@@ -163,9 +163,9 @@ describe('Runtime console warning audit', () => {
     fireEvent.click(within(drawer).getByLabelText('Close settings'));
 
     // Switch through remaining tabs
-    fireEvent.click(screen.getByRole('tab', { name: /by thread/i }));
-    fireEvent.click(screen.getByRole('tab', { name: /by geeklist/i }));
-    fireEvent.click(screen.getByRole('tab', { name: /by game/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^thread$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^geeklist$/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^games$/i }));
 
     // Game autocomplete with duplicate titles + select + remove + clear
     const gameInput = screen.getByPlaceholderText(/search bgg games or enter id/i);
@@ -178,7 +178,7 @@ describe('Runtime console warning audit', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /clear list/i }));
 
-    fireEvent.click(screen.getByRole('tab', { name: /advanced/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^multi$/i }));
 
     expect(warnings).toEqual([]);
     expect(errors).toEqual([]);
