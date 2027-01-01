@@ -94,7 +94,7 @@ function IntroCards({ tab, screenWidth, showTips, setShowTips, onCopyThingLinks 
             <IntroParagraph>A new way to view, filter, sort -- and rank! -- collections and lists of BGG board games.</IntroParagraph>
           </IntroHeader>
           <IntroContent>
-            <IntroParagraph>This is the <IntroEmphasis>Username tab</IntroEmphasis>, where you can load games from your collection -- or any other user's collection.</IntroParagraph>
+            <IntroParagraph>This is the <IntroEmphasis>Users tab</IntroEmphasis>, where you can load games from your collection -- or any other user's collection.</IntroParagraph>
             <IntroList>
               <IntroListItem>
                 Easily load games from <IntroEmphasis>your own collection</IntroEmphasis>.
@@ -178,7 +178,7 @@ function IntroCards({ tab, screenWidth, showTips, setShowTips, onCopyThingLinks 
       {tab === 'game' &&
         <Intro>
           <IntroContentOnly>
-            <IntroParagraph>This is the <IntroEmphasis>Game tab</IntroEmphasis>, where you can search for any BGG game by name or enter its ID.</IntroParagraph>
+            <IntroParagraph>This is the <IntroEmphasis>Games tab</IntroEmphasis>, where you can search for any BGG game by name or enter its ID.</IntroParagraph>
             <IntroList>
               <IntroListItem>
                 <IntroEmphasis>Load any game</IntroEmphasis>, it doesn't have to be in your collection or a list.
@@ -206,8 +206,8 @@ function IntroCards({ tab, screenWidth, showTips, setShowTips, onCopyThingLinks 
       {tab === 'advanced' &&
         <Intro>
           <IntroContentOnly>
-            <IntroParagraph>This is the <IntroEmphasis>Advanced tab</IntroEmphasis>: basically everything you can do on Geek Ranker can be done here</IntroParagraph>
-            <IntroParagraph><IntroEmphasis>Warning:</IntroEmphasis> this tab may be a bit overwhelming for new members -- play around with the other tabs until you get more familiar with how Geek Ranker works before exploring the Advanced tab.</IntroParagraph>
+            <IntroParagraph>This is the <IntroEmphasis>Multi tab</IntroEmphasis>: basically everything you can do on Geek Ranker can be done here</IntroParagraph>
+            <IntroParagraph><IntroEmphasis>Warning:</IntroEmphasis> this tab may be a bit overwhelming for new members -- play around with the other tabs until you get more familiar with how Geek Ranker works before exploring the Multi tab.</IntroParagraph>
             <IntroList>
               <IntroListItem>
                 <IntroEmphasis>Combine multiple lists</IntroEmphasis> to see games from many lists merged into one big Geek Ranker list.
@@ -227,7 +227,7 @@ function IntroCards({ tab, screenWidth, showTips, setShowTips, onCopyThingLinks 
               </IntroListItem>
               <IntroListItem>
                 <IntroEmphasis>Having trouble?</IntroEmphasis> Try clearing the cache.
-                {showTips && <IntroTip>If you run into any issues, the first thing to try is clearing the cache. Click the <SettingsIcon style={tipIconStyle} />Settings button from the Advanced tab (this is not available on the other tabs), and scroll all the way to the bottom of the list, and click the <IntroEmphasis>"Clear Cache" button</IntroEmphasis>. Cache is used to make Geek Ranker super speedy, but if it gets out of sorts, you may experience issues. Clearing it should get you going again.</IntroTip>}
+                {showTips && <IntroTip>If you run into any issues, the first thing to try is clearing the cache. Click the <SettingsIcon style={tipIconStyle} />Settings button from the Multi tab (this is not available on the other tabs), and scroll all the way to the bottom of the list, and click the <IntroEmphasis>"Clear Cache" button</IntroEmphasis>. Cache is used to make Geek Ranker super speedy, but if it gets out of sorts, you may experience issues. Clearing it should get you going again.</IntroTip>}
               </IntroListItem>
               <IntroListItem>
                 <IntroTipLink onClick={() => setShowTips(!showTips)}><IntroEmphasis>Click here to toggle tips for each of the above!</IntroEmphasis></IntroTipLink>

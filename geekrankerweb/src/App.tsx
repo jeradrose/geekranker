@@ -9,7 +9,7 @@ import Link from '@mui/icons-material/Link';
 import Refresh from '@mui/icons-material/Refresh';
 import Search from '@mui/icons-material/Search';
 import SettingsIcon from '@mui/icons-material/Settings';
-import { TextField, Button, CircularProgress, IconButton, InputAdornment, Tabs, Tab, FormControl, Select, MenuItem, Tooltip, Snackbar } from '@mui/material';
+import { TextField, Button, CircularProgress, IconButton, InputAdornment, Tabs, Tab, Tooltip, Snackbar } from '@mui/material';
 import { createTheme, ThemeProvider } from '@mui/material';
 
 import { Game } from './models';
@@ -1506,7 +1506,7 @@ function App() {
         showSnackbar(`Switched to ${getTabDisplayLabel('game')} for pasted link`);
       } else if (result.redirectedOnAdvanced) {
         setStagedGameIds(prev => [...new Set([...prev, ...pastedIds])]);
-        showSnackbar(`Pasted link into ${getTabDisplayLabel('game').replace(/^By /, '')} field`);
+        showSnackbar(`Pasted link into ${getTabDisplayLabel('game')} field`);
       } else {
         const baseIds = tab === 'game' ? gameIds : stagedGameIds;
         const pendingIds = getGameIdsFromString(gameSearchQuery);
@@ -1532,7 +1532,7 @@ function App() {
       setTab(result.switchedTab);
       showSnackbar(`Switched to ${getTabDisplayLabel(result.switchedTab)} for pasted link`);
     } else if (result.redirectedOnAdvanced) {
-      showSnackbar(`Pasted link into ${getTabDisplayLabel(result.targetField).replace(/^By /, '')} field`);
+      showSnackbar(`Pasted link into ${getTabDisplayLabel(result.targetField)} field`);
     } else if (result.cursorPosition !== undefined && ref.current) {
       const nextPos = result.cursorPosition;
       requestAnimationFrame(() => {
@@ -1652,31 +1652,31 @@ function App() {
           <PageHeaderContainer $compact={hasLoadedGames} $stickyHorizontal={mobileHorizontalTable}>
             <PageHeader>
               <Form $compact={hasLoadedGames}>
-              {getIsMobileView(screenWidth) ?
-                <FormControl variant="standard">
-                  <Select
-                    name="selectedTab"
-                    value={tab}
-                    onChange={e => setTab(e.target.value as SelectedTab)}
-                    inputProps={{ id: 'mobile-tab-input', 'aria-label': 'Select mode' }}
-                    MenuProps={{ disableScrollLock: true }}
-                  >
-                    <MenuItem value="user">By Username</MenuItem>
-                    <MenuItem value="thread">By Thread</MenuItem>
-                    <MenuItem value="geeklist">By GeekList</MenuItem>
-                    <MenuItem value="game">By Game</MenuItem>
-                    <MenuItem value="advanced">Advanced</MenuItem>
-                  </Select>
-                </FormControl>
-                :
-                <Tabs value={tab} onChange={(_, value) => setTab(value)} scrollButtons="auto">
-                  <Tab value="user" label="By Username" />
-                  <Tab value="thread" label="By Thread" />
-                  <Tab value="geeklist" label="By GeekList" />
-                  <Tab value="game" label="By Game" />
-                  <Tab value="advanced" label="Advanced" />
-                </Tabs>
-              }
+              <Tabs
+                value={tab}
+                onChange={(_, value) => setTab(value)}
+                variant={isMobile ? "fullWidth" : "standard"}
+                aria-label="Search mode"
+                sx={{
+                  minHeight: { xs: 38, sm: 42 },
+                  borderBottom: '1px solid #e5e7eb',
+                  '& .MuiTab-root': {
+                    minWidth: 0,
+                    minHeight: { xs: 38, sm: 42 },
+                    px: { xs: 0.5, sm: 2 },
+                    py: { xs: 0.75, sm: 1.25 },
+                    fontSize: { xs: '12px', sm: '14px' },
+                    textTransform: 'none',
+                    whiteSpace: 'nowrap',
+                  },
+                }}
+              >
+                <Tab value="user" label="Users" />
+                <Tab value="game" label="Games" />
+                <Tab value="geeklist" label="GeekList" />
+                <Tab value="thread" label="Thread" />
+                <Tab value="advanced" label="Multi" />
+              </Tabs>
               {input('user', "BGG Username(s)", usernamesInput, setUsernamesInput, usernamesRef)}
               {(tab === 'game' || tab === 'advanced') && (
                 <GameSearchInput

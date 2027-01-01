@@ -194,7 +194,7 @@ describe('P0 bug regressions (BUG-01..BUG-06)', () => {
     });
     expect(collectionCalls).toBe(1);
 
-    fireEvent.click(screen.getByRole('tab', { name: /by game/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /^games$/i }));
     const gameInput = screen.getByPlaceholderText(/search bgg games or enter id/i);
     fireEvent.change(gameInput, { target: { value: '174430' } });
     fireEvent.keyDown(gameInput, { key: 'Enter' });

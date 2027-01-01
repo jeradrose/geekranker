@@ -76,7 +76,7 @@ describe('Smart paste UX and URL tab auto-switching', () => {
     pasteText(userInput, 'https://boardgamegeek.com/geeklist/292379');
 
     expect(screen.getByPlaceholderText(/bgg geeklist/i)).toHaveValue('292379');
-    expect(screen.getByText('Switched to By GeekList for pasted link')).toBeInTheDocument();
+    expect(screen.getByText('Switched to GeekList for pasted link')).toBeInTheDocument();
   });
 
   it('auto-switches from By Game to By Thread when pasting a Thread URL', () => {
@@ -87,7 +87,7 @@ describe('Smart paste UX and URL tab auto-switching', () => {
     pasteText(gameInput, 'http://m.boardgamegeek.com/thread/3029809');
 
     expect(screen.getByPlaceholderText(/bgg thread/i)).toHaveValue('3029809');
-    expect(screen.getByText('Switched to By Thread for pasted link')).toBeInTheDocument();
+    expect(screen.getByText('Switched to Thread for pasted link')).toBeInTheDocument();
   });
 
   it('auto-switches from By Username to By Game when pasting a Game URL', async () => {
@@ -97,7 +97,7 @@ describe('Smart paste UX and URL tab auto-switching', () => {
     const userInput = screen.getByPlaceholderText('BGG Username(s)');
     pasteText(userInput, 'https://boardgamegeek.com/boardgame/68448/7-wonders');
 
-    expect(screen.getByText('Switched to By Game for pasted link')).toBeInTheDocument();
+    expect(screen.getByText('Switched to Games for pasted link')).toBeInTheDocument();
     await waitFor(() => {
       expect(window.location.search).toContain('g=68448');
     });
@@ -111,7 +111,7 @@ describe('Smart paste UX and URL tab auto-switching', () => {
     pasteText(glInput, 'https://www.boardgamegeek.com/collection/user/Team+Pixie?own=1');
 
     expect(screen.getByPlaceholderText('BGG Username(s)')).toHaveValue('"Team Pixie"');
-    expect(screen.getByText('Switched to By Username for pasted link')).toBeInTheDocument();
+    expect(screen.getByText('Switched to Users for pasted link')).toBeInTheDocument();
   });
 
   it('stays on Advanced tab and routes pasted Thread URL into Thread field', () => {
@@ -121,7 +121,7 @@ describe('Smart paste UX and URL tab auto-switching', () => {
     const userInput = screen.getByLabelText('BGG Username(s)');
     pasteText(userInput, 'https://boardgamegeek.com/thread/3029809');
 
-    expect(screen.getByRole('tab', { name: /advanced/i })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^multi$/i })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByLabelText(/bgg thread/i)).toHaveValue('3029809');
     expect(screen.getByText('Pasted link into Thread field')).toBeInTheDocument();
   });

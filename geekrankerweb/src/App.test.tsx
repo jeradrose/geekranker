@@ -3,11 +3,11 @@ import { parseXmlToJson } from './xmlParser';
 import App from './App';
 import { resetBrowserState, setUrlSearch } from './__tests__/testUtils';
 
-test('renders Geek Ranker intro, Load Games button, and default By Username tab', () => {
+test('renders Geek Ranker intro, Load Games button, and default Users tab', () => {
   render(<App />);
   expect(screen.getByText(/welcome to geek ranker/i)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /load games/i })).toBeInTheDocument();
-  expect(screen.getByRole('tab', { name: /by username/i })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('tab', { name: /^users$/i })).toHaveAttribute('aria-selected', 'true');
 });
 
 test('parses XML via DOMParser helper under Vitest', () => {
